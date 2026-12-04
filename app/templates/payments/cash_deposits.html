@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -5,6 +6,9 @@ Cash Deposits
 {% endblock %}
 
 {% block content %}
+
+{% set company_wide = company_wide|default(false) %}
+{% set current_branch = current_branch|default(none) %}
 
 <div class="container-fluid px-0">
 
@@ -35,14 +39,67 @@ Cash Deposits
 
 
     <!-- =====================================================
+         BRANCH / COMPANY-WIDE INFORMATION
+    ====================================================== -->
+
+    {% if company_wide %}
+
+        <div class="alert alert-primary border-0 shadow-sm d-flex align-items-start gap-3 mb-4">
+
+            <div class="flex-shrink-0">
+                <i class="bi bi-building fs-5"></i>
+            </div>
+
+            <div>
+
+                <div class="fw-semibold mb-1">
+                    Company-Wide View
+                </div>
+
+                <div class="small">
+                    You are viewing cash collection, cash expenses,
+                    and deposit records across all branches of the
+                    active company. Recording and deleting deposits
+                    require selecting a branch.
+                </div>
+
+            </div>
+
+        </div>
+
+    {% elif current_branch %}
+
+        <div class="alert alert-light border shadow-sm d-flex align-items-start gap-3 mb-4">
+
+            <div class="flex-shrink-0">
+                <i class="bi bi-shop fs-5 text-primary"></i>
+            </div>
+
+            <div>
+
+                <div class="fw-semibold mb-1">
+                    Branch View
+                </div>
+
+                <div class="small text-muted">
+                    Showing cash and deposit records for
+                    <strong>{{ current_branch.name }}</strong>.
+                </div>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- =====================================================
          CASH SUMMARY
     ====================================================== -->
 
     <div class="row g-3 mb-4">
 
-        <!-- =================================================
-             CASH COLLECTED
-        ================================================== -->
+        <!-- CASH COLLECTED -->
 
         <div class="col-12 col-md-6 col-xl-3">
 
@@ -59,11 +116,7 @@ Cash Deposits
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
-                                {{ format_currency(
-                                    total_cash_received
-                                ) }}
-
+                                {{ format_currency(total_cash_received) }}
                             </div>
 
                             <div class="stats-card-meta text-muted">
@@ -72,9 +125,7 @@ Cash Deposits
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-cash-stack"></i>
                         </div>
 
@@ -87,9 +138,7 @@ Cash Deposits
         </div>
 
 
-        <!-- =================================================
-             CASH EXPENSES
-        ================================================== -->
+        <!-- CASH EXPENSES -->
 
         <div class="col-12 col-md-6 col-xl-3">
 
@@ -106,11 +155,7 @@ Cash Deposits
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
-                                {{ format_currency(
-                                    total_cash_expenses
-                                ) }}
-
+                                {{ format_currency(total_cash_expenses) }}
                             </div>
 
                             <div class="stats-card-meta text-muted">
@@ -119,9 +164,7 @@ Cash Deposits
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-cash-coin"></i>
                         </div>
 
@@ -134,9 +177,7 @@ Cash Deposits
         </div>
 
 
-        <!-- =================================================
-             CASH AFTER EXPENSES
-        ================================================== -->
+        <!-- CASH AFTER EXPENSES -->
 
         <div class="col-12 col-md-6 col-xl-3">
 
@@ -153,11 +194,7 @@ Cash Deposits
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
-                                {{ format_currency(
-                                    cash_after_expenses
-                                ) }}
-
+                                {{ format_currency(cash_after_expenses) }}
                             </div>
 
                             <div class="stats-card-meta text-muted">
@@ -166,9 +203,7 @@ Cash Deposits
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-wallet"></i>
                         </div>
 
@@ -181,9 +216,7 @@ Cash Deposits
         </div>
 
 
-        <!-- =================================================
-             CASH AVAILABLE
-        ================================================== -->
+        <!-- CASH AVAILABLE -->
 
         <div class="col-12 col-md-6 col-xl-3">
 
@@ -200,11 +233,7 @@ Cash Deposits
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
-                                {{ format_currency(
-                                    cash_available
-                                ) }}
-
+                                {{ format_currency(cash_available) }}
                             </div>
 
                             <div class="stats-card-meta text-muted">
@@ -213,9 +242,7 @@ Cash Deposits
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-warning-subtle text-warning"
-                        >
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
                             <i class="bi bi-bank"></i>
                         </div>
 
@@ -277,11 +304,7 @@ Cash Deposits
                                 </div>
 
                                 <div class="fw-semibold responsive-money">
-
-                                    {{ format_currency(
-                                        total_cash_received
-                                    ) }}
-
+                                    {{ format_currency(total_cash_received) }}
                                 </div>
 
                             </div>
@@ -289,7 +312,7 @@ Cash Deposits
                         </div>
 
 
-                        <!-- MINUS EXPENSES -->
+                        <!-- CASH EXPENSES -->
 
                         <div class="col-12 col-md-3">
 
@@ -300,11 +323,7 @@ Cash Deposits
                                 </div>
 
                                 <div class="fw-semibold text-danger responsive-money">
-
-                                    − {{ format_currency(
-                                        total_cash_expenses
-                                    ) }}
-
+                                    − {{ format_currency(total_cash_expenses) }}
                                 </div>
 
                             </div>
@@ -312,7 +331,7 @@ Cash Deposits
                         </div>
 
 
-                        <!-- MINUS DEPOSITS -->
+                        <!-- PREVIOUS DEPOSITS -->
 
                         <div class="col-12 col-md-3">
 
@@ -323,11 +342,7 @@ Cash Deposits
                                 </div>
 
                                 <div class="fw-semibold text-primary responsive-money">
-
-                                    − {{ format_currency(
-                                        total_cash_deposited
-                                    ) }}
-
+                                    − {{ format_currency(total_cash_deposited) }}
                                 </div>
 
                             </div>
@@ -341,9 +356,7 @@ Cash Deposits
 
                             <div
                                 class="border rounded-3 p-3 h-100"
-                                style="
-                                    background:rgba(25,135,84,.05);
-                                "
+                                style="background:rgba(25,135,84,.05);"
                             >
 
                                 <div class="small text-muted mb-1">
@@ -351,11 +364,7 @@ Cash Deposits
                                 </div>
 
                                 <div class="fw-bold text-success responsive-money">
-
-                                    {{ format_currency(
-                                        cash_available
-                                    ) }}
-
+                                    {{ format_currency(cash_available) }}
                                 </div>
 
                             </div>
@@ -376,240 +385,222 @@ Cash Deposits
     <!-- =====================================================
          ADD DEPOSIT
     ====================================================== -->
-    {% if current_user.has_permission("manage_cash_deposits") %}
-    <div class="card border-0 shadow-sm mb-4">
 
-        <div class="card-header bg-transparent border-0 pt-4 px-4">
+    {% if current_user.has_permission("manage_cash_deposits") and not company_wide %}
 
-            <div>
+        <div class="card border-0 shadow-sm mb-4">
 
-                <h5 class="mb-1">
-                    Add Cash Deposit
-                </h5>
+            <div class="card-header bg-transparent border-0 pt-4 px-4">
 
-                <p class="text-muted small mb-0">
-                    Record money that has been deposited into a bank account.
-                </p>
+                <div>
+
+                    <h5 class="mb-1">
+                        Add Cash Deposit
+                    </h5>
+
+                    <p class="text-muted small mb-0">
+                        Record money that has been deposited into a bank account.
+                    </p>
+
+                </div>
 
             </div>
 
-        </div>
 
+            <div class="card-body px-4 pb-4">
 
-        <div class="card-body px-4 pb-4">
-
-            <form
-                method="POST"
-                action="{{ url_for('payments.cash_deposits') }}"
-            >
-
-                <input
-                    type="hidden"
-                    name="csrf_token"
-                    value="{{ csrf_token() }}"
+                <form
+                    method="POST"
+                    action="{{ url_for('payments.cash_deposits') }}"
                 >
 
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
 
-                <div class="row g-3">
 
-                    <!-- =================================================
-                         AMOUNT
-                    ================================================== -->
+                    <div class="row g-3">
 
-                    <div class="col-12 col-md-6 col-lg-3">
+                        <!-- AMOUNT -->
 
-                        <label class="form-label">
+                        <div class="col-12 col-md-6 col-lg-3">
 
-                            Deposit Amount
+                            <label class="form-label">
+                                Deposit Amount
+                                <span class="text-danger">*</span>
+                            </label>
 
-                            <span class="text-danger">
-                                *
-                            </span>
+                            <div class="input-group">
 
-                        </label>
+                                <span class="input-group-text">
+                                    {{ get_currency_symbol() }}
+                                </span>
 
-                        <div class="input-group">
+                                <input
+                                    type="number"
+                                    name="amount"
+                                    class="form-control"
+                                    min="0.01"
+                                    step="0.01"
+                                    max="{{ cash_available }}"
+                                    value="{{ cash_available if cash_available > 0 else '' }}"
+                                    required
+                                >
 
-                            <span class="input-group-text">
-                                {{ get_currency_symbol() }}
-                            </span>
+                            </div>
+
+                            <div class="form-text text-muted">
+
+                                Maximum available:
+
+                                <strong>
+                                    {{ format_currency(cash_available) }}
+                                </strong>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- BANK -->
+
+                        <div class="col-12 col-md-6 col-lg-3">
+
+                            <label class="form-label">
+                                Bank Name
+                                <span class="text-danger">*</span>
+                            </label>
 
                             <input
-                                type="number"
-                                name="amount"
+                                type="text"
+                                name="bank_name"
                                 class="form-control"
-                                min="0.01"
-                                step="0.01"
-                                max="{{ cash_available }}"
-                                value="{{ cash_available if cash_available > 0 else '' }}"
+                                placeholder="e.g. GTBank"
                                 required
                             >
 
                         </div>
 
-                        <div class="form-text text-muted">
 
-                            Maximum available:
+                        <!-- DATE -->
 
-                            <strong>
-                                {{ format_currency(
-                                    cash_available
-                                ) }}
-                            </strong>
+                        <div class="col-12 col-md-6 col-lg-3">
+
+                            <label class="form-label">
+                                Deposit Date
+                                <span class="text-danger">*</span>
+                            </label>
+
+                            <input
+                                type="date"
+                                name="deposit_date"
+                                class="form-control"
+                                value="{{ today.strftime('%Y-%m-%d') }}"
+                                required
+                            >
 
                         </div>
 
-                    </div>
 
+                        <!-- REFERENCE -->
 
-                    <!-- =================================================
-                         BANK
-                    ================================================== -->
+                        <div class="col-12 col-md-6 col-lg-3">
 
-                    <div class="col-12 col-md-6 col-lg-3">
+                            <label class="form-label">
+                                Reference
+                            </label>
 
-                        <label class="form-label">
-
-                            Bank Name
-
-                            <span class="text-danger">
-                                *
-                            </span>
-
-                        </label>
-
-                        <input
-                            type="text"
-                            name="bank_name"
-                            class="form-control"
-                            placeholder="e.g. GTBank"
-                            required
-                        >
-
-                    </div>
-
-
-                    <!-- =================================================
-                         DATE
-                    ================================================== -->
-
-                    <div class="col-12 col-md-6 col-lg-3">
-
-                        <label class="form-label">
-
-                            Deposit Date
-
-                            <span class="text-danger">
-                                *
-                            </span>
-
-                        </label>
-
-                        <input
-                            type="date"
-                            name="deposit_date"
-                            class="form-control"
-                            value="{{ today.strftime('%Y-%m-%d') }}"
-                            required
-                        >
-
-                    </div>
-
-
-                    <!-- =================================================
-                         REFERENCE
-                    ================================================== -->
-
-                    <div class="col-12 col-md-6 col-lg-3">
-
-                        <label class="form-label">
-                            Reference
-                        </label>
-
-                        <input
-                            type="text"
-                            name="reference"
-                            class="form-control"
-                            placeholder="Bank deposit reference"
-                        >
-
-                    </div>
-
-
-                    <!-- =================================================
-                         NOTES
-                    ================================================== -->
-
-                    <div class="col-12">
-
-                        <label class="form-label">
-                            Notes
-                        </label>
-
-                        <textarea
-                            name="notes"
-                            class="form-control"
-                            rows="3"
-                            placeholder="Optional notes..."
-                        ></textarea>
-
-                    </div>
-
-
-                    <!-- =================================================
-                         BUTTONS
-                    ================================================== -->
-
-                    <div class="col-12">
-
-                        <div class="d-flex flex-wrap gap-2">
-
-                            <button
-                                type="submit"
-                                class="btn btn-primary rounded-pill"
-                                {% if cash_available <= 0 %}
-                                    disabled
-                                {% endif %}
+                            <input
+                                type="text"
+                                name="reference"
+                                class="form-control"
+                                placeholder="Bank deposit reference"
                             >
-
-                                <i class="bi bi-plus-lg me-1"></i>
-
-                                Add Deposit
-
-                            </button>
-
-                            <button
-                                type="reset"
-                                class="btn btn-light border rounded-pill"
-                            >
-                                Clear
-                            </button>
 
                         </div>
 
-                        {% if cash_available <= 0 %}
 
-                            <div class="alert alert-warning mt-3 mb-0">
+                        <!-- NOTES -->
 
-                                <i class="bi bi-info-circle me-1"></i>
+                        <div class="col-12">
 
-                                There is currently no cash available
-                                for deposit after accounting for cash
-                                expenses and previous deposits.
+                            <label class="form-label">
+                                Notes
+                            </label>
+
+                            <textarea
+                                name="notes"
+                                class="form-control"
+                                rows="3"
+                                placeholder="Optional notes..."
+                            ></textarea>
+
+                        </div>
+
+
+                        <!-- BUTTONS -->
+
+                        <div class="col-12">
+
+                            <div class="d-flex flex-wrap gap-2">
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-primary rounded-pill"
+                                    {% if cash_available <= 0 %}disabled{% endif %}
+                                >
+
+                                    <i class="bi bi-plus-lg me-1"></i>
+                                    Add Deposit
+
+                                </button>
+
+                                <button
+                                    type="reset"
+                                    class="btn btn-light border rounded-pill"
+                                >
+                                    Clear
+                                </button>
 
                             </div>
 
-                        {% endif %}
+                            {% if cash_available <= 0 %}
+
+                                <div class="alert alert-warning mt-3 mb-0">
+
+                                    <i class="bi bi-info-circle me-1"></i>
+
+                                    There is currently no cash available
+                                    for deposit after accounting for cash
+                                    expenses and previous deposits.
+
+                                </div>
+
+                            {% endif %}
+
+                        </div>
 
                     </div>
 
-                </div>
+                </form>
 
-            </form>
+            </div>
 
         </div>
 
-    </div>
+    {% elif company_wide %}
+
+        <div class="alert alert-info border-0 shadow-sm mb-4">
+
+            <i class="bi bi-info-circle me-2"></i>
+
+            To record a cash deposit, switch to the branch where
+            the physical cash was collected.
+
+        </div>
+
     {% endif %}
 
 
@@ -656,6 +647,12 @@ Cash Deposits
                                     Bank
                                 </th>
 
+                                {% if company_wide %}
+                                    <th>
+                                        Branch
+                                    </th>
+                                {% endif %}
+
                                 <th>
                                     Amount
                                 </th>
@@ -672,9 +669,11 @@ Cash Deposits
                                     Notes
                                 </th>
 
-                                <th>
-                                    Action
-                                </th>
+                                {% if current_user.has_permission("manage_cash_deposits") and not company_wide %}
+                                    <th>
+                                        Action
+                                    </th>
+                                {% endif %}
 
                             </tr>
 
@@ -693,15 +692,11 @@ Cash Deposits
 
                                         {% if deposit.deposit_date %}
 
-                                            {{ format_company_date(
-                                                deposit.deposit_date
-                                            ) }}
+                                            {{ format_company_date(deposit.deposit_date) }}
 
                                         {% else %}
 
-                                            <span class="text-muted">
-                                                —
-                                            </span>
+                                            <span class="text-muted">—</span>
 
                                         {% endif %}
 
@@ -723,9 +718,7 @@ Cash Deposits
                                                     color:#0a84ff;
                                                 "
                                             >
-
                                                 <i class="bi bi-bank"></i>
-
                                             </span>
 
                                             <span class="text-dark">
@@ -737,16 +730,37 @@ Cash Deposits
                                     </td>
 
 
+                                    <!-- BRANCH -->
+
+                                    {% if company_wide %}
+
+                                        <td>
+
+                                            {% if deposit.branch %}
+
+                                                <span class="badge bg-primary-subtle text-primary">
+                                                    {{ deposit.branch.name }}
+                                                </span>
+
+                                            {% else %}
+
+                                                <span class="text-muted">
+                                                    Unassigned
+                                                </span>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                    {% endif %}
+
+
                                     <!-- AMOUNT -->
 
                                     <td>
 
                                         <strong class="text-primary responsive-money">
-
-                                            {{ format_currency(
-                                                deposit.amount or 0
-                                            ) }}
-
+                                            {{ format_currency(deposit.amount or 0) }}
                                         </strong>
 
                                     </td>
@@ -762,9 +776,7 @@ Cash Deposits
 
                                         {% else %}
 
-                                            <span class="text-muted">
-                                                —
-                                            </span>
+                                            <span class="text-muted">—</span>
 
                                         {% endif %}
 
@@ -781,9 +793,7 @@ Cash Deposits
 
                                         {% else %}
 
-                                            <span class="text-muted">
-                                                —
-                                            </span>
+                                            <span class="text-muted">—</span>
 
                                         {% endif %}
 
@@ -798,22 +808,15 @@ Cash Deposits
 
                                             <span
                                                 class="text-dark text-wrap"
+                                                style="white-space:pre-line;"
                                                 title="{{ deposit.notes }}"
                                             >
-
-                                                {{ deposit.notes[:1000] | replace ('\n', '<br>') | safe}}
-
-                                                {% if deposit.notes|length > 1000 %}
-                                                    ...
-                                                {% endif %}
-
+                                                {{ deposit.notes[:1000] }}{% if deposit.notes|length > 1000 %}...{% endif %}
                                             </span>
 
                                         {% else %}
 
-                                            <span class="text-muted">
-                                                —
-                                            </span>
+                                            <span class="text-muted">—</span>
 
                                         {% endif %}
 
@@ -822,37 +825,39 @@ Cash Deposits
 
                                     <!-- DELETE -->
 
-                                    <td>
+                                    {% if current_user.has_permission("manage_cash_deposits") and not company_wide %}
 
-                                        <form
-                                            method="POST"
-                                            action="{{ url_for(
-                                                'payments.delete_cash_deposit',
-                                                deposit_id=deposit.id
-                                            ) }}"
-                                            class="d-inline"
-                                            onsubmit="return confirm('Are you sure you want to delete this cash deposit?');"
-                                        >
+                                        <td>
 
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="{{ csrf_token() }}"
+                                            <form
+                                                method="POST"
+                                                action="{{ url_for(
+                                                    'payments.delete_cash_deposit',
+                                                    deposit_id=deposit.id
+                                                ) }}"
+                                                class="d-inline"
+                                                onsubmit="return confirm('Are you sure you want to delete this cash deposit?');"
                                             >
 
-                                            <button
-                                                type="submit"
-                                                class="btn btn-sm btn-outline-danger"
-                                                title="Delete deposit"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="{{ csrf_token() }}"
+                                                >
 
-                                                <i class="bi bi-trash"></i>
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    title="Delete deposit"
+                                                >
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
 
-                                            </button>
+                                            </form>
 
-                                        </form>
+                                        </td>
 
-                                    </td>
+                                    {% endif %}
 
                                 </tr>
 
@@ -866,9 +871,7 @@ Cash Deposits
 
             {% else %}
 
-                <!-- =================================================
-                     EMPTY STATE
-                ================================================== -->
+                <!-- EMPTY STATE -->
 
                 <div class="text-center py-5">
 
@@ -881,9 +884,7 @@ Cash Deposits
                             color:#0a84ff;
                         "
                     >
-
                         <i class="bi bi-bank fs-4"></i>
-
                     </div>
 
                     <h5>
@@ -891,7 +892,19 @@ Cash Deposits
                     </h5>
 
                     <p class="text-muted mb-0">
-                        Cash deposits you record will appear here.
+
+                        {% if company_wide %}
+
+                            Cash deposits recorded across company branches
+                            will appear here.
+
+                        {% else %}
+
+                            Cash deposits you record for this branch
+                            will appear here.
+
+                        {% endif %}
+
                     </p>
 
                 </div>
