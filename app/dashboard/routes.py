@@ -1,19 +1,37 @@
+
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
-from flask import Blueprint, render_template
+from flask import (
+    Blueprint,
+    abort,
+    g,
+    render_template,
+    session,
+)
+
 from flask_login import login_required, current_user
+
 from sqlalchemy import func
 
-from app.company_admin.decorators import company_permission_required
+from app.company_admin.decorators import (
+    company_permission_required,
+)
+
 from app.extensions import db
+
 from app.models import (
     Sale,
     Purchase,
     Expense,
     Payment,
     Product,
+    Branch,
+    BranchStock,
 )
+
 from app.utils.company_settings import (
     company_now,
     get_company_timezone,
@@ -32,13 +50,8 @@ dashboard_bp = Blueprint(
 
 def company_day_boundaries(target_date=None):
     """
-    Return the start and end of a calendar day in the
-    current company's timezone, converted to UTC for
-    database comparisons.
-
-    Database timestamps remain UTC.
-    Dashboard calendar calculations follow the company's
-    configured timezone.
+    Return company-local calendar day boundaries
+    converted to UTC.
     """
 
     company_timezone = get_company_timezone()
@@ -62,7 +75,7 @@ def company_day_boundaries(target_date=None):
 
 def company_month_boundaries(year, month):
     """
-    Return the start and end of a company-local month,
+    Return company-local month boundaries
     converted to UTC.
     """
 
@@ -98,7 +111,7 @@ def company_month_boundaries(year, month):
 
 def company_year_boundaries(year):
     """
-    Return the start and end of a company-local year,
+    Return company-local year boundaries
     converted to UTC.
     """
 
@@ -134,273 +147,434 @@ def company_year_boundaries(year):
 def dashboard():
 
     # =========================================================
-    # COMPANY
+    # ACTIVE COMPANY AND OPERATING VIEW
     # =========================================================
 
-    company_id = current_user.company_id
+    company = getattr(
+        g,
+        "current_company",
+        None
+    )
 
-    # System Administrator does not belong to a company.
-    if company_id is None:
+    branch = getattr(
+        g,
+        "current_branch",
+        None
+    )
+
+    # System Administrator does not use a company dashboard.
+    if company is None:
         return render_template(
             "dashboard.html",
             user=current_user
         )
 
+    company_id = company.id
+
+    active_view = session.get(
+        "active_view",
+        "branch"
+    )
+
+    if active_view not in ("company", "branch"):
+        active_view = "branch"
+
+    # ---------------------------------------------------------
+    # COMPANY-WIDE VIEW PERMISSION
+    # ---------------------------------------------------------
+
+    if active_view == "company":
+
+        if not current_user.has_permission(
+            "view_company",
+            company=company
+        ):
+            abort(403)
+
+        branch_view = False
+        branch_id = None
+
+    # ---------------------------------------------------------
+    # BRANCH VIEW VALIDATION
+    # ---------------------------------------------------------
+
+    else:
+
+        branch_view = True
+
+        if branch is None:
+            abort(403)
+
+        if branch.company_id != company_id:
+            abort(403)
+
+        if not branch.is_active:
+            abort(403)
+
+        branch_id = branch.id
+
+    # =========================================================
+    # REUSABLE COMPANY / BRANCH QUERY SCOPE
+    # =========================================================
+
+    def scoped_query(model):
+        """
+        Apply the selected company and operating-view scope.
+
+        Company-Wide View:
+            All records belonging to the selected company,
+            including records with a NULL branch_id.
+
+        Branch View:
+            Only records belonging to the selected company
+            and selected branch.
+        """
+
+        query = model.query.filter(
+            model.company_id == company_id
+        )
+
+        if branch_view:
+            query = query.filter(
+                model.branch_id == branch_id
+            )
+
+        return query
+
     # =========================================================
     # COMPANY DATE / TIME
     # =========================================================
 
-    # Current date/time in the company's configured timezone.
     now_company = company_now()
 
     today = now_company.date()
 
-    # Current company-local day converted to UTC.
-    start_of_today, tomorrow = company_day_boundaries(today)
-
-    # Current company-local month converted to UTC.
-    start_of_month, start_of_next_month = company_month_boundaries(
-        today.year,
-        today.month
+    start_of_today, tomorrow = company_day_boundaries(
+        today
     )
 
+    start_of_month, start_of_next_month = (
+        company_month_boundaries(
+            today.year,
+            today.month
+        )
+    )
+
+    # =========================================================
+    # REUSABLE FINANCIAL AGGREGATION HELPER
+    # =========================================================
+
+    def branch_sum(
+        model,
+        amount_column,
+        date_column,
+        start_date,
+        end_date
+    ):
+        """
+        Calculate financial totals within the selected
+        company and operating view.
+        """
+
+        query = scoped_query(model)
+
+        result = (
+            query
+            .with_entities(
+                func.coalesce(
+                    func.sum(amount_column),
+                    0
+                )
+            )
+            .filter(
+                date_column >= start_date,
+                date_column < end_date
+            )
+            .scalar()
+        )
+
+        return result or 0
 
     # =========================================================
     # SALES
     # =========================================================
 
-    total_sales = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Sale.total),
-                0
-            )
-        )
-        .filter(
-            Sale.company_id == company_id,
-            Sale.sale_date >= start_of_month,
-            Sale.sale_date < start_of_next_month
-        )
-        .scalar()
-        or 0
+    total_sales = branch_sum(
+        Sale,
+        Sale.total,
+        Sale.sale_date,
+        start_of_month,
+        start_of_next_month
     )
 
-    today_sales = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Sale.total),
-                0
-            )
-        )
-        .filter(
-            Sale.company_id == company_id,
-            Sale.sale_date >= start_of_today,
-            Sale.sale_date < tomorrow
-        )
-        .scalar()
-        or 0
+    today_sales = branch_sum(
+        Sale,
+        Sale.total,
+        Sale.sale_date,
+        start_of_today,
+        tomorrow
     )
 
     total_sales_count = (
-        Sale.query
+        scoped_query(Sale)
         .filter(
-            Sale.company_id == company_id,
             Sale.sale_date >= start_of_month,
             Sale.sale_date < start_of_next_month
         )
         .count()
     )
 
-
     # =========================================================
     # PURCHASES
     # =========================================================
 
-    total_purchases = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Purchase.total),
-                0
-            )
-        )
-        .filter(
-            Purchase.company_id == company_id,
-            Purchase.purchase_date >= start_of_month,
-            Purchase.purchase_date < start_of_next_month
-        )
-        .scalar()
-        or 0
+    total_purchases = branch_sum(
+        Purchase,
+        Purchase.total,
+        Purchase.purchase_date,
+        start_of_month,
+        start_of_next_month
     )
 
-    today_purchases = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Purchase.total),
-                0
-            )
-        )
-        .filter(
-            Purchase.company_id == company_id,
-            Purchase.purchase_date >= start_of_today,
-            Purchase.purchase_date < tomorrow
-        )
-        .scalar()
-        or 0
+    today_purchases = branch_sum(
+        Purchase,
+        Purchase.total,
+        Purchase.purchase_date,
+        start_of_today,
+        tomorrow
     )
-
 
     # =========================================================
     # EXPENSES
     # =========================================================
 
-    total_expenses = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Expense.amount),
-                0
-            )
-        )
-        .filter(
-            Expense.company_id == company_id,
-            Expense.expense_date >= start_of_month,
-            Expense.expense_date < start_of_next_month
-        )
-        .scalar()
-        or 0
+    total_expenses = branch_sum(
+        Expense,
+        Expense.amount,
+        Expense.expense_date,
+        start_of_month,
+        start_of_next_month
     )
 
-    today_expenses = (
-        db.session.query(
-            func.coalesce(
-                func.sum(Expense.amount),
-                0
-            )
-        )
-        .filter(
-            Expense.company_id == company_id,
-            Expense.expense_date >= start_of_today,
-            Expense.expense_date < tomorrow
-        )
-        .scalar()
-        or 0
+    today_expenses = branch_sum(
+        Expense,
+        Expense.amount,
+        Expense.expense_date,
+        start_of_today,
+        tomorrow
     )
-
 
     # =========================================================
     # RECEIVABLES
     # =========================================================
 
     receivables = (
-        db.session.query(
+        scoped_query(Sale)
+        .with_entities(
             func.coalesce(
                 func.sum(Sale.balance),
                 0
             )
         )
         .filter(
-            Sale.company_id == company_id,
             Sale.balance > 0
         )
         .scalar()
         or 0
     )
 
-
     # =========================================================
     # PAYABLES
     # =========================================================
 
     payables = (
-        db.session.query(
+        scoped_query(Purchase)
+        .with_entities(
             func.coalesce(
                 func.sum(Purchase.balance),
                 0
             )
         )
         .filter(
-            Purchase.company_id == company_id,
             Purchase.balance > 0
         )
         .scalar()
         or 0
     )
 
-
     # =========================================================
     # INVENTORY
     # =========================================================
 
-    products = (
+    product_count = (
         Product.query
         .filter(
             Product.company_id == company_id,
             Product.is_active.is_(True)
         )
-        .all()
+        .count()
     )
 
-    product_count = len(products)
+    # ---------------------------------------------------------
+    # LOAD STOCK RECORDS
+    # ---------------------------------------------------------
 
-    low_stock_products = [
-        product
-        for product in products
-        if product.is_low_stock
-    ]
-
-    low_stock_count = len(low_stock_products)
-
-    inventory_value = sum(
-        (
-            product.quantity or Decimal("0")
-        ) * (
-            product.purchase_price or Decimal("0")
+    stock_query = (
+        BranchStock.query
+        .join(BranchStock.product)
+        .join(BranchStock.branch)
+        .filter(
+            Product.company_id == company_id,
+            Product.is_active.is_(True),
+            Branch.company_id == company_id,
+            Branch.is_active.is_(True)
         )
-        for product in products
     )
 
-    inventory_retail_value = sum(
-        (
-            product.quantity or Decimal("0")
-        ) * (
-            product.selling_price or Decimal("0")
+    if branch_view:
+        stock_query = stock_query.filter(
+            BranchStock.branch_id == branch_id
         )
-        for product in products
-    )
 
+    branch_stocks = stock_query.all()
+
+    # ---------------------------------------------------------
+    # AGGREGATE INVENTORY PER PRODUCT
+    # ---------------------------------------------------------
+
+    inventory_by_product = {}
+
+    inventory_value = Decimal("0")
+
+    inventory_retail_value = Decimal("0")
+
+    for stock in branch_stocks:
+
+        product = stock.product
+
+        quantity = Decimal(
+            str(stock.quantity or 0)
+        )
+
+        reserved_quantity = Decimal(
+            str(stock.reserved_quantity or 0)
+        )
+
+        minimum_stock = Decimal(
+            str(stock.minimum_stock or 0)
+        )
+
+        purchase_price = Decimal(
+            str(product.purchase_price or 0)
+        )
+
+        selling_price = Decimal(
+            str(product.selling_price or 0)
+        )
+
+        inventory_value += (
+            quantity * purchase_price
+        )
+
+        inventory_retail_value += (
+            quantity * selling_price
+        )
+
+        product_id = product.id
+
+        if product_id not in inventory_by_product:
+
+            inventory_by_product[product_id] = {
+                "product": product,
+                "quantity": Decimal("0"),
+                "reserved_quantity": Decimal("0"),
+                "minimum_stock": Decimal("0"),
+            }
+
+        inventory_by_product[product_id]["quantity"] += (
+            quantity
+        )
+
+        inventory_by_product[product_id]["reserved_quantity"] += (
+            reserved_quantity
+        )
+
+        inventory_by_product[product_id]["minimum_stock"] += (
+            minimum_stock
+        )
+
+    # ---------------------------------------------------------
+    # LOW-STOCK PRODUCTS
+    # ---------------------------------------------------------
+
+    low_stock_products = []
+
+    for product_data in inventory_by_product.values():
+
+        product = product_data["product"]
+
+        quantity = product_data["quantity"]
+
+        reserved_quantity = (
+            product_data["reserved_quantity"]
+        )
+
+        minimum_stock = product_data["minimum_stock"]
+
+        available_quantity = max(
+            quantity - reserved_quantity,
+            Decimal("0")
+        )
+
+        is_low_stock = (
+            quantity <= minimum_stock
+        )
+
+        if is_low_stock:
+
+            low_stock_products.append(
+                SimpleNamespace(
+                    id=product.id,
+                    name=product.name,
+                    sku=product.sku,
+                    barcode=product.barcode,
+                    unit=product.unit,
+                    quantity=quantity,
+                    reserved_quantity=reserved_quantity,
+                    minimum_stock=minimum_stock,
+                    available_quantity=available_quantity,
+                    is_low_stock=is_low_stock,
+                    product=product
+                )
+            )
+
+    low_stock_count = len(
+        low_stock_products
+    )
 
     # =========================================================
     # SIMPLE PROFIT
     # =========================================================
 
-    # Historical COGS is not currently available because
-    # SaleItem does not store a purchase-cost snapshot.
-    #
-    # Therefore, this dashboard uses:
-    #
-    # Net Result = Sales - Expenses
-    #
-    # This is NOT a full accounting profit calculation.
+    # This is not a complete accounting profit calculation.
+    # Historical COGS is not available here.
 
-    gross_profit = (
-        Decimal(str(total_sales))
-        - Decimal("0")
+    gross_profit = Decimal(
+        str(total_sales)
     )
 
     net_result = (
         Decimal(str(total_sales))
-        - Decimal(str(total_expenses))
+        -
+        Decimal(str(total_expenses))
     )
-
 
     # =========================================================
     # RECENT SALES
     # =========================================================
 
     recent_sales = (
-        Sale.query
-        .filter(
-            Sale.company_id == company_id
-        )
+        scoped_query(Sale)
         .order_by(
             Sale.sale_date.desc()
         )
@@ -408,16 +582,12 @@ def dashboard():
         .all()
     )
 
-
     # =========================================================
     # RECENT PURCHASES
     # =========================================================
 
     recent_purchases = (
-        Purchase.query
-        .filter(
-            Purchase.company_id == company_id
-        )
+        scoped_query(Purchase)
         .order_by(
             Purchase.purchase_date.desc()
         )
@@ -425,16 +595,12 @@ def dashboard():
         .all()
     )
 
-
     # =========================================================
     # RECENT PAYMENTS
     # =========================================================
 
     recent_payments = (
-        Payment.query
-        .filter(
-            Payment.company_id == company_id
-        )
+        scoped_query(Payment)
         .order_by(
             Payment.payment_date.desc()
         )
@@ -442,9 +608,8 @@ def dashboard():
         .all()
     )
 
-
     # =========================================================
-    # SALES & PURCHASES CHART DATA
+    # SALES AND PURCHASES CHART DATA
     # =========================================================
 
     chart_data = {
@@ -472,8 +637,8 @@ def dashboard():
             "sales": [],
             "purchases": []
         }
-    }
 
+    }
 
     # =========================================================
     # DAILY — LAST 7 DAYS
@@ -482,44 +647,27 @@ def dashboard():
     for offset in range(6, -1, -1):
 
         chart_date = (
-            today
-            - timedelta(days=offset)
+            today - timedelta(days=offset)
         )
 
-        chart_start, chart_end = company_day_boundaries(
-            chart_date
+        chart_start, chart_end = (
+            company_day_boundaries(chart_date)
         )
 
-        sales_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Sale.total),
-                    0
-                )
-            )
-            .filter(
-                Sale.company_id == company_id,
-                Sale.sale_date >= chart_start,
-                Sale.sale_date < chart_end
-            )
-            .scalar()
-            or 0
+        sales_amount = branch_sum(
+            Sale,
+            Sale.total,
+            Sale.sale_date,
+            chart_start,
+            chart_end
         )
 
-        purchase_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Purchase.total),
-                    0
-                )
-            )
-            .filter(
-                Purchase.company_id == company_id,
-                Purchase.purchase_date >= chart_start,
-                Purchase.purchase_date < chart_end
-            )
-            .scalar()
-            or 0
+        purchase_amount = branch_sum(
+            Purchase,
+            Purchase.total,
+            Purchase.purchase_date,
+            chart_start,
+            chart_end
         )
 
         chart_data["daily"]["labels"].append(
@@ -534,15 +682,12 @@ def dashboard():
             float(purchase_amount)
         )
 
-
     # =========================================================
     # WEEKLY — LAST 8 WEEKS
     # =========================================================
 
-    # Monday is the first day of the company calendar week.
     current_week_start = (
-        today
-        - timedelta(days=today.weekday())
+        today - timedelta(days=today.weekday())
     )
 
     for offset in range(7, -1, -1):
@@ -553,8 +698,7 @@ def dashboard():
         )
 
         week_end_date = (
-            week_start_date
-            + timedelta(days=7)
+            week_start_date + timedelta(days=7)
         )
 
         week_start, _ = company_day_boundaries(
@@ -565,36 +709,20 @@ def dashboard():
             week_end_date
         )
 
-        sales_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Sale.total),
-                    0
-                )
-            )
-            .filter(
-                Sale.company_id == company_id,
-                Sale.sale_date >= week_start,
-                Sale.sale_date < week_end
-            )
-            .scalar()
-            or 0
+        sales_amount = branch_sum(
+            Sale,
+            Sale.total,
+            Sale.sale_date,
+            week_start,
+            week_end
         )
 
-        purchase_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Purchase.total),
-                    0
-                )
-            )
-            .filter(
-                Purchase.company_id == company_id,
-                Purchase.purchase_date >= week_start,
-                Purchase.purchase_date < week_end
-            )
-            .scalar()
-            or 0
+        purchase_amount = branch_sum(
+            Purchase,
+            Purchase.total,
+            Purchase.purchase_date,
+            week_start,
+            week_end
         )
 
         chart_data["weekly"]["labels"].append(
@@ -609,7 +737,6 @@ def dashboard():
             float(purchase_amount)
         )
 
-
     # =========================================================
     # MONTHLY — LAST 12 MONTHS
     # =========================================================
@@ -623,46 +750,32 @@ def dashboard():
         )
 
         year = month_index // 12
+
         month = (month_index % 12) + 1
 
-        month_start, month_end = company_month_boundaries(
-            year,
-            month
+        month_start, month_end = (
+            company_month_boundaries(
+                year,
+                month
+            )
         )
 
-        sales_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Sale.total),
-                    0
-                )
-            )
-            .filter(
-                Sale.company_id == company_id,
-                Sale.sale_date >= month_start,
-                Sale.sale_date < month_end
-            )
-            .scalar()
-            or 0
+        sales_amount = branch_sum(
+            Sale,
+            Sale.total,
+            Sale.sale_date,
+            month_start,
+            month_end
         )
 
-        purchase_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Purchase.total),
-                    0
-                )
-            )
-            .filter(
-                Purchase.company_id == company_id,
-                Purchase.purchase_date >= month_start,
-                Purchase.purchase_date < month_end
-            )
-            .scalar()
-            or 0
+        purchase_amount = branch_sum(
+            Purchase,
+            Purchase.total,
+            Purchase.purchase_date,
+            month_start,
+            month_end
         )
 
-        # Label is generated from the company-local calendar.
         chart_label = datetime(
             year,
             month,
@@ -681,7 +794,6 @@ def dashboard():
             float(purchase_amount)
         )
 
-
     # =========================================================
     # YEARLY — LAST 5 YEARS
     # =========================================================
@@ -690,40 +802,24 @@ def dashboard():
 
         year = today.year - offset
 
-        year_start, year_end = company_year_boundaries(
-            year
+        year_start, year_end = (
+            company_year_boundaries(year)
         )
 
-        sales_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Sale.total),
-                    0
-                )
-            )
-            .filter(
-                Sale.company_id == company_id,
-                Sale.sale_date >= year_start,
-                Sale.sale_date < year_end
-            )
-            .scalar()
-            or 0
+        sales_amount = branch_sum(
+            Sale,
+            Sale.total,
+            Sale.sale_date,
+            year_start,
+            year_end
         )
 
-        purchase_amount = (
-            db.session.query(
-                func.coalesce(
-                    func.sum(Purchase.total),
-                    0
-                )
-            )
-            .filter(
-                Purchase.company_id == company_id,
-                Purchase.purchase_date >= year_start,
-                Purchase.purchase_date < year_end
-            )
-            .scalar()
-            or 0
+        purchase_amount = branch_sum(
+            Purchase,
+            Purchase.total,
+            Purchase.purchase_date,
+            year_start,
+            year_end
         )
 
         chart_data["yearly"]["labels"].append(
@@ -738,32 +834,22 @@ def dashboard():
             float(purchase_amount)
         )
 
-
     # =========================================================
     # PAYMENT SUMMARY
-    # =========================================================
-    #
-    # Payments Received = money actually received
-    # from customers for sales during the current month.
-    #
-    # Supplier payments are excluded because they are
-    # money going out and belong to Payables / Purchases.
+    # Customer payments received during current month.
+    # Supplier payments are excluded.
     # =========================================================
 
     monthly_payments = (
-        db.session.query(
+        scoped_query(Payment)
+        .with_entities(
             func.coalesce(
                 func.sum(Payment.amount),
                 0
             )
         )
         .filter(
-            Payment.company_id == company_id,
-
-            # Only customer/sale payments
             Payment.sale_id.isnot(None),
-
-            # Current company-local month
             Payment.payment_date >= start_of_month,
             Payment.payment_date < start_of_next_month
         )
@@ -771,15 +857,21 @@ def dashboard():
         or 0
     )
 
-
     # =========================================================
-    # RENDER
+    # RENDER DASHBOARD
     # =========================================================
 
     return render_template(
         "dashboard.html",
 
         user=current_user,
+
+        # -----------------------------------------------------
+        # Operating View
+        # -----------------------------------------------------
+
+        active_view=active_view,
+        is_company_wide=(not branch_view),
 
         # -----------------------------------------------------
         # Summary
@@ -831,3 +923,26 @@ def dashboard():
 
         chart_data=chart_data
     )
+
+
+# =============================================================
+# TEMPORARY COMPANY / BRANCH CONTEXT DIAGNOSTIC
+# =============================================================
+
+from flask import jsonify
+
+
+@dashboard_bp.route("/debug/company-context")
+@login_required
+def debug_company_context():
+
+    company = getattr(g, "current_company", None)
+    branch = getattr(g, "current_branch", None)
+
+    return jsonify({
+        "company_id": company.id if company else None,
+        "company_name": company.name if company else None,
+
+        "branch_id": branch.id if branch else None,
+        "branch_name": branch.name if branch else None,
+    })
