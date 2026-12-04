@@ -17,6 +17,7 @@ from flask import (
     request,
     current_app,
     session,
+    abort,
 )
 
 from flask_login import (
@@ -44,6 +45,9 @@ from app.models import (
     UserRole,
     EmailVerificationCode,
     PendingCompanyRegistration,
+    CompanyMembership,
+    Branch,
+    BranchMembership,
 )
 
 from app.auth.forms import (
@@ -55,8 +59,12 @@ from app.rbac import (
     initialize_company_rbac,
     ensure_company_admin_role,
     is_company_administrator,
+    get_company_membership,
+    ensure_company_membership,
 )
-
+from app.subscription.routes import (
+get_company_subscription_amount,
+)
 
 # ============================================================
 # BLUEPRINT
@@ -1494,6 +1502,7 @@ font-size:14px;
 ">
 
 📧 <strong>support@biztraceims.com</strong>
+
 </p>
 
 <p style="
@@ -1802,26 +1811,60 @@ def ensure_company_admin_rbac(
     try:
 
         if user is None:
-
             return False
 
         if company is None:
-
             return False
 
-        if user.company_id != company.id:
-
+        if not company.is_active:
             return False
 
-        if not is_company_administrator(
-            user
+        if not user.is_active:
+            return False
+
+        # ====================================================
+        # ENSURE COMPANY MEMBERSHIP FIRST
+        #
+        # New registrations do not have CompanyMembership yet.
+        # Create it before checking or initializing RBAC.
+        # ====================================================
+
+        membership = ensure_company_membership(
+            user=user,
+            company=company,
+            is_owner=False,
+        )
+
+        if membership is None:
+            return False
+
+        if membership.status != "active":
+            return False
+
+        # ====================================================
+        # DETERMINE WHETHER USER IS COMPANY ADMINISTRATOR
+        # ====================================================
+
+        is_admin = is_company_administrator(
+            user,
+            company=company,
+        )
+
+        # Backward compatibility for legacy administrators.
+        if (
+            not is_admin
+            and user.company_id == company.id
+            and user.role == COMPANY_ADMIN_ROLE_NAME
         ):
 
+            is_admin = True
+
+        if not is_admin:
             return True
 
-        user.role = (
-            COMPANY_ADMIN_ROLE_NAME
-        )
+        # ====================================================
+        # INITIALIZE COMPANY RBAC
+        # ====================================================
 
         initialize_company_rbac(
             company=company,
@@ -1831,36 +1874,62 @@ def ensure_company_admin_rbac(
 
         db.session.flush()
 
+        # ====================================================
+        # VERIFY COMPANY ADMINISTRATOR ROLE
+        # ====================================================
+
         company_admin_role = (
             Role.query.filter_by(
                 company_id=company.id,
                 name=COMPANY_ADMIN_ROLE_NAME,
+                is_active=True,
             ).first()
         )
 
         if company_admin_role is None:
 
-            return False
+            raise RuntimeError(
+                "Company Administrator role "
+                "was not created or is inactive."
+            )
 
-        user_role = UserRole.query.filter_by(
+        # ====================================================
+        # VERIFY USER ROLE ASSIGNMENT
+        # ====================================================
+
+        assignment = UserRole.query.filter_by(
             user_id=user.id,
             role_id=company_admin_role.id,
         ).first()
 
-        if user_role is None:
+        if assignment is None:
 
-            return False
+            raise RuntimeError(
+                "Company Administrator UserRole "
+                "was not created."
+            )
+
+        # ====================================================
+        # UPDATE LEGACY ROLE
+        # ====================================================
+
+        if user.company_id == company.id:
+
+            user.role = COMPANY_ADMIN_ROLE_NAME
+
+        db.session.flush()
 
         return True
 
     except Exception:
 
         current_app.logger.exception(
-            "RBAC ERROR"
+            "COMPANY ADMIN RBAC INITIALIZATION ERROR"
         )
 
-        return False
+        db.session.rollback()
 
+        return False
 
 # ============================================================
 # WELCOME
@@ -1894,69 +1963,46 @@ def welcome():
 # LOGIN
 # ============================================================
 
-# ============================================================
-# LOGIN
-# ============================================================
-
-@auth_bp.route(
-    "/login",
-    methods=["GET", "POST"],
-)
+@auth_bp.route("/login", methods=["GET", "POST"])
 def login():
 
     if current_user.is_authenticated:
 
         if current_user.is_system_admin:
+            return redirect(url_for("system_admin.dashboard"))
 
-            return redirect(
-                url_for(
-                    "system_admin.dashboard"
-                )
-            )
+        # An authenticated user with multiple companies but no
+        # selected company must choose one before proceeding.
+        if not session.get("active_company_id"):
+            return redirect(url_for("auth.select_company"))
 
-        return redirect(
-            url_for(
-                "dashboard.dashboard"
-            )
-        )
+        return redirect(url_for("dashboard.dashboard"))
 
     form = LoginForm()
 
     if form.validate_on_submit():
 
-        email = (
-            form.email.data or ""
-        ).lower().strip()
+        email = (form.email.data or "").lower().strip()
+        password = form.password.data or ""
 
-        password = (
-            form.password.data or ""
-        )
+        user = User.query.filter_by(email=email).first()
 
-        user = User.query.filter_by(
-            email=email
-        ).first()
-
-        # ====================================================
+        # ----------------------------------------------------
         # INVALID LOGIN
-        # ====================================================
+        # ----------------------------------------------------
 
-        if (
-            not user
-            or not user.check_password(password)
-        ):
+        if not user or not user.check_password(password):
 
             flash(
                 "Invalid email or password.",
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.login")
-            )
+            return redirect(url_for("auth.login"))
 
-        # ====================================================
-        # USER DEACTIVATED
-        # ====================================================
+        # ----------------------------------------------------
+        # INACTIVE USER
+        # ----------------------------------------------------
 
         if not user.is_active:
 
@@ -1966,13 +2012,27 @@ def login():
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.login")
-            )
+            return redirect(url_for("auth.login"))
 
-        # ====================================================
+        # ----------------------------------------------------
+        # VALIDATE NEXT URL
+        # ----------------------------------------------------
+
+        next_page = request.args.get("next")
+
+        if (
+            next_page
+            and (
+                not next_page.startswith("/")
+                or next_page.startswith("//")
+                or "\\" in next_page
+            )
+        ):
+            next_page = None
+
+        # ----------------------------------------------------
         # SYSTEM ADMINISTRATOR
-        # ====================================================
+        # ----------------------------------------------------
 
         if user.is_system_admin:
 
@@ -1981,43 +2041,28 @@ def login():
                 remember=form.remember.data,
             )
 
-            next_page = request.args.get(
-                "next"
-            )
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
 
             if next_page:
-
-                return redirect(
-                    next_page
-                )
+                return redirect(next_page)
 
             return redirect(
-                url_for(
-                    "system_admin.dashboard"
-                )
+                url_for("system_admin.dashboard")
             )
 
-        # ====================================================
+        # ----------------------------------------------------
         # EMAIL VERIFICATION
-        # ====================================================
+        # ----------------------------------------------------
 
         if not user.email_verified:
 
             verification_token = (
-                generate_email_verification_token(
-                    user
-                )
-            )
-
-            next_page = request.args.get(
-                "next"
+                generate_email_verification_token(user)
             )
 
             if next_page:
-
-                session[
-                    "email_verification_next"
-                ] = next_page
+                session["email_verification_next"] = next_page
 
             return redirect(
                 url_for(
@@ -2026,80 +2071,116 @@ def login():
                 )
             )
 
-        # ====================================================
-        # COMPANY ID CHECK
-        # ====================================================
+        # ----------------------------------------------------
+        # ACTIVE COMPANY MEMBERSHIPS
+        # ----------------------------------------------------
 
-        if user.company_id is None:
+        memberships = (
+            CompanyMembership.query
+            .filter_by(
+                user_id=user.id,
+                status="active",
+            )
+            .order_by(CompanyMembership.id.asc())
+            .all()
+        )
+
+        if not memberships:
 
             flash(
-                "Your account is not associated "
-                "with a company.",
+                "Your account does not have an active company "
+                "membership. Please contact your administrator.",
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.login")
+            return redirect(url_for("auth.login"))
+
+        # ----------------------------------------------------
+        # SELECT INITIAL COMPANY
+        # ----------------------------------------------------
+
+        selected_membership = None
+
+        # Preserve the legacy company selection only when it
+        # corresponds to an active membership.
+
+        if user.company_id is not None:
+
+            selected_membership = next(
+                (
+                    membership
+                    for membership in memberships
+                    if membership.company_id == user.company_id
+                ),
+                None,
             )
 
-        # ====================================================
+        # If the user belongs to exactly one company, select it.
+
+        if selected_membership is None and len(memberships) == 1:
+            selected_membership = memberships[0]
+
+        # Multiple memberships require explicit selection.
+        # Never silently select the first company.
+
+        if selected_membership is None:
+
+            login_user(
+                user,
+                remember=form.remember.data,
+            )
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            if next_page:
+                session["company_selection_next"] = next_page
+
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        # ----------------------------------------------------
         # LOAD COMPANY
-        # ====================================================
+        # ----------------------------------------------------
 
         company = db.session.get(
             Company,
-            user.company_id,
+            selected_membership.company_id,
         )
 
         if company is None:
 
             flash(
-                "Your company account could not "
-                "be found. Please contact support.",
+                "Your company account could not be found. "
+                "Please contact support.",
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.login")
-            )
+            return redirect(url_for("auth.login"))
 
-        # ====================================================
+        # ----------------------------------------------------
         # COMPANY DEACTIVATED
-        # ====================================================
+        # ----------------------------------------------------
 
         if not company.is_active:
+            session["subscription_payment_user_id"] = user.id
+            session["subscription_payment_company_id"] = company.id
+            session["subscription_payment_email"] = user.email
 
-            # ------------------------------------------------
-            # CREATE SECURE PAYMENT SESSION
-            # ------------------------------------------------
-            #
-            # The user has successfully supplied the correct
-            # email/password, but we deliberately DO NOT
-            # login the user.
-            #
-            # This allows the deactivated-company Paystack
-            # payment buttons to work without trusting a
-            # company_id supplied by the browser.
-            # ------------------------------------------------
+            session["subscription_payment_created_at"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
 
-            session[
-                "subscription_payment_user_id"
-            ] = user.id
+            # Calculate subscription pricing using this company.
+            monthly_pricing = get_company_subscription_amount(
+                company.id,
+                "monthly",
+            )
 
-            session[
-                "subscription_payment_company_id"
-            ] = company.id
-
-            session[
-                "subscription_payment_email"
-            ] = user.email
-
-            session[
-                "subscription_payment_created_at"
-            ] = (
-                datetime.now(
-                    timezone.utc
-                ).isoformat()
+            annual_pricing = get_company_subscription_amount(
+                company.id,
+                "annual",
             )
 
             flash(
@@ -2112,13 +2193,24 @@ def login():
                 form=form,
                 company_deactivated=True,
                 company=company,
+                monthly_amount=monthly_pricing["base_amount"],
+                annual_amount=annual_pricing["base_amount"],
+                branch_count=monthly_pricing["branch_count"],
             )
+        # ----------------------------------------------------
+        # COMPANY ADMINISTRATOR RBAC
+        # ----------------------------------------------------
 
-        # ====================================================
-        # COMPANY ADMIN RBAC
-        # ====================================================
-
-        if is_company_administrator(user):
+        if (
+            is_company_administrator(
+                user,
+                company=company,
+            )
+            or (
+                user.company_id == company.id
+                and user.role == COMPANY_ADMIN_ROLE_NAME
+            )
+        ):
 
             if not ensure_company_admin_rbac(
                 user=user,
@@ -2128,14 +2220,12 @@ def login():
                 db.session.rollback()
 
                 flash(
-                    "Your account permissions could not "
-                    "be initialized. Please contact support.",
+                    "Your account permissions could not be "
+                    "initialized. Please contact support.",
                     "danger",
                 )
 
-                return redirect(
-                    url_for("auth.login")
-                )
+                return redirect(url_for("auth.login"))
 
             try:
 
@@ -2155,21 +2245,275 @@ def login():
                     "danger",
                 )
 
-                return redirect(
-                    url_for("auth.login")
-                )
+                return redirect(url_for("auth.login"))
 
-        # ====================================================
-        # LOGIN USER
-        # ====================================================
+        # ----------------------------------------------------
+        # LOGIN
+        # ----------------------------------------------------
 
         login_user(
             user,
             remember=form.remember.data,
         )
 
+        session["active_company_id"] = company.id
+
+        # A branch should be selected separately by the branch
+        # selection workflow. Do not assume the user's first
+        # branch assignment is the intended active branch.
+
+        session.pop("active_branch_id", None)
+
         # ----------------------------------------------------
         # CLEAR PAYMENT SESSION
+        # ----------------------------------------------------
+
+        session.pop("subscription_payment_user_id", None)
+        session.pop("subscription_payment_company_id", None)
+        session.pop("subscription_payment_email", None)
+        session.pop("subscription_payment_created_at", None)
+
+        # ----------------------------------------------------
+        # REDIRECT
+        # ----------------------------------------------------
+
+        if next_page:
+            return redirect(next_page)
+
+        return redirect(
+            url_for("dashboard.dashboard")
+        )
+
+    return render_template(
+        "auth/login.html",
+        form=form,
+        company_deactivated=False,
+        company=None,
+    )
+
+
+# ============================================================
+# SELECT COMPANY
+# ============================================================
+
+@auth_bp.route(
+    "/select-company",
+    methods=["GET", "POST"],
+)
+@login_required
+def select_company():
+
+    # ========================================================
+    # SYSTEM ADMINISTRATOR
+    # ========================================================
+
+    if current_user.is_system_admin:
+
+        session.pop("active_company_id", None)
+        session.pop("active_branch_id", None)
+
+        return redirect(
+            url_for("system_admin.dashboard")
+        )
+
+    # ========================================================
+    # LOAD ACTIVE COMPANY MEMBERSHIPS
+    # ========================================================
+
+    memberships = (
+        CompanyMembership.query
+        .join(
+            Company,
+            Company.id == CompanyMembership.company_id,
+        )
+        .filter(
+            CompanyMembership.user_id == current_user.id,
+            CompanyMembership.status == "active",
+        )
+        .order_by(
+            Company.name.asc(),
+        )
+        .all()
+    )
+
+    # ========================================================
+    # NO ACTIVE MEMBERSHIPS
+    # ========================================================
+
+    if not memberships:
+
+        logout_user()
+
+        session.pop("active_company_id", None)
+        session.pop("active_branch_id", None)
+
+        flash(
+            "You do not have an active company membership. "
+            "Please contact your administrator.",
+            "danger",
+        )
+
+        return redirect(
+            url_for("auth.login")
+        )
+
+    # ========================================================
+    # VALIDATE NEXT URL
+    # ========================================================
+
+    next_page = session.get(
+        "company_selection_next"
+    )
+
+    if (
+        next_page
+        and (
+            not isinstance(next_page, str)
+            or not next_page.startswith("/")
+            or next_page.startswith("//")
+            or "\\" in next_page
+        )
+    ):
+
+        next_page = None
+
+        session.pop(
+            "company_selection_next",
+            None,
+        )
+
+    # ========================================================
+    # PROCESS COMPANY SELECTION
+    # ========================================================
+
+    if request.method == "POST":
+
+        selected_company_id = request.form.get(
+            "company_id",
+            "",
+        ).strip()
+
+        # ----------------------------------------------------
+        # VALIDATE COMPANY ID
+        # ----------------------------------------------------
+
+        try:
+
+            selected_company_id = int(
+                selected_company_id
+            )
+
+        except (TypeError, ValueError):
+
+            flash(
+                "Please select a valid company.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        # ----------------------------------------------------
+        # VERIFY ACTIVE MEMBERSHIP
+        # ----------------------------------------------------
+
+        selected_membership = (
+            CompanyMembership.query
+            .filter_by(
+                user_id=current_user.id,
+                company_id=selected_company_id,
+                status="active",
+            )
+            .first()
+        )
+
+        if selected_membership is None:
+
+            flash(
+                "You are not authorized to access "
+                "the selected company.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        # ----------------------------------------------------
+        # LOAD COMPANY
+        # ----------------------------------------------------
+
+        company = db.session.get(
+            Company,
+            selected_company_id,
+        )
+
+        if company is None:
+
+            flash(
+                "The selected company could not be found.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        # ----------------------------------------------------
+        # COMPANY DEACTIVATED
+        # ----------------------------------------------------
+        #
+        # Preserve the existing subscription/payment flow.
+        # ----------------------------------------------------
+
+        if not company.is_active:
+
+            session["subscription_payment_user_id"] = (
+                current_user.id
+            )
+
+            session["subscription_payment_company_id"] = (
+                company.id
+            )
+
+            session["subscription_payment_email"] = (
+                current_user.email
+            )
+
+            session["subscription_payment_created_at"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
+
+            return render_template(
+                "auth/login.html",
+                form=LoginForm(),
+                company_deactivated=True,
+                company=company,
+            )
+
+        # ----------------------------------------------------
+        # SAVE COMPANY CONTEXT
+        # ----------------------------------------------------
+
+        previous_company_id = session.get(
+            "active_company_id"
+        )
+
+        # A branch from another company must never remain
+        # selected after switching companies.
+
+        if str(previous_company_id) != str(company.id):
+
+            session.pop(
+                "active_branch_id",
+                None,
+            )
+
+        session["active_company_id"] = company.id
+
+        # ----------------------------------------------------
+        # CLEAR OLD PAYMENT SESSION
         # ----------------------------------------------------
 
         session.pop(
@@ -2192,57 +2536,278 @@ def login():
             None,
         )
 
-        # ====================================================
-        # NEXT PAGE
-        # ====================================================
+        # ----------------------------------------------------
+        # CLEAR STORED NEXT URL
+        # ----------------------------------------------------
 
-        next_page = request.args.get(
-            "next"
+        next_page = session.pop(
+            "company_selection_next",
+            None,
         )
+
+        if (
+            next_page
+            and (
+                not isinstance(next_page, str)
+                or not next_page.startswith("/")
+                or next_page.startswith("//")
+                or "\\" in next_page
+            )
+        ):
+
+            next_page = None
+
+        # ----------------------------------------------------
+        # REDIRECT
+        # ----------------------------------------------------
 
         if next_page:
-
-            return redirect(
-                next_page
-            )
+            return redirect(next_page)
 
         return redirect(
-            url_for(
-                "dashboard.dashboard"
-            )
+            url_for("dashboard.dashboard")
         )
 
+    # ========================================================
+    # GET COMPANY SELECTION PAGE
+    # ========================================================
+
     return render_template(
-        "auth/login.html",
-        form=form,
-        company_deactivated=False,
-        company=None,
+        "auth/select_company.html",
+        memberships=memberships,
     )
+
+# ============================================================
+# SELECT BRANCH
+# ============================================================
+
+@auth_bp.route(
+    "/select-branch",
+    methods=["POST"],
+)
+@login_required
+def select_branch():
+
+    # System administrators use the system dashboard.
+    if current_user.is_system_admin:
+        return redirect(
+            url_for("system_admin.dashboard")
+        )
+
+    # Resolve the currently selected company.
+    company_id = session.get("active_company_id")
+
+    if not company_id:
+        return redirect(
+            url_for("auth.select_company")
+        )
+
+    company = db.session.get(
+        Company,
+        company_id,
+    )
+
+    if company is None or not company.is_active:
+        session.pop("active_company_id", None)
+        session.pop("active_branch_id", None)
+
+        return redirect(
+            url_for("auth.select_company")
+        )
+
+    # Verify active company membership.
+    company_membership = CompanyMembership.query.filter_by(
+        user_id=current_user.id,
+        company_id=company.id,
+        status="active",
+    ).first()
+
+    if company_membership is None:
+        abort(403)
+
+    # Validate submitted branch ID.
+    try:
+        branch_id = int(
+            request.form.get("branch_id", "")
+        )
+    except (TypeError, ValueError):
+        flash(
+            "Please select a valid branch.",
+            "danger",
+        )
+        return redirect(
+            url_for("dashboard.dashboard")
+        )
+
+    # Only active branches belonging to this company.
+    branch = Branch.query.filter_by(
+        id=branch_id,
+        company_id=company.id,
+        is_active=True,
+    ).first()
+
+    if branch is None:
+        flash(
+            "The selected branch is unavailable.",
+            "danger",
+        )
+        return redirect(
+            url_for("dashboard.dashboard")
+        )
+
+    # Company administrators with branch-management
+    # permission can access all active company branches.
+    can_access_all_branches = (
+        current_user.has_permission(
+            "view_company",
+            company=company,
+        )
+    )
+
+    # Other employees must have active branch membership.
+    if not can_access_all_branches:
+
+        membership = BranchMembership.query.filter_by(
+            branch_id=branch.id,
+            user_id=current_user.id,
+            status="active",
+        ).first()
+
+        if membership is None:
+            abort(403)
+
+    # Save selected branch and operating mode.
+    session["active_branch_id"] = branch.id
+    session["active_view"] = "branch"
+
+    flash(
+        f"Active branch changed to {branch.name}.",
+        "success",
+    )
+
+    return redirect(
+        request.referrer
+        if request.referrer
+        and request.referrer.startswith("/")
+        and not request.referrer.startswith("//")
+        and "\\" not in request.referrer
+        else url_for("dashboard.dashboard")
+    )
+
+
+# ============================================================
+# SELECT COMPANY-WIDE VIEW
+# ============================================================
+
+@auth_bp.route(
+    "/select-company-view",
+    methods=["POST"],
+)
+@login_required
+def select_company_view():
+
+    # System administrators use their separate dashboard.
+    if current_user.is_system_admin:
+        return redirect(
+            url_for("system_admin.dashboard")
+        )
+
+    # Resolve the selected company.
+    company_id = session.get("active_company_id")
+    print("\n========== COMPANY VIEW DEBUG ==========")
+    print("Logged-in user:", current_user.email)
+    print("User ID:", current_user.id)
+    print("Session company ID:", company_id)
+    print("Session active view:", session.get("active_view"))
+    print("========================================\n")
+
+    if not company_id:
+        return redirect(
+            url_for("auth.select_company")
+        )
+
+    company = db.session.get(
+        Company,
+        company_id,
+    )
+
+    if company is None or not company.is_active:
+        print("COMPANY CHECK FAILED:", company_id)
+        abort(403)
+
+    if company is None or not company.is_active:
+        abort(403)
+
+    # Verify active company membership.
+    membership = CompanyMembership.query.filter_by(
+        user_id=current_user.id,
+        company_id=company.id,
+        status="active",
+    ).first()
+
+    if membership is None:
+        print("MEMBERSHIP CHECK FAILED:", current_user.id, company.id)
+        abort(403)
+
+    if membership is None:
+        abort(403)
+
+    if not current_user.has_permission(
+            "view_company",
+            company=company,
+    ):
+        print("PERMISSION CHECK FAILED:", current_user.id, company.id)
+        abort(403)
+
+    # Only users with company-wide permission can use this view.
+    if not current_user.has_permission(
+        "view_company",
+        company=company,
+    ):
+        abort(403)
+
+    # Switch operating mode.
+    session["active_view"] = "company"
+
+    # Preserve active_branch_id so the user's previous branch
+    # selection remains available when they return to Branch View.
+
+    flash(
+        "You are now viewing company-wide information.",
+        "success",
+    )
+
+    # Return to the previous page when the referrer is safe.
+    next_page = request.referrer
+
+    if (
+        next_page
+        and isinstance(next_page, str)
+        and next_page.startswith("/")
+        and not next_page.startswith("//")
+        and "\\" not in next_page
+    ):
+        return redirect(next_page)
+
+    return redirect(
+        url_for("dashboard.dashboard")
+    )
+
+
+
 # ============================================================
 # REGISTER
 # ============================================================
 
-@auth_bp.route(
-    "/register",
-    methods=["GET", "POST"],
-)
+@auth_bp.route("/register", methods=["GET", "POST"])
 def register():
 
     if current_user.is_authenticated:
 
         if current_user.is_system_admin:
+            return redirect(url_for("system_admin.dashboard"))
 
-            return redirect(
-                url_for(
-                    "system_admin.dashboard"
-                )
-            )
-
-        return redirect(
-            url_for(
-                "dashboard.dashboard"
-            )
-        )
+        return redirect(url_for("dashboard.dashboard"))
 
     form = RegistrationForm()
 
@@ -2292,9 +2857,7 @@ def register():
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.login")
-            )
+            return redirect(url_for("auth.login"))
 
         # ----------------------------------------------------
         # EXISTING PENDING REGISTRATION
@@ -2302,9 +2865,7 @@ def register():
 
         existing_pending = (
             PendingCompanyRegistration.query
-            .filter_by(
-                email=email
-            )
+            .filter_by(email=email)
             .first()
         )
 
@@ -2331,15 +2892,13 @@ def register():
             )
 
         # ----------------------------------------------------
-        # CREATE PENDING REGISTRATION ONLY
+        # CREATE PENDING REGISTRATION
         # ----------------------------------------------------
 
         try:
 
-            password_hash = (
-                generate_password_hash(
-                    form.password.data
-                )
+            password_hash = generate_password_hash(
+                form.password.data
             )
 
             pending = PendingCompanyRegistration(
@@ -2353,27 +2912,21 @@ def register():
                 code_hash="",
                 attempts=0,
                 expires_at=(
-                        utc_now()
-                        + timedelta(
-                    minutes=EMAIL_VERIFICATION_EXPIRY_MINUTES
-                )
+                    utc_now()
+                    + timedelta(
+                        minutes=EMAIL_VERIFICATION_EXPIRY_MINUTES
+                    )
                 ),
                 code_created_at=utc_now(),
             )
 
-            db.session.add(
-                pending
-            )
-
+            db.session.add(pending)
             db.session.flush()
 
             verification_code = (
-                create_pending_verification_code(
-                    pending
-                )
+                create_pending_verification_code(pending)
             )
 
-            # Reset browser/session attempts.
             set_pending_attempts(
                 pending,
                 0,
@@ -2393,8 +2946,7 @@ def register():
             db.session.rollback()
 
             current_app.logger.exception(
-                "REGISTRATION: Failed to create pending "
-                "registration."
+                "REGISTRATION: Failed to create pending registration."
             )
 
             flash(
@@ -2403,9 +2955,7 @@ def register():
                 "danger",
             )
 
-            return redirect(
-                url_for("auth.register")
-            )
+            return redirect(url_for("auth.register"))
 
         # ----------------------------------------------------
         # SEND OTP
@@ -2419,9 +2969,7 @@ def register():
         )
 
         verification_token = (
-            generate_pending_registration_token(
-                pending
-            )
+            generate_pending_registration_token(pending)
         )
 
         if email_sent:
@@ -2464,31 +3012,206 @@ def register():
 )
 def verify_email(token):
 
-    verification_session = (
-        verify_email_verification_token(
-            token
-        )
-    )
+    verification_session = verify_email_verification_token(token)
 
     if not verification_session:
-
         flash(
-            "This email verification link is invalid "
-            "or has expired.",
+            "This email verification link is invalid or has expired.",
             "danger",
         )
+        return redirect(url_for("auth.login"))
 
-        return redirect(
-            url_for("auth.login")
+    token_type = verification_session["type"]
+    record = verification_session["record"]
+
+    # ========================================================
+    # HELPER: COMPLETE EXISTING USER LOGIN
+    # ========================================================
+
+    def finish_existing_user_login(user, next_page=None):
+
+        # Validate redirect destination.
+        if (
+            not isinstance(next_page, str)
+            or not next_page.startswith("/")
+            or next_page.startswith("//")
+            or "\\" in next_page
+        ):
+            next_page = None
+
+        # Always authenticate the account associated with
+        # the verified email token.
+        login_user(
+            user,
+            remember=False,
         )
 
-    token_type = verification_session[
-        "type"
-    ]
+        # ----------------------------------------------------
+        # SYSTEM ADMINISTRATOR
+        # ----------------------------------------------------
 
-    record = verification_session[
-        "record"
-    ]
+        if user.is_system_admin:
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+            session.pop("company_selection_next", None)
+
+            if next_page:
+                return redirect(next_page)
+
+            return redirect(
+                url_for("system_admin.dashboard")
+            )
+
+        # ----------------------------------------------------
+        # LOAD ACTIVE COMPANY MEMBERSHIPS
+        # ----------------------------------------------------
+
+        memberships = (
+            CompanyMembership.query
+            .join(
+                Company,
+                Company.id == CompanyMembership.company_id,
+            )
+            .filter(
+                CompanyMembership.user_id == user.id,
+                CompanyMembership.status == "active",
+            )
+            .order_by(Company.name.asc())
+            .all()
+        )
+
+        if not memberships:
+
+            logout_user()
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            flash(
+                "Your email has been verified, but your account "
+                "does not have an active company membership. "
+                "Please contact your administrator.",
+                "warning",
+            )
+
+            return redirect(url_for("auth.login"))
+
+        membership_company_ids = {
+            membership.company_id
+            for membership in memberships
+        }
+
+        # ----------------------------------------------------
+        # RESOLVE ACTIVE COMPANY
+        # ----------------------------------------------------
+
+        selected_company_id = session.get(
+            "active_company_id"
+        )
+
+        try:
+            selected_company_id = int(selected_company_id)
+        except (TypeError, ValueError):
+            selected_company_id = None
+
+        if selected_company_id not in membership_company_ids:
+            selected_company_id = None
+
+        # Preserve legacy company selection when valid.
+        if (
+            selected_company_id is None
+            and user.company_id in membership_company_ids
+        ):
+            selected_company_id = user.company_id
+
+        # Automatically select only when there is exactly
+        # one active company membership.
+        if (
+            selected_company_id is None
+            and len(memberships) == 1
+        ):
+            selected_company_id = memberships[0].company_id
+
+        # ----------------------------------------------------
+        # MULTIPLE COMPANIES REQUIRE EXPLICIT SELECTION
+        # ----------------------------------------------------
+
+        if selected_company_id is None:
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            if next_page:
+                session["company_selection_next"] = next_page
+
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        company = db.session.get(
+            Company,
+            selected_company_id,
+        )
+
+        if company is None:
+
+            logout_user()
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            flash(
+                "The selected company could not be found.",
+                "danger",
+            )
+
+            return redirect(url_for("auth.login"))
+
+        # ----------------------------------------------------
+        # INACTIVE COMPANY
+        # ----------------------------------------------------
+
+        if not company.is_active:
+
+            session["subscription_payment_user_id"] = user.id
+            session["subscription_payment_company_id"] = company.id
+            session["subscription_payment_email"] = user.email
+            session["subscription_payment_created_at"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
+
+            return render_template(
+                "auth/login.html",
+                form=LoginForm(),
+                company_deactivated=True,
+                company=company,
+            )
+
+        # ----------------------------------------------------
+        # SET ACTIVE COMPANY
+        # ----------------------------------------------------
+
+        previous_company_id = session.get(
+            "active_company_id"
+        )
+
+        if str(previous_company_id) != str(company.id):
+            session.pop("active_branch_id", None)
+
+        session["active_company_id"] = company.id
+
+        session.pop("subscription_payment_user_id", None)
+        session.pop("subscription_payment_company_id", None)
+        session.pop("subscription_payment_email", None)
+        session.pop("subscription_payment_created_at", None)
+
+        if next_page:
+            return redirect(next_page)
+
+        return redirect(
+            url_for("dashboard.dashboard")
+        )
 
     # ========================================================
     # PENDING REGISTRATION
@@ -2501,17 +3224,13 @@ def verify_email(token):
         if request.method == "POST":
 
             code = (
-                request.form.get(
-                    "code",
-                    "",
-                )
+                request.form.get("code", "")
                 .strip()
             )
 
             if (
                 not code.isdigit()
-                or len(code)
-                != EMAIL_VERIFICATION_CODE_LENGTH
+                or len(code) != EMAIL_VERIFICATION_CODE_LENGTH
             ):
 
                 flash(
@@ -2536,10 +3255,7 @@ def verify_email(token):
                 pending.expires_at
             )
 
-            if (
-                not expires_at
-                or utc_now() > expires_at
-            ):
+            if not expires_at or utc_now() > expires_at:
 
                 flash(
                     "This verification code has expired. "
@@ -2560,13 +3276,9 @@ def verify_email(token):
             # ATTEMPTS
             # ------------------------------------------------
 
-            attempts = get_pending_attempts(
-                pending
-            )
+            attempts = get_pending_attempts(pending)
 
-            if attempts >= (
-                EMAIL_VERIFICATION_MAX_ATTEMPTS
-            ):
+            if attempts >= EMAIL_VERIFICATION_MAX_ATTEMPTS:
 
                 flash(
                     "Too many incorrect attempts. "
@@ -2587,11 +3299,9 @@ def verify_email(token):
             # VERIFY HASH
             # ------------------------------------------------
 
-            submitted_hash = (
-                hash_pending_verification_code(
-                    pending,
-                    code,
-                )
+            submitted_hash = hash_pending_verification_code(
+                pending,
+                code,
             )
 
             if not hmac.compare_digest(
@@ -2606,9 +3316,7 @@ def verify_email(token):
                     attempts,
                 )
 
-                if attempts >= (
-                    EMAIL_VERIFICATION_MAX_ATTEMPTS
-                ):
+                if attempts >= EMAIL_VERIFICATION_MAX_ATTEMPTS:
 
                     flash(
                         "Too many incorrect attempts. "
@@ -2656,14 +3364,11 @@ def verify_email(token):
                     is_active=True,
                 )
 
-                db.session.add(
-                    company
-                )
-
+                db.session.add(company)
                 db.session.flush()
 
                 # ---------------------------------------------
-                # CREATE ADMIN USER
+                # CREATE COMPANY ADMIN USER
                 # ---------------------------------------------
 
                 user = User(
@@ -2677,21 +3382,20 @@ def verify_email(token):
                     email_verified_at=utc_now(),
                 )
 
-                db.session.add(
-                    user
-                )
-
+                db.session.add(user)
                 db.session.flush()
 
                 # ---------------------------------------------
-                # INITIALIZE RBAC
+                # INITIALIZE COMPANY RBAC
+                #
+                # This must happen before BranchMembership
+                # creation because it establishes the active
+                # CompanyMembership.
                 # ---------------------------------------------
 
-                rbac_ready = (
-                    ensure_company_admin_rbac(
-                        user=user,
-                        company=company,
-                    )
+                rbac_ready = ensure_company_admin_rbac(
+                    user=user,
+                    company=company,
                 )
 
                 if not rbac_ready:
@@ -2702,7 +3406,108 @@ def verify_email(token):
                     )
 
                 # ---------------------------------------------
-                # VERIFY ADMIN ROLE
+                # VERIFY ACTIVE COMPANY MEMBERSHIP
+                # ---------------------------------------------
+
+                company_membership = (
+                    CompanyMembership.query.filter_by(
+                        company_id=company.id,
+                        user_id=user.id,
+                        status="active",
+                    ).first()
+                )
+
+                if company_membership is None:
+
+                    raise RuntimeError(
+                        "The Company Administrator does not "
+                        "have an active CompanyMembership."
+                    )
+
+                # ---------------------------------------------
+                # CREATE DEFAULT COMPANY BRANCH
+                # ---------------------------------------------
+
+                default_branch = (
+                    Branch.query
+                    .filter_by(
+                        company_id=company.id,
+                        is_default=True,
+                    )
+                    .first()
+                )
+
+                if default_branch is None:
+
+                    default_branch = (
+                        Branch.query
+                        .filter_by(
+                            company_id=company.id,
+                            branch_code="MAIN",
+                        )
+                        .first()
+                    )
+
+                if default_branch is None:
+
+                    default_branch = Branch(
+                        company_id=company.id,
+                        name="Main Branch",
+                        branch_code="MAIN",
+                        email=company.email,
+                        phone=company.phone,
+                        address=company.address,
+                        is_default=True,
+                        is_active=True,
+                    )
+
+                    db.session.add(default_branch)
+
+                else:
+
+                    # Ensure the existing MAIN branch is
+                    # the active default branch.
+                    default_branch.is_default = True
+                    default_branch.is_active = True
+
+                db.session.flush()
+
+                if default_branch.company_id != company.id:
+
+                    raise RuntimeError(
+                        "The default branch does not belong "
+                        "to the newly created company."
+                    )
+
+                # ---------------------------------------------
+                # ASSIGN COMPANY ADMIN TO DEFAULT BRANCH
+                # ---------------------------------------------
+
+                branch_membership = (
+                    BranchMembership.query.filter_by(
+                        branch_id=default_branch.id,
+                        user_id=user.id,
+                    ).first()
+                )
+
+                if branch_membership is None:
+
+                    branch_membership = BranchMembership(
+                        branch_id=default_branch.id,
+                        user_id=user.id,
+                        status="active",
+                    )
+
+                    db.session.add(branch_membership)
+
+                else:
+
+                    branch_membership.status = "active"
+
+                db.session.flush()
+
+                # ---------------------------------------------
+                # VERIFY COMPANY ADMIN ROLE
                 # ---------------------------------------------
 
                 company_admin_role = (
@@ -2717,6 +3522,13 @@ def verify_email(token):
                     raise RuntimeError(
                         "Company Administrator role "
                         "was not created."
+                    )
+
+                if not company_admin_role.is_active:
+
+                    raise RuntimeError(
+                        "Company Administrator role "
+                        "is inactive."
                     )
 
                 user_role = UserRole.query.filter_by(
@@ -2738,8 +3550,7 @@ def verify_email(token):
                 trial_started_at = utc_now()
 
                 trial_expires_at = (
-                        trial_started_at
-                        + timedelta(days=7)
+                    trial_started_at + timedelta(days=7)
                 )
 
                 trial_subscription = Subscription(
@@ -2779,17 +3590,13 @@ def verify_email(token):
                     maintenance_days=0,
                 )
 
-                db.session.add(
-                    trial_subscription
-                )
+                db.session.add(trial_subscription)
 
                 # ---------------------------------------------
                 # DELETE PENDING REGISTRATION
                 # ---------------------------------------------
 
-                db.session.delete(
-                    pending
-                )
+                db.session.delete(pending)
 
                 # ---------------------------------------------
                 # COMMIT EVERYTHING
@@ -2797,9 +3604,7 @@ def verify_email(token):
 
                 db.session.commit()
 
-                clear_pending_attempts(
-                    pending
-                )
+                clear_pending_attempts(pending)
 
                 current_app.logger.info(
                     "REGISTRATION COMPLETE: "
@@ -2837,11 +3642,9 @@ def verify_email(token):
             # WELCOME EMAIL
             # ------------------------------------------------
 
-            welcome_email_sent = (
-                send_welcome_email(
-                    user,
-                    company,
-                )
+            welcome_email_sent = send_welcome_email(
+                user,
+                company,
             )
 
             # ------------------------------------------------
@@ -2853,13 +3656,28 @@ def verify_email(token):
                 remember=False,
             )
 
+            session["active_company_id"] = company.id
+            session["active_branch_id"] = default_branch.id
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            # Set the newly created company and its default
+            # branch as the active context.
+            session["active_company_id"] = company.id
+            session["active_branch_id"] = default_branch.id
+
             if welcome_email_sent:
 
                 flash(
                     "Your email has been verified successfully. "
                     "Your BizTrace IMS company account has been "
-                    "created. Welcome to BizTrace IMS! Please follow the welcome guide sent to you via email or WhatsApp to get started. "
-                    "If you don't understand anything, feel free to reach us via the support page or official channels.",
+                    "created. Welcome to BizTrace IMS! Please "
+                    "follow the welcome guide sent to you via "
+                    "email or WhatsApp to get started. If you "
+                    "don't understand anything, feel free to "
+                    "reach us via the support page or official "
+                    "channels.",
                     "success",
                 )
 
@@ -2874,19 +3692,15 @@ def verify_email(token):
                 )
 
             return redirect(
-                url_for(
-                    "dashboard.dashboard"
-                )
+                url_for("dashboard.dashboard")
             )
 
         # ====================================================
-        # GET
+        # GET PENDING REGISTRATION
         # ====================================================
 
-        can_resend, cooldown = (
-            can_resend_pending_verification(
-                pending
-            )
+        can_resend, cooldown = can_resend_pending_verification(
+            pending
         )
 
         return render_template(
@@ -2911,9 +3725,7 @@ def verify_email(token):
             "danger",
         )
 
-        return redirect(
-            url_for("auth.login")
-        )
+        return redirect(url_for("auth.login"))
 
     if not user.is_active:
 
@@ -2922,18 +3734,13 @@ def verify_email(token):
             "danger",
         )
 
-        return redirect(
-            url_for("auth.login")
-        )
+        return redirect(url_for("auth.login"))
+
+    # --------------------------------------------------------
+    # ALREADY VERIFIED
+    # --------------------------------------------------------
 
     if user.email_verified:
-
-        if not current_user.is_authenticated:
-
-            login_user(
-                user,
-                remember=False,
-            )
 
         next_page = session.pop(
             "email_verification_next",
@@ -2945,24 +3752,9 @@ def verify_email(token):
             "success",
         )
 
-        if next_page:
-
-            return redirect(
-                next_page
-            )
-
-        if user.is_system_admin:
-
-            return redirect(
-                url_for(
-                    "system_admin.dashboard"
-                )
-            )
-
-        return redirect(
-            url_for(
-                "dashboard.dashboard"
-            )
+        return finish_existing_user_login(
+            user,
+            next_page,
         )
 
     # ========================================================
@@ -2972,17 +3764,13 @@ def verify_email(token):
     if request.method == "POST":
 
         code = (
-            request.form.get(
-                "code",
-                "",
-            )
+            request.form.get("code", "")
             .strip()
         )
 
         if (
             not code.isdigit()
-            or len(code)
-            != EMAIL_VERIFICATION_CODE_LENGTH
+            or len(code) != EMAIL_VERIFICATION_CODE_LENGTH
         ):
 
             flash(
@@ -2999,11 +3787,7 @@ def verify_email(token):
                 cooldown=0,
             )
 
-        verification = (
-            get_latest_verification_code(
-                user
-            )
-        )
+        verification = get_latest_verification_code(user)
 
         if not verification:
 
@@ -3039,17 +3823,17 @@ def verify_email(token):
                 cooldown=0,
             )
 
+        # ----------------------------------------------------
+        # EXPIRATION
+        # ----------------------------------------------------
+
         expires_at = ensure_utc(
             verification.expires_at
         )
 
-        if (
-            not expires_at
-            or utc_now() > expires_at
-        ):
+        if not expires_at or utc_now() > expires_at:
 
             verification.used = True
-
             db.session.commit()
 
             flash(
@@ -3067,18 +3851,18 @@ def verify_email(token):
                 cooldown=0,
             )
 
-        if (
-            verification.attempts
-            >= EMAIL_VERIFICATION_MAX_ATTEMPTS
-        ):
+        # ----------------------------------------------------
+        # ATTEMPTS
+        # ----------------------------------------------------
+
+        if verification.attempts >= EMAIL_VERIFICATION_MAX_ATTEMPTS:
 
             verification.used = True
-
             db.session.commit()
 
             flash(
                 "Too many incorrect attempts. "
-                "Please request a new verification code.",
+                "Please request a new code.",
                 "danger",
             )
 
@@ -3091,11 +3875,13 @@ def verify_email(token):
                 cooldown=0,
             )
 
-        submitted_hash = (
-            hash_email_verification_code(
-                user,
-                code,
-            )
+        # ----------------------------------------------------
+        # VERIFY HASH
+        # ----------------------------------------------------
+
+        submitted_hash = hash_email_verification_code(
+            user,
+            code,
         )
 
         if not hmac.compare_digest(
@@ -3105,18 +3891,14 @@ def verify_email(token):
 
             verification.attempts += 1
 
-            if (
-                verification.attempts
-                >= EMAIL_VERIFICATION_MAX_ATTEMPTS
-            ):
+            if verification.attempts >= EMAIL_VERIFICATION_MAX_ATTEMPTS:
 
                 verification.used = True
-
                 db.session.commit()
 
                 flash(
                     "Too many incorrect attempts. "
-                    "Please request a new verification code.",
+                    "Please request a new code.",
                     "danger",
                 )
 
@@ -3144,12 +3926,11 @@ def verify_email(token):
                 cooldown=0,
             )
 
-        # ----------------------------------------------------
-        # SUCCESS
-        # ----------------------------------------------------
+        # ====================================================
+        # EXISTING USER VERIFICATION SUCCESS
+        # ====================================================
 
         user.email_verified = True
-
         user.email_verified_at = utc_now()
 
         verification.used = True
@@ -3192,13 +3973,6 @@ def verify_email(token):
                 cooldown=0,
             )
 
-        if not current_user.is_authenticated:
-
-            login_user(
-                user,
-                remember=False,
-            )
-
         next_page = session.pop(
             "email_verification_next",
             None,
@@ -3210,34 +3984,17 @@ def verify_email(token):
             "success",
         )
 
-        if user.is_system_admin:
-
-            return redirect(
-                url_for(
-                    "system_admin.dashboard"
-                )
-            )
-
-        if next_page:
-
-            return redirect(
-                next_page
-            )
-
-        return redirect(
-            url_for(
-                "dashboard.dashboard"
-            )
+        return finish_existing_user_login(
+            user,
+            next_page,
         )
 
     # ========================================================
     # GET EXISTING USER
     # ========================================================
 
-    can_resend, cooldown = (
-        can_resend_verification_code(
-            user
-        )
+    can_resend, cooldown = can_resend_verification_code(
+        user
     )
 
     return render_template(
@@ -3248,7 +4005,6 @@ def verify_email(token):
         email=user.email,
         cooldown=cooldown,
     )
-
 
 # ============================================================
 # RESEND VERIFICATION
