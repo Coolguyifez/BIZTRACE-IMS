@@ -1,3 +1,5 @@
+import hmac
+import os
 from flask import (
     Flask,
     redirect,
@@ -6,8 +8,15 @@ from flask import (
     send_from_directory,
     render_template,
     request,
+    g,
+    session,
+    abort,
+    jsonify,
 )
 
+from .attendance.tasks import (
+    process_attendance_monitoring,
+)
 import time
 
 from flask_login import current_user, logout_user
@@ -29,6 +38,8 @@ from .models import (
     Company,
     SystemSetting,
     Subscription,
+    CompanyMembership,
+    Branch,
 )
 
 from .utils.company_settings import (
@@ -46,6 +57,8 @@ from .utils.company_settings import (
     company_now,
 )
 
+from .extensions import csrf
+
 
 def create_app(config_class=Config):
 
@@ -57,6 +70,7 @@ def create_app(config_class=Config):
 
     app.config.from_object(config_class)
 
+
     # ============================================================
     # AUTOMATIC SUBSCRIPTION LIFECYCLE SETTINGS
     # ============================================================
@@ -64,7 +78,7 @@ def create_app(config_class=Config):
     # The subscription lifecycle is checked at most once every
     # hour by the running web application.
     #
-    # 3600 seconds = 1 hour.
+    # 60 seconds = 1 min.
     #
     # The timestamp is kept in application memory so that the
     # lifecycle checker does not run on every request.
@@ -172,6 +186,14 @@ def create_app(config_class=Config):
     from app.support import support_bp
     from app.search import search_bp
     from app.services import services_bp
+    from app.production import production_bp
+    from .storefront import (
+        storefront_bp,
+        storefront_admin_bp,
+        storefront_payment_bp
+    )
+    from .attendance import attendance_bp
+
 
     # ============================================================
     # REGISTER BLUEPRINTS
@@ -197,6 +219,103 @@ def create_app(config_class=Config):
     app.register_blueprint(support_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(services_bp)
+    app.register_blueprint(production_bp)
+    app.register_blueprint(storefront_bp)
+    app.register_blueprint(storefront_admin_bp)
+    app.register_blueprint(storefront_payment_bp)
+    app.register_blueprint(attendance_bp)
+    # ============================================================
+    # STOREFRONT PAYSTACK WEBHOOK CSRF EXEMPTION
+    # ============================================================
+
+    csrf.exempt(
+        app.view_functions["storefront_payment.webhook"]
+    )
+
+    # ============================================================
+    # ATTENDANCE MONITORING SCHEDULER
+    # ============================================================
+
+    @app.route(
+        "/internal/attendance/monitor",
+        methods=["POST"],
+        endpoint="attendance_monitor_scheduler",
+    )
+    @csrf.exempt
+    def attendance_monitor_scheduler():
+
+        expected_token = (
+            app.config.get("ATTENDANCE_SCHEDULER_TOKEN")
+            or os.environ.get("ATTENDANCE_SCHEDULER_TOKEN")
+            or ""
+        )
+
+        provided_token = request.headers.get(
+            "X-Attendance-Scheduler-Token",
+            "",
+        )
+
+        # --------------------------------------------------------
+        # AUTHENTICATE SCHEDULER
+        # --------------------------------------------------------
+
+        if (
+            not expected_token
+            or not provided_token
+            or not hmac.compare_digest(
+                provided_token,
+                expected_token,
+            )
+        ):
+            return jsonify({
+                "success": False,
+                "message": "Unauthorized scheduler request.",
+            }), 401
+
+        # --------------------------------------------------------
+        # PROCESS ATTENDANCE
+        # --------------------------------------------------------
+
+        try:
+
+            results = process_attendance_monitoring()
+
+            if results.get("errors", 0) > 0:
+
+                app.logger.error(
+                    "Attendance scheduler completed with errors: %s",
+                    results,
+                )
+
+                return jsonify({
+                    "success": False,
+                    "message": "Attendance monitoring completed with errors.",
+                    "results": results,
+                }), 500
+
+            app.logger.info(
+                "External attendance scheduler completed: %s",
+                results,
+            )
+
+            return jsonify({
+                "success": True,
+                "message": "Attendance monitoring completed.",
+                "results": results,
+            }), 200
+
+        except Exception:
+
+            db.session.rollback()
+
+            app.logger.exception(
+                "External attendance scheduler failed."
+            )
+
+            return jsonify({
+                "success": False,
+                "message": "Attendance monitoring failed.",
+            }), 500
 
     # ============================================================
     # OFFLINE PAGE
@@ -498,6 +617,52 @@ def create_app(config_class=Config):
             raise
 
     # ============================================================
+    # ATTENDANCE MONITORING CLI
+    # ============================================================
+
+    @click.group(name="attendance")
+    def attendance_cli():
+        """BizTrace IMS attendance monitoring commands."""
+        pass
+
+    @attendance_cli.command("process")
+    def attendance_process_command():
+        """
+        Process attendance records and identify attendance exceptions.
+        """
+
+        from .attendance.tasks import (
+            process_attendance_monitoring,
+        )
+
+        click.echo("")
+        click.echo("=== BizTrace IMS Attendance Monitoring ===")
+        click.echo("")
+
+        try:
+            results = process_attendance_monitoring()
+
+            click.echo("Attendance monitoring completed.")
+            click.echo("")
+
+            for key, value in results.items():
+                click.echo(f"{key.replace('_', ' ').title()}: {value}")
+
+            click.echo("")
+
+        except Exception as exc:
+            db.session.rollback()
+
+            app.logger.exception(
+                "Attendance monitoring command failed."
+            )
+
+            raise click.ClickException(str(exc))
+
+    app.cli.add_command(attendance_cli)
+
+
+    # ============================================================
     # GLOBAL REQUEST ACCESS CONTROL
     # ============================================================
 
@@ -505,50 +670,37 @@ def create_app(config_class=Config):
     def enforce_company_access():
 
         # ========================================================
-        # PUBLIC / SPECIAL ROUTES
-        # ========================================================
-        #
-        # These routes must be allowed before authentication and
-        # company checks.
-        #
+        # SECURE INTERNAL ATTENDANCE SCHEDULER
         # ========================================================
 
-        # --------------------------------------------------------
-        # SERVICE WORKER
-        # --------------------------------------------------------
+        if request.endpoint == "attendance_monitor_scheduler":
+            return None
+
+        # ========================================================
+        # PUBLIC / SPECIAL ROUTES
+        # ========================================================
 
         if request.path == "/service-worker.js":
             return None
 
-        # --------------------------------------------------------
-        # OFFLINE PAGE
-        # --------------------------------------------------------
-
         if request.endpoint == "offline":
             return None
-
-        # --------------------------------------------------------
-        # MAINTENANCE PAGE
-        # --------------------------------------------------------
 
         if request.endpoint == "maintenance":
             return None
 
         # ========================================================
-        # AUTOMATIC SUBSCRIPTION LIFECYCLE CHECK
+        # PUBLIC STOREFRONT ROUTES
         # ========================================================
-        #
-        # Run the subscription lifecycle at most once every hour.
-        #
-        # This is deliberately placed BEFORE:
-        #
-        # - subscription route exclusion
-        # - public authentication routes
-        # - authentication checks
-        #
-        # This means even a visit to /login can trigger the
-        # hourly lifecycle check.
-        #
+
+        if (
+                request.endpoint
+                and request.endpoint.startswith("storefront.")
+        ):
+            return None
+
+        # ========================================================
+        # AUTOMATIC SUBSCRIPTION LIFECYCLE CHECK
         # ========================================================
 
         now_timestamp = time.time()
@@ -564,8 +716,8 @@ def create_app(config_class=Config):
         )
 
         if (
-            now_timestamp - last_run
-            >= lifecycle_interval
+                now_timestamp - last_run
+                >= lifecycle_interval
         ):
 
             try:
@@ -574,18 +726,15 @@ def create_app(config_class=Config):
                     run_subscription_lifecycle
                 )
 
-                results = (
-                    run_subscription_lifecycle()
-                )
+                results = run_subscription_lifecycle()
 
                 app.config[
                     "SUBSCRIPTION_LIFECYCLE_LAST_RUN"
                 ] = now_timestamp
 
                 app.logger.info(
-                    "Automatic subscription lifecycle "
-                    "check completed. "
-                    "Checked=%s, Activated=%s, "
+                    "Automatic subscription lifecycle check "
+                    "completed. Checked=%s, Activated=%s, "
                     "Deactivated=%s, Maintenance=%s, "
                     "TakedownDue=%s, Errors=%s",
                     results.get("checked", 0),
@@ -601,55 +750,29 @@ def create_app(config_class=Config):
                 db.session.rollback()
 
                 app.logger.exception(
-                    "Automatic subscription lifecycle "
-                    "check failed."
+                    "Automatic subscription lifecycle check failed."
                 )
-
-                # ------------------------------------------------
-                # IMPORTANT
-                # ------------------------------------------------
-                #
-                # Do not block the current request if the
-                # automatic lifecycle check fails.
-                #
-                # The next request after the interval will try
-                # again because LAST_RUN was not updated.
-                #
-                # ------------------------------------------------
 
         # ========================================================
         # SUBSCRIPTION / PAYMENT ROUTES
         # ========================================================
 
         if (
-            request.endpoint
-            and request.endpoint.startswith(
-                "subscription."
-            )
+                request.endpoint
+                and request.endpoint.startswith("subscription.")
         ):
             return None
 
-        # --------------------------------------------------------
+        # ========================================================
         # PUBLIC AUTHENTICATION ROUTES
-        # --------------------------------------------------------
-        #
-        # Do NOT force these routes through company validation.
-        #
-        # A user who is logged out must be able to access:
-        #
-        # - Login
-        # - Registration
-        # - Forgot password
-        # - Reset password
-        # - Terms
-        # - Privacy
-        #
         # ========================================================
 
         public_endpoints = {
             "auth.login",
             "auth.register",
             "auth.logout",
+            "auth.verify_email",
+            "auth.resend_verification",
             "auth.forgot_password",
             "auth.reset_password",
             "auth.terms",
@@ -662,43 +785,23 @@ def create_app(config_class=Config):
         # ========================================================
         # NOT AUTHENTICATED
         # ========================================================
-        #
-        # Do not perform company validation for logged-out users.
-        #
-        # Flask-Login's @login_required will handle protected
-        # routes normally.
-        #
-        # ========================================================
 
         if not current_user.is_authenticated:
             return None
 
         # ========================================================
-        # SYSTEM ADMINISTRATOR
-        # ========================================================
-        #
-        # System administrators:
-        #
-        # - Do not require company_id
-        # - Are not blocked by company status
-        # - Are not blocked by maintenance mode
-        #
+        # USER ACTIVE CHECK
         # ========================================================
 
-        if current_user.is_system_admin:
-            return None
-
-        # ========================================================
-        # COMPANY ID CHECK
-        # ========================================================
-
-        if current_user.company_id is None:
-
+        if not current_user.is_active:
             logout_user()
 
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
             flash(
-                "Your account is not associated with a company.",
-                "danger"
+                "Your account has been deactivated.",
+                "danger",
             )
 
             return redirect(
@@ -706,25 +809,200 @@ def create_app(config_class=Config):
             )
 
         # ========================================================
-        # FIND COMPANY
+        # SYSTEM ADMINISTRATOR
+        # ========================================================
+
+        if current_user.is_system_admin:
+            g.current_company = None
+            g.current_branch = None
+
+            return None
+
+        # ========================================================
+        # COMPANY SELECTION ROUTE
+        # ========================================================
+        #
+        # A logged-in user must be able to access the company
+        # selector before an active company has been selected.
+        #
+        # The selector route itself must validate the user's
+        # CompanyMembership before accepting a company selection.
+        # ========================================================
+
+        if request.endpoint == "auth.select_company":
+            g.current_company = None
+            g.current_branch = None
+
+            return None
+
+        # ========================================================
+        # LOAD COMPANY MEMBERSHIP MODEL
+        # ========================================================
+
+        from .models import CompanyMembership
+
+        # ========================================================
+        # FIND ACTIVE COMPANY MEMBERSHIPS
+        # ========================================================
+
+        memberships = (
+            CompanyMembership.query
+            .filter_by(
+                user_id=current_user.id,
+                status="active",
+            )
+            .order_by(
+                CompanyMembership.id.asc()
+            )
+            .all()
+        )
+
+        # ========================================================
+        # NO ACTIVE COMPANY MEMBERSHIP
+        # ========================================================
+
+        if not memberships:
+            logout_user()
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
+
+            flash(
+                "Your account does not have an active company "
+                "membership. Please contact your company "
+                "administrator.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("auth.login")
+            )
+
+        # ========================================================
+        # RESOLVE SELECTED COMPANY
+        # ========================================================
+
+        active_company_id = session.get(
+            "active_company_id"
+        )
+
+        selected_membership = None
+
+        # --------------------------------------------------------
+        # 1. USE COMPANY SELECTED IN SESSION
+        # --------------------------------------------------------
+
+        if active_company_id is not None:
+
+            try:
+
+                active_company_id = int(
+                    active_company_id
+                )
+
+            except (TypeError, ValueError):
+
+                active_company_id = None
+
+                session.pop(
+                    "active_company_id",
+                    None,
+                )
+
+                session.pop(
+                    "active_branch_id",
+                    None,
+                )
+
+            if active_company_id is not None:
+
+                selected_membership = next(
+                    (
+                        membership
+                        for membership in memberships
+                        if membership.company_id == active_company_id
+                    ),
+                    None,
+                )
+
+                # The membership may have been suspended or removed.
+                if selected_membership is None:
+                    session.pop(
+                        "active_company_id",
+                        None,
+                    )
+
+                    session.pop(
+                        "active_branch_id",
+                        None,
+                    )
+
+        # --------------------------------------------------------
+        # 2. BACKWARD COMPATIBILITY WITH LEGACY COMPANY_ID
+        # --------------------------------------------------------
+
+        if selected_membership is None:
+
+            legacy_company_id = current_user.company_id
+
+            if legacy_company_id is not None:
+                selected_membership = next(
+                    (
+                        membership
+                        for membership in memberships
+                        if membership.company_id == legacy_company_id
+                    ),
+                    None,
+                )
+
+        # --------------------------------------------------------
+        # 3. AUTOMATIC SELECTION FOR ONE MEMBERSHIP
+        # --------------------------------------------------------
+
+        if (
+                selected_membership is None
+                and len(memberships) == 1
+        ):
+            selected_membership = memberships[0]
+
+        # --------------------------------------------------------
+        # 4. REQUIRE EXPLICIT COMPANY SELECTION
+        # --------------------------------------------------------
+
+        if selected_membership is None:
+            # Do not silently choose the first company.
+            return redirect(
+                url_for("auth.select_company")
+            )
+
+        # ========================================================
+        # LOAD SELECTED COMPANY
         # ========================================================
 
         company = db.session.get(
             Company,
-            current_user.company_id
+            selected_membership.company_id,
         )
 
         if company is None:
+            session.pop(
+                "active_company_id",
+                None,
+            )
 
-            logout_user()
+            session.pop(
+                "active_branch_id",
+                None,
+            )
 
             flash(
-                "Your company account could not be found.",
-                "danger"
+                "The selected company could not be found. "
+                "Please select another company.",
+                "warning",
             )
 
             return redirect(
-                url_for("auth.login")
+                url_for("auth.select_company")
             )
 
         # ========================================================
@@ -732,13 +1010,15 @@ def create_app(config_class=Config):
         # ========================================================
 
         if not company.is_active:
-
             logout_user()
+
+            session.pop("active_company_id", None)
+            session.pop("active_branch_id", None)
 
             flash(
                 "Your company account has been deactivated. "
                 "Please contact the system administrator.",
-                "danger"
+                "danger",
             )
 
             return redirect(
@@ -746,21 +1026,174 @@ def create_app(config_class=Config):
             )
 
         # ========================================================
-        # USER ACTIVE CHECK
+        # SAVE SELECTED COMPANY CONTEXT
         # ========================================================
 
-        if not current_user.is_active:
+        previous_company_id = session.get(
+            "active_company_id"
+        )
 
-            logout_user()
-
-            flash(
-                "Your account has been deactivated.",
-                "danger"
+        if str(previous_company_id) != str(company.id):
+            # Never carry a branch from another company.
+            session.pop(
+                "active_branch_id",
+                None,
             )
 
-            return redirect(
-                url_for("auth.login")
+        session["active_company_id"] = company.id
+
+        g.current_company = company
+
+        # ========================================================
+        # RESOLVE OPERATING VIEW
+        # ========================================================
+
+        from .models import BranchMembership
+
+        # Company-wide access is controlled by this permission.
+        can_view_company_wide = current_user.has_permission(
+            "view_company",
+            company=company,
+        )
+
+        active_view = session.get("active_view")
+
+        # --------------------------------------------------------
+        # 1. SET DEFAULT OPERATING VIEW
+        # --------------------------------------------------------
+
+        if active_view not in ("company", "branch"):
+
+            if can_view_company_wide:
+                active_view = "company"
+            else:
+                active_view = "branch"
+
+        # --------------------------------------------------------
+        # 2. PREVENT UNAUTHORIZED COMPANY-WIDE ACCESS
+        # --------------------------------------------------------
+
+        if active_view == "company" and not can_view_company_wide:
+            active_view = "branch"
+
+        session["active_view"] = active_view
+
+        # --------------------------------------------------------
+        # 3. COMPANY-WIDE VIEW
+        # --------------------------------------------------------
+
+        if active_view == "company":
+
+            # None intentionally represents all company branches.
+            g.current_branch = None
+
+        # --------------------------------------------------------
+        # 4. BRANCH VIEW
+        # --------------------------------------------------------
+
+        else:
+
+            branch = None
+
+            active_branch_id = session.get(
+                "active_branch_id"
             )
+
+            # Load the previously selected branch.
+            if active_branch_id is not None:
+
+                try:
+                    active_branch_id = int(active_branch_id)
+
+                except (TypeError, ValueError):
+                    active_branch_id = None
+
+                    session.pop(
+                        "active_branch_id",
+                        None,
+                    )
+
+                if active_branch_id is not None:
+
+                    branch_query = Branch.query.filter_by(
+                        id=active_branch_id,
+                        company_id=company.id,
+                        is_active=True,
+                    )
+
+                    # Employees without company-wide permission
+                    # must have active membership in this branch.
+                    if not can_view_company_wide:
+                        branch_query = (
+                            branch_query
+                            .join(
+                                BranchMembership,
+                                BranchMembership.branch_id == Branch.id,
+                            )
+                            .filter(
+                                BranchMembership.user_id == current_user.id,
+                                BranchMembership.status == "active",
+                            )
+                        )
+
+                    branch = branch_query.first()
+
+                    if branch is None:
+                        session.pop(
+                            "active_branch_id",
+                            None,
+                        )
+
+            # ----------------------------------------------------
+            # 5. FALLBACK TO AN ACCESSIBLE DEFAULT BRANCH
+            # ----------------------------------------------------
+
+            if branch is None:
+
+                branch_query = Branch.query.filter_by(
+                    company_id=company.id,
+                    is_active=True,
+                )
+
+                if not can_view_company_wide:
+                    branch_query = (
+                        branch_query
+                        .join(
+                            BranchMembership,
+                            BranchMembership.branch_id == Branch.id,
+                        )
+                        .filter(
+                            BranchMembership.user_id == current_user.id,
+                            BranchMembership.status == "active",
+                        )
+                    )
+
+                branch = (
+                    branch_query
+                    .order_by(
+                        Branch.is_default.desc(),
+                        Branch.name.asc(),
+                    )
+                    .first()
+                )
+
+            # ----------------------------------------------------
+            # 6. SAVE BRANCH CONTEXT
+            # ----------------------------------------------------
+
+            if branch is not None:
+
+                session["active_branch_id"] = branch.id
+
+            else:
+
+                session.pop(
+                    "active_branch_id",
+                    None,
+                )
+
+            g.current_branch = branch
+
 
         # ========================================================
         # MAINTENANCE MODE
@@ -769,10 +1202,9 @@ def create_app(config_class=Config):
         settings = SystemSetting.query.first()
 
         if (
-            settings
-            and settings.maintenance_mode
+                settings
+                and settings.maintenance_mode
         ):
-
             return redirect(
                 url_for("maintenance")
             )
