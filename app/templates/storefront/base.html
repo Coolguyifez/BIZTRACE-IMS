@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="system">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    {% if logo_url %}
+        <link rel="icon" href="{{ logo_url }}">
+        <link rel="shortcut icon" href="{{ logo_url }}">
+        <link rel="apple-touch-icon" href="{{ logo_url }}">
+    {% endif %}
+
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+    <meta
+        name="apple-mobile-web-app-title"
+        content="{{ storefront.name if storefront else 'Online Store' }}"
+    >
+
+    <link
+        rel="manifest"
+        href="{{ url_for('static', filename='manifest.json') }}"
+    >
+
+    <title>
+        {% block title %}
+            {{ storefront.name if storefront else 'Online Store' }}
+        {% endblock %}
+    </title>
+
+    <meta name="theme-color" content="#ffffff">
+
+    <meta
+        name="description"
+        content="{% block meta_description %}Shop online with {{ storefront.name if storefront else 'our store' }}.{% endblock %}"
+    >
+
+    <meta name="color-scheme" content="light dark">
+
+    <!-- Apply saved theme before rendering -->
+    <script>
+        (function () {
+            try {
+                const preference =
+                    localStorage.getItem("biztrace-storefront-theme") || "system";
+
+                const dark = window.matchMedia(
+                    "(prefers-color-scheme: dark)"
+                ).matches;
+
+                const actual = preference === "system"
+                    ? (dark ? "dark" : "light")
+                    : preference;
+
+                document.documentElement.dataset.theme = actual;
+                document.documentElement.dataset.themePreference = preference;
+                document.documentElement.dataset.bsTheme = actual;
+
+            } catch (error) {
+                document.documentElement.dataset.theme = "light";
+                document.documentElement.dataset.bsTheme = "light";
+            }
+        })();
+    </script>
+
+    <!-- Bootstrap -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <!-- Bootstrap Icons -->
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
+
+    <style>
+        :root {
+            color-scheme: light;
+
+            --store-bg: #f5f7fb;
+            --store-surface: #ffffff;
+            --store-surface-alt: #f8fafc;
+            --store-text: #172033;
+            --store-muted: #718096;
+            --store-border: #e7ebf2;
+
+            --store-primary: #0a84ff;
+            --store-primary-hover: #006bd6;
+            --store-primary-soft: rgba(10,132,255,.09);
+
+            --store-success: #16a36a;
+            --store-danger: #dc3545;
+
+            --store-navbar: rgba(255,255,255,.88);
+
+            --store-shadow: 0 8px 30px rgba(20,35,60,.055);
+            --store-shadow-hover: 0 15px 40px rgba(20,35,60,.10);
+
+            --store-radius: 18px;
+        }
+
+        html[data-theme="dark"] {
+            color-scheme: dark;
+
+            --store-bg: #10131a;
+            --store-surface: #191e28;
+            --store-surface-alt: #202633;
+            --store-text: #f1f5f9;
+            --store-muted: #a0aabc;
+            --store-border: #303847;
+
+            --store-primary: #3698ff;
+            --store-primary-hover: #64b0ff;
+            --store-primary-soft: rgba(54,152,255,.13);
+
+            --store-navbar: rgba(25,30,40,.90);
+
+            --store-shadow: 0 8px 30px rgba(0,0,0,.18);
+            --store-shadow-hover: 0 15px 40px rgba(0,0,0,.28);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 90px;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+
+            background: var(--store-bg);
+            color: var(--store-text);
+
+            font-family:
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Roboto,
+                Helvetica,
+                Arial,
+                sans-serif;
+
+            -webkit-font-smoothing: antialiased;
+
+            transition:
+                background-color .25s ease,
+                color .25s ease;
+        }
+
+        a {
+            color: var(--store-primary);
+            text-decoration: none;
+            transition: color .2s ease;
+        }
+
+        a:hover {
+            color: var(--store-primary-hover);
+        }
+
+        button,
+        input,
+        select,
+        textarea {
+            font: inherit;
+        }
+
+        ::selection {
+            background: var(--store-primary);
+            color: #fff;
+        }
+
+        /* =========================================
+           ANIMATIONS
+        ========================================= */
+
+        @keyframes storeFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes storeSlideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .store-main {
+            flex: 1;
+            width: 100%;
+            padding-top: 34px;
+            padding-bottom: 45px;
+            animation: storeFadeIn .45s ease both;
+        }
+
+        .store-navbar {
+            animation: storeSlideDown .4s ease both;
+        }
+
+        /* =========================================
+           NAVIGATION
+        ========================================= */
+
+        .store-navbar {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+
+            background: var(--store-navbar);
+            border-bottom: 1px solid var(--store-border);
+
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+
+            transition:
+                background-color .25s ease,
+                border-color .25s ease;
+        }
+
+        .store-navbar .container {
+            min-height: 72px;
+        }
+
+        .store-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+
+            color: var(--store-text) !important;
+            font-size: 1.12rem;
+            font-weight: 750;
+            letter-spacing: -.5px;
+
+            min-width: 0;
+            max-width: 75%;
+            margin: 0;
+            text-decoration: none;
+        }
+
+        .store-brand-logo {
+            display: block;
+
+            width: 44px;
+            height: 44px;
+
+            object-fit: contain;
+            object-position: center;
+
+            border-radius: 9px;
+            flex-shrink: 0;
+        }
+
+        .store-brand-name {
+            display: block;
+            min-width: 0;
+
+            color: var(--store-text);
+
+            font-size: inherit;
+            font-weight: 750;
+            line-height: 1.25;
+
+            overflow-wrap: anywhere;
+        }
+
+        .store-brand:hover {
+            opacity: .85;
+        }
+
+        .store-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .store-cart-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+
+            border: 1px solid var(--store-primary);
+            border-radius: 11px;
+
+            padding: 9px 15px;
+
+            background: var(--store-primary-soft);
+            color: var(--store-primary);
+
+            font-size: .88rem;
+            font-weight: 650;
+
+            transition: all .2s ease;
+        }
+
+        .store-cart-btn:hover {
+            background: var(--store-primary);
+            color: #fff;
+            transform: translateY(-2px);
+        }
+
+        .theme-select {
+            min-width: 105px;
+
+            padding: 8px 30px 8px 11px;
+
+            border: 1px solid var(--store-border);
+            border-radius: 11px;
+
+            background-color: var(--store-surface);
+            color: var(--store-text);
+
+            font-size: .85rem;
+            font-weight: 550;
+
+            cursor: pointer;
+            outline: none;
+        }
+
+        .theme-select:focus {
+            border-color: var(--store-primary);
+        }
+
+        /* =========================================
+           GENERAL CONTENT
+        ========================================= */
+
+        .store-muted {
+            color: var(--store-muted) !important;
+        }
+
+        .store-card {
+            overflow: hidden;
+
+            background: var(--store-surface);
+            color: var(--store-text);
+
+            border: 1px solid var(--store-border);
+            border-radius: var(--store-radius);
+
+            box-shadow: var(--store-shadow);
+
+            transition:
+                transform .25s ease,
+                box-shadow .25s ease,
+                border-color .25s ease;
+        }
+
+        .store-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--store-shadow-hover);
+        }
+
+        .store-card .card-header {
+            background: var(--store-surface-alt);
+            color: var(--store-text);
+            border-bottom: 1px solid var(--store-border);
+        }
+
+        .store-section-title {
+            color: var(--store-text);
+            font-weight: 750;
+            letter-spacing: -.6px;
+        }
+
+        /* =========================================
+           BUTTONS
+        ========================================= */
+
+        .btn {
+            border-radius: 11px;
+            font-weight: 600;
+
+            transition:
+                transform .2s ease,
+                box-shadow .2s ease,
+                background-color .2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: var(--store-primary);
+            border-color: var(--store-primary);
+            color: #fff;
+        }
+
+        .btn-primary:hover,
+        .btn-primary:focus {
+            background: var(--store-primary-hover);
+            border-color: var(--store-primary-hover);
+            color: #fff;
+            box-shadow: 0 5px 15px rgba(10,132,255,.20);
+        }
+
+        .btn-outline-primary {
+            color: var(--store-primary);
+            border-color: var(--store-primary);
+        }
+
+        .btn-outline-primary:hover {
+            background: var(--store-primary);
+            border-color: var(--store-primary);
+            color: #fff;
+        }
+
+        /* =========================================
+           FORMS
+        ========================================= */
+
+        .form-label {
+            color: var(--store-text);
+            font-size: .9rem;
+            font-weight: 650;
+        }
+
+        .form-control,
+        .form-select {
+            min-height: 43px;
+
+            background-color: var(--store-surface);
+            color: var(--store-text);
+
+            border: 1px solid var(--store-border);
+            border-radius: 11px;
+
+            transition:
+                border-color .2s ease,
+                box-shadow .2s ease,
+                background-color .2s ease;
+        }
+
+        textarea.form-control {
+            min-height: 100px;
+        }
+
+        .form-control::placeholder {
+            color: var(--store-muted);
+            opacity: .8;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            background-color: var(--store-surface);
+            color: var(--store-text);
+
+            border-color: var(--store-primary);
+            box-shadow: 0 0 0 .2rem var(--store-primary-soft);
+        }
+
+        .form-check-input {
+            background-color: var(--store-surface);
+            border-color: var(--store-border);
+        }
+
+        .form-check-input:checked {
+            background-color: var(--store-primary);
+            border-color: var(--store-primary);
+        }
+
+        /* =========================================
+           TABLES
+        ========================================= */
+
+        .table {
+            --bs-table-bg: var(--store-surface);
+            --bs-table-color: var(--store-text);
+            --bs-table-border-color: var(--store-border);
+            --bs-table-hover-bg: var(--store-surface-alt);
+            --bs-table-hover-color: var(--store-text);
+
+            margin-bottom: 0;
+        }
+
+        .table thead th {
+            background: var(--store-surface-alt);
+            color: var(--store-muted);
+
+            font-size: .78rem;
+            font-weight: 750;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+
+            white-space: nowrap;
+        }
+
+        .table td,
+        .table th {
+            vertical-align: middle;
+            padding: 13px 14px;
+        }
+
+        /* =========================================
+           ALERTS
+        ========================================= */
+
+        .alert {
+            border-radius: 13px;
+            border-width: 1px;
+            animation: storeFadeIn .35s ease both;
+        }
+
+        .alert-dismissible .btn-close {
+            filter: none;
+        }
+
+        html[data-theme="dark"] .alert {
+            color: var(--store-text);
+            background-color: var(--store-surface-alt);
+            border-color: var(--store-border);
+        }
+
+        html[data-theme="dark"] .alert-success {
+            background: rgba(22,163,106,.13);
+            border-color: rgba(22,163,106,.35);
+        }
+
+        html[data-theme="dark"] .alert-warning {
+            background: rgba(255,193,7,.12);
+            border-color: rgba(255,193,7,.3);
+        }
+
+        html[data-theme="dark"] .alert-info {
+            background: rgba(54,152,255,.13);
+            border-color: rgba(54,152,255,.3);
+        }
+
+        html[data-theme="dark"] .alert-danger {
+            background: rgba(220,53,69,.13);
+            border-color: rgba(220,53,69,.3);
+        }
+
+        .badge {
+            border-radius: 8px;
+            font-weight: 650;
+            padding: 6px 9px;
+        }
+
+        /* =========================================
+           DROPDOWNS
+        ========================================= */
+
+        .dropdown-menu {
+            background: var(--store-surface);
+            color: var(--store-text);
+            border: 1px solid var(--store-border);
+            border-radius: 12px;
+            box-shadow: var(--store-shadow-hover);
+        }
+
+        .dropdown-item {
+            color: var(--store-text);
+        }
+
+        .dropdown-item:hover,
+        .dropdown-item:focus {
+            background: var(--store-surface-alt);
+            color: var(--store-primary);
+        }
+
+        /* =========================================
+           IMAGES
+        ========================================= */
+
+        .store-product-image {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            object-fit: cover;
+            background: var(--store-surface-alt);
+            transition: transform .35s ease;
+        }
+
+        .store-card:hover .store-product-image {
+            transform: scale(1.025);
+        }
+
+        /* =========================================
+           FOOTER
+        ========================================= */
+
+        .store-footer {
+            margin-top: auto;
+
+            background: var(--store-surface);
+            border-top: 1px solid var(--store-border);
+
+            color: var(--store-muted);
+        }
+
+        .store-footer small {
+            font-size: .82rem;
+            letter-spacing: .15px;
+        }
+
+        .store-footer strong {
+            color: var(--store-text);
+            font-weight: 700;
+        }
+
+        /* =========================================
+           ACCESSIBILITY
+        ========================================= */
+
+        :focus-visible {
+            outline: 3px solid var(--store-primary);
+            outline-offset: 3px;
+        }
+
+        @media (max-width: 576px) {
+            .store-navbar .container {
+                min-height: 64px;
+            }
+
+            .store-brand {
+                gap: 7px;
+                font-size: .95rem;
+                max-width: 62%;
+            }
+
+            .store-brand-logo {
+                width: 35px;
+                height: 35px;
+            }
+
+            .store-nav-actions {
+                gap: 7px;
+            }
+
+            .store-cart-btn {
+                padding: 8px 10px;
+                font-size: .8rem;
+            }
+
+            .theme-select {
+                min-width: 85px;
+                padding: 7px 23px 7px 8px;
+                font-size: .8rem;
+            }
+
+            .store-main {
+                padding-top: 22px;
+                padding-bottom: 30px;
+            }
+
+            .store-card {
+                border-radius: 14px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
+        }
+    </style>
+
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+
+    <!-- NAVIGATION -->
+    <nav class="navbar store-navbar">
+        <div class="container py-2 d-flex align-items-center justify-content-between">
+
+            <!-- Storefront brand: shared by every page -->
+            <a
+                href="{% if storefront %}{{ url_for('storefront.home', slug=storefront.slug) }}{% else %}/{% endif %}"
+                class="navbar-brand store-brand"
+                aria-label="{{ storefront.name if storefront else 'Online Store' }} homepage"
+            >
+
+                {% if logo_url %}
+                    <img
+                        src="{{ logo_url }}"
+                        alt="{{ storefront.name if storefront else 'Store' }} logo"
+                        class="store-brand-logo"
+                    >
+                {% endif %}
+
+                <span class="store-brand-name">
+                    {{ storefront.name if storefront else 'Online Store' }}
+                </span>
+
+            </a>
+
+            <div class="store-nav-actions">
+
+                {% if storefront %}
+                    <a
+                        href="{{ url_for('storefront.view_cart', slug=storefront.slug) }}"
+                        class="store-cart-btn"
+                        aria-label="View shopping cart"
+                    >
+                        <i class="bi bi-bag"></i>
+                        <span>Cart</span>
+                    </a>
+                {% endif %}
+
+                <select
+                    id="storeTheme"
+                    class="theme-select"
+                    aria-label="Choose appearance"
+                >
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+
+            </div>
+        </div>
+    </nav>
+
+    <!-- PAGE CONTENT -->
+    <main class="container store-main">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="store-flash-container mb-3" aria-live="polite">
+
+                    {% for category, message in messages %}
+
+                        {% set alert_category = category if category in
+                            ("success", "danger", "warning", "info", "primary", "secondary")
+                            else "info" %}
+
+                        <div
+                            class="alert alert-{{ alert_category }} alert-dismissible fade show"
+                            role="alert"
+                        >
+                            <div class="d-flex align-items-start gap-2">
+
+                                {% if alert_category == "success" %}
+                                    <i class="bi bi-check-circle-fill mt-1"></i>
+                                {% elif alert_category == "danger" %}
+                                    <i class="bi bi-exclamation-circle-fill mt-1"></i>
+                                {% elif alert_category == "warning" %}
+                                    <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                                {% else %}
+                                    <i class="bi bi-info-circle-fill mt-1"></i>
+                                {% endif %}
+
+                                <div>{{ message }}</div>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="btn-close"
+                                data-bs-dismiss="alert"
+                                aria-label="Close"
+                            ></button>
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="store-footer py-4">
+        <div class="container text-center">
+            <small>
+                Powered by <strong>BizTrace IMS</strong>
+            </small>
+        </div>
+    </footer>
+
+    <!-- THEME MANAGEMENT -->
+    <script>
+        (function () {
+            const themeSelector = document.getElementById("storeTheme");
+
+            if (!themeSelector) {
+                return;
+            }
+
+            const systemPreference = window.matchMedia(
+                "(prefers-color-scheme: dark)"
+            );
+
+            function applyStoreTheme(preference) {
+                const actualTheme = preference === "system"
+                    ? (systemPreference.matches ? "dark" : "light")
+                    : preference;
+
+                document.documentElement.dataset.theme = actualTheme;
+                document.documentElement.dataset.themePreference = preference;
+                document.documentElement.dataset.bsTheme = actualTheme;
+
+                themeSelector.value = preference;
+
+                const metaTheme = document.querySelector(
+                    'meta[name="theme-color"]'
+                );
+
+                if (metaTheme) {
+                    metaTheme.setAttribute(
+                        "content",
+                        actualTheme === "dark" ? "#10131a" : "#ffffff"
+                    );
+                }
+            }
+
+            themeSelector.addEventListener("change", function () {
+                const preference = this.value;
+
+                try {
+                    localStorage.setItem(
+                        "biztrace-storefront-theme",
+                        preference
+                    );
+                } catch (error) {
+                    console.warn("Theme preference could not be saved.");
+                }
+
+                applyStoreTheme(preference);
+            });
+
+            systemPreference.addEventListener("change", function () {
+                let savedPreference = "system";
+
+                try {
+                    savedPreference =
+                        localStorage.getItem("biztrace-storefront-theme") || "system";
+                } catch (error) {
+                    // Keep system preference as fallback.
+                }
+
+                if (savedPreference === "system") {
+                    applyStoreTheme("system");
+                }
+            });
+
+            let initialPreference = "system";
+
+            try {
+                initialPreference =
+                    localStorage.getItem("biztrace-storefront-theme") || "system";
+            } catch (error) {
+                // Use system preference if storage is unavailable.
+            }
+
+            applyStoreTheme(initialPreference);
+        })();
+    </script>
+
+    <!-- BOOTSTRAP JAVASCRIPT -->
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    ></script>
+
+    {% block scripts %}{% endblock %}
+
+</body>
+</html>

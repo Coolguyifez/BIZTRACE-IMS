@@ -1,0 +1,688 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Shopping Cart | {{ storefront.name }}{% endblock %}
+
+{% block head %}
+<style>
+    .cart-page {
+        max-width: 1180px;
+        margin: 0 auto;
+        animation: cartEnter .45s ease both;
+    }
+
+    @keyframes cartEnter {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .cart-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-bottom: 28px;
+    }
+
+    .cart-heading h2 {
+        font-weight: 800;
+        letter-spacing: -1px;
+        margin-bottom: 7px;
+    }
+
+    .cart-store-info {
+        color: var(--bs-secondary-color);
+        font-size: .9rem;
+    }
+
+    .cart-branch {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 8px;
+        padding: 7px 12px;
+        border-radius: 30px;
+        background: var(--bs-tertiary-bg);
+        font-size: .82rem;
+        font-weight: 600;
+    }
+
+    .cart-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 350px;
+        gap: 25px;
+        align-items: start;
+    }
+
+    .cart-card,
+    .summary-card {
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color);
+        border-radius: 18px;
+        overflow: hidden;
+    }
+
+    .cart-card {
+        padding: 22px;
+    }
+
+    .cart-card-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .cart-card-heading h5 {
+        font-weight: 750;
+        margin: 0;
+    }
+
+    .cart-count {
+        font-size: .8rem;
+        font-weight: 650;
+        color: var(--bs-secondary-color);
+    }
+
+    .cart-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 18px;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+
+    .cart-item:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .cart-item-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 15px;
+        min-width: 0;
+    }
+
+    .cart-item-image {
+        width: 88px;
+        height: 88px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 12px;
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-secondary-color);
+    }
+
+    .cart-item-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .cart-item-image i {
+        font-size: 2rem;
+        opacity: .45;
+    }
+
+    .cart-item-details {
+        min-width: 0;
+    }
+
+    .item-name {
+        font-weight: 750;
+        font-size: 1rem;
+        margin-bottom: 5px;
+        overflow-wrap: anywhere;
+    }
+
+    .item-code {
+        font-size: .8rem;
+        color: var(--bs-secondary-color);
+    }
+
+    .item-type {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 9px;
+        padding: 4px 9px;
+        border-radius: 20px;
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-secondary-color);
+        font-size: .73rem;
+        font-weight: 650;
+    }
+
+    .item-price {
+        font-size: .88rem;
+        color: var(--bs-secondary-color);
+        margin-top: 12px;
+    }
+
+    .item-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .quantity-form {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .quantity-input {
+        width: 95px;
+        min-height: 40px;
+        border-radius: 9px;
+        text-align: center;
+    }
+
+    .cart-update-btn {
+        min-height: 40px;
+        border-radius: 9px;
+        font-size: .83rem;
+        font-weight: 650;
+    }
+
+    .remove-btn {
+        min-height: 40px;
+        border-radius: 9px;
+        font-size: .83rem;
+    }
+
+    .item-total {
+        font-weight: 800;
+        font-size: 1rem;
+        white-space: nowrap;
+        text-align: right;
+        margin-bottom: 12px;
+    }
+
+    .summary-card {
+        position: sticky;
+        top: 20px;
+        padding: 23px;
+    }
+
+    .summary-card h5 {
+        font-weight: 800;
+        margin-bottom: 20px;
+    }
+
+    .summary-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+        margin-bottom: 15px;
+        font-size: .92rem;
+    }
+
+    .summary-total {
+        font-size: 1.1rem;
+        font-weight: 800;
+        margin-top: 18px;
+    }
+
+    .checkout-btn {
+        min-height: 50px;
+        border-radius: 11px;
+        font-weight: 750;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .checkout-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 7px 18px rgba(13, 110, 253, .18);
+    }
+
+    .continue-shopping {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        text-decoration: none;
+        font-size: .88rem;
+        font-weight: 650;
+    }
+
+    .cart-security-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 18px;
+        padding: 12px;
+        background: var(--bs-tertiary-bg);
+        border-radius: 11px;
+        font-size: .79rem;
+        color: var(--bs-secondary-color);
+        line-height: 1.5;
+    }
+
+    .empty-cart {
+        text-align: center;
+        padding: 75px 20px;
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color);
+        border-radius: 18px;
+    }
+
+    .empty-cart-icon {
+        width: 75px;
+        height: 75px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 20px;
+        border-radius: 50%;
+        background: var(--bs-tertiary-bg);
+        font-size: 2rem;
+    }
+
+    .empty-cart h4 {
+        font-weight: 800;
+        margin-bottom: 9px;
+    }
+
+    @media (max-width: 900px) {
+        .cart-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .summary-card {
+            position: static;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .cart-page {
+            padding-top: 15px;
+        }
+
+        .cart-card {
+            padding: 15px;
+        }
+
+        .cart-item {
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+
+        .cart-item-image {
+            width: 75px;
+            height: 75px;
+        }
+
+        .item-actions {
+            justify-content: space-between;
+        }
+
+        .item-total {
+            text-align: left;
+            margin-bottom: 0;
+        }
+
+        .quantity-form {
+            flex: 1;
+        }
+
+        .quantity-input {
+            width: 85px;
+        }
+
+        .summary-card {
+            padding: 19px;
+        }
+
+        .cart-heading h2 {
+            font-size: 1.65rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container py-4 py-lg-5">
+    <div class="cart-page">
+
+        <div class="cart-heading">
+            <div>
+            <h2>Your Shopping Cart</h2>
+
+            <div class="cart-store-info">
+                {{ storefront.name }}
+            </div>
+
+            <div class="cart-branch">
+                <i class="bi bi-geo-alt"></i>
+                Shopping at {{ branch.name }}
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+
+            <a
+                href="{{ url_for(
+                    'storefront.my_recent_order',
+                    slug=storefront.slug
+                ) }}"
+                class="btn btn-primary rounded-pill px-3"
+            >
+                <i class="bi bi-receipt me-1"></i>
+                My Orders
+            </a>
+
+            <a
+                href="{{ url_for(
+                    'storefront.home',
+                    slug=storefront.slug
+                ) }}"
+                class="continue-shopping"
+            >
+                <i class="bi bi-arrow-left"></i>
+                Continue shopping
+            </a>
+
+        </div>
+    </div>
+        {% if items %}
+
+        <div class="cart-layout">
+
+            <!-- CART ITEMS -->
+            <section class="cart-card">
+
+                <div class="cart-card-heading">
+                    <h5>Cart Items</h5>
+
+                    <span class="cart-count">
+                        {{ items|length }}
+                        {{ 'item' if items|length == 1 else 'items' }}
+                    </span>
+                </div>
+
+                {% for item in items %}
+
+                <div class="cart-item">
+
+                    <div class="cart-item-main">
+
+                        <div class="cart-item-image">
+
+                            {% if item.item_type == 'product' and item.image_url %}
+
+                                <img
+                                    src="{{ item.image_url }}"
+                                    alt="{{ item.name }}"
+                                    loading="lazy"
+                                >
+
+                            {% elif item.item_type == 'service' %}
+
+                                <i class="bi bi-briefcase"></i>
+
+                            {% else %}
+
+                                <i class="bi bi-box-seam"></i>
+
+                            {% endif %}
+
+                        </div>
+
+                        <div class="cart-item-details">
+
+                            <div class="item-name">
+                                {{ item.name }}
+                            </div>
+
+                            {% if item.code %}
+                            <div class="item-code">
+                                SKU / Code: {{ item.code }}
+                            </div>
+                            {% endif %}
+
+                            <span class="item-type">
+                                {% if item.item_type == 'product' %}
+                                    <i class="bi bi-box-seam"></i>
+                                    Product
+                                {% else %}
+                                    <i class="bi bi-briefcase"></i>
+                                    Service
+                                {% endif %}
+                            </span>
+
+                            <div class="item-price">
+                                {{ format_currency(item.unit_price, storefront.company_id) }}
+                                per unit
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div>
+                        <div class="item-total">
+                            {{ format_currency(item.total, storefront.company_id) }}
+                        </div>
+
+                        <div class="item-actions">
+
+                            <!-- UPDATE QUANTITY -->
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'storefront.update_cart',
+                                    slug=storefront.slug
+                                ) }}"
+                                class="quantity-form"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="item_key"
+                                    value="{{ item.key }}"
+                                >
+
+                                <input
+                                    type="number"
+                                    name="quantity"
+                                    value="{{ item.quantity }}"
+                                    min="0.001"
+                                    max="999999"
+                                    step="0.001"
+                                    class="form-control quantity-input"
+                                    aria-label="Quantity for {{ item.name }}"
+                                    required
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-outline-primary cart-update-btn"
+                                    title="Update quantity"
+                                >
+                                    <i class="bi bi-arrow-repeat"></i>
+                                    Update
+                                </button>
+                            </form>
+
+                            <!-- REMOVE ITEM -->
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'storefront.remove_cart_item',
+                                    slug=storefront.slug
+                                ) }}"
+                                onsubmit="return confirm('Remove {{ item.name|e }} from your cart?');"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="item_key"
+                                    value="{{ item.key }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-outline-danger remove-btn"
+                                    title="Remove item"
+                                >
+                                    <i class="bi bi-trash3"></i>
+                                    Remove
+                                </button>
+                            </form>
+
+                        </div>
+                    </div>
+
+                </div>
+
+                {% endfor %}
+
+            </section>
+
+            <!-- ORDER SUMMARY -->
+            <aside class="summary-card">
+
+                <h5>Order Summary</h5>
+
+                <div class="summary-row">
+                    <span class="text-muted">Subtotal</span>
+                    <strong>
+                       {{ format_currency(subtotal, storefront.company_id) }}
+                    </strong>
+                </div>
+
+                <div class="summary-row">
+                    <span class="text-muted">Delivery fee</span>
+                    <span class="text-muted">Calculated later</span>
+                </div>
+
+                <hr>
+
+                <div class="summary-row summary-total">
+                    <span>Total</span>
+                    <span>
+                       {{ format_currency(subtotal, storefront.company_id) }}
+                    </span>
+                </div>
+
+                <div class="d-grid mt-4">
+                    <a
+                        href="{{ url_for(
+                            'storefront.checkout',
+                            slug=storefront.slug
+                        ) }}"
+                        class="btn btn-primary checkout-btn"
+                    >
+                        Proceed to Checkout
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+
+                <div class="cart-security-note">
+                    <i class="bi bi-info-circle mt-1"></i>
+                    <span>
+                        Delivery charges, where applicable, will be
+                        confirmed by the store after you submit your order.
+                        Payment is not collected at this stage.
+                    </span>
+                </div>
+
+            </aside>
+
+        </div>
+
+        {% else %}
+
+        <!-- EMPTY CART -->
+        <div class="empty-cart">
+
+            <div class="empty-cart-icon">
+                <i class="bi bi-cart3"></i>
+            </div>
+
+            <h4>Your cart is empty</h4>
+
+            <p class="text-muted mb-4">
+                You haven't added any products or services yet.
+                Explore the store to find something you need.
+            </p>
+
+            <a
+                href="{{ url_for(
+                    'storefront.home',
+                    slug=storefront.slug
+                ) }}"
+                class="btn btn-primary px-4 py-2"
+            >
+                <i class="bi bi-shop me-1"></i>
+                Continue Shopping
+            </a>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    document.querySelectorAll(".quantity-form").forEach(function (form) {
+
+        form.addEventListener("submit", function (event) {
+
+            const input = form.querySelector("input[name='quantity']");
+            const quantity = Number(input.value);
+
+            if (!Number.isFinite(quantity) || quantity <= 0) {
+                event.preventDefault();
+                input.reportValidity();
+                return;
+            }
+
+            const button = form.querySelector("button[type='submit']");
+
+            if (!button || button.disabled) {
+                event.preventDefault();
+                return;
+            }
+
+            button.disabled = true;
+            button.innerHTML =
+                '<span class="spinner-border spinner-border-sm"></span>';
+
+        });
+
+    });
+
+});
+</script>
+{% endblock %}

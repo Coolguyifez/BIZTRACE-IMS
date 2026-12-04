@@ -1,0 +1,1232 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Checkout | {{ storefront.name }}{% endblock %}
+
+{% block head %}
+<style>
+    /* =========================================================
+       CHECKOUT THEME VARIABLES
+    ========================================================= */
+
+    .checkout-page {
+        --checkout-bg: var(--storefront-bg, var(--bg-color, #ffffff));
+        --checkout-card: var(--card-bg, #ffffff);
+        --checkout-text: var(--text-color, #1d1d1f);
+        --checkout-muted: var(--muted, #777777);
+        --checkout-border: var(--border-color, #e5e7eb);
+        --checkout-input: var(--input-bg, #ffffff);
+        --checkout-primary: var(--primary, #0a84ff);
+
+        color: var(--checkout-text);
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px 16px 50px;
+    }
+
+    [data-theme="dark"] .checkout-page,
+    [data-bs-theme="dark"] .checkout-page,
+    .dark .checkout-page,
+    html.dark .checkout-page,
+    body.dark .checkout-page {
+        --checkout-bg: #111214;
+        --checkout-card: #1c1d20;
+        --checkout-text: #f5f5f7;
+        --checkout-muted: #a1a1aa;
+        --checkout-border: #383a40;
+        --checkout-input: #25272b;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]):not([data-bs-theme="light"]):not(.light)
+        .checkout-page {
+            --checkout-bg: #111214;
+            --checkout-card: #1c1d20;
+            --checkout-text: #f5f5f7;
+            --checkout-muted: #a1a1aa;
+            --checkout-border: #383a40;
+            --checkout-input: #25272b;
+        }
+    }
+
+    /* =========================================================
+       PAGE HEADING
+    ========================================================= */
+
+    .checkout-heading {
+        margin-bottom: 25px;
+    }
+
+    .checkout-heading h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        font-weight: 750;
+        color: var(--checkout-text);
+    }
+
+    .checkout-heading p {
+        margin: 0;
+        color: var(--checkout-muted);
+    }
+
+    /* =========================================================
+       LAYOUT
+    ========================================================= */
+
+    .checkout-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(280px, .9fr);
+        gap: 24px;
+        align-items: start;
+    }
+
+    /* =========================================================
+       CARDS
+    ========================================================= */
+
+    .checkout-card {
+        background: var(--checkout-card);
+        color: var(--checkout-text);
+        border: 1px solid var(--checkout-border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, .035);
+    }
+
+    [data-theme="dark"] .checkout-card,
+    [data-bs-theme="dark"] .checkout-card,
+    .dark .checkout-card,
+    html.dark .checkout-card,
+    body.dark .checkout-card {
+        box-shadow: 0 4px 20px rgba(0, 0, 0, .22);
+    }
+
+    .checkout-card h2 {
+        margin: 0 0 20px;
+        font-size: 19px;
+        font-weight: 700;
+        color: var(--checkout-text);
+    }
+
+    .checkout-section {
+        margin-bottom: 26px;
+    }
+
+    .checkout-section:last-child {
+        margin-bottom: 0;
+    }
+
+    /* =========================================================
+       FORM GRID
+    ========================================================= */
+
+    .checkout-form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+
+    .form-group {
+        margin-bottom: 16px;
+        min-width: 0;
+    }
+
+    .form-group.full-width {
+        grid-column: 1 / -1;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 7px;
+        font-size: 13px;
+        font-weight: 650;
+        color: var(--checkout-text);
+    }
+
+    /* =========================================================
+       INPUTS
+    ========================================================= */
+
+    .form-group input,
+    .form-group textarea {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px 13px;
+        border: 1px solid var(--checkout-border);
+        border-radius: 9px;
+        background: var(--checkout-input);
+        color: var(--checkout-text);
+        font: inherit;
+        outline: none;
+        transition:
+            border-color .2s ease,
+            box-shadow .2s ease,
+            background .2s ease;
+        color-scheme: light;
+    }
+
+    [data-theme="dark"] .form-group input,
+    [data-theme="dark"] .form-group textarea,
+    [data-bs-theme="dark"] .form-group input,
+    [data-bs-theme="dark"] .form-group textarea,
+    .dark .form-group input,
+    .dark .form-group textarea,
+    html.dark .form-group input,
+    html.dark .form-group textarea,
+    body.dark .form-group input,
+    body.dark .form-group textarea {
+        color-scheme: dark;
+    }
+
+    .form-group input::placeholder,
+    .form-group textarea::placeholder {
+        color: var(--checkout-muted);
+        opacity: .8;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+        border-color: var(--checkout-primary);
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, .13);
+    }
+
+    .form-group textarea {
+        min-height: 95px;
+        resize: vertical;
+    }
+
+    .required {
+        color: #dc3545;
+    }
+
+    /* =========================================================
+       BRANCH NOTICE
+    ========================================================= */
+
+    .branch-notice {
+        padding: 14px;
+        margin-bottom: 22px;
+        border-radius: 10px;
+        background: rgba(10, 132, 255, .07);
+        border: 1px solid rgba(10, 132, 255, .20);
+        color: var(--checkout-text);
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .branch-notice strong {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--checkout-text);
+    }
+
+    [data-theme="dark"] .branch-notice,
+    [data-bs-theme="dark"] .branch-notice,
+    .dark .branch-notice,
+    html.dark .branch-notice,
+    body.dark .branch-notice {
+        background: rgba(10, 132, 255, .13);
+        border-color: rgba(10, 132, 255, .30);
+    }
+
+    /* =========================================================
+       PAYMENT OPTIONS
+    ========================================================= */
+
+    .payment-options {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .payment-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 16px;
+        border: 1px solid var(--checkout-border);
+        border-radius: 11px;
+        background: var(--checkout-input);
+        cursor: pointer;
+        transition:
+            border-color .2s ease,
+            background .2s ease;
+    }
+
+    .payment-option:hover {
+        border-color: var(--checkout-primary);
+    }
+
+    .payment-option:has(input:checked) {
+        border-color: var(--checkout-primary);
+        background: rgba(10, 132, 255, .06);
+    }
+
+    .payment-option input {
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+        flex-shrink: 0;
+        accent-color: var(--checkout-primary);
+    }
+
+    .payment-option-content {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .payment-option-content strong {
+        color: var(--checkout-text);
+        font-size: 14px;
+    }
+
+    .payment-option-content small {
+        color: var(--checkout-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .payment-method-panel {
+        display: none;
+        margin-top: 18px;
+        padding: 18px;
+        border: 1px solid var(--checkout-border);
+        border-radius: 12px;
+        background: var(--checkout-input);
+    }
+
+    .payment-method-panel.active {
+        display: block;
+    }
+
+    .payment-method-panel h3 {
+        margin: 0 0 7px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--checkout-text);
+    }
+
+    .payment-method-description {
+        margin: 0 0 15px;
+        color: var(--checkout-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .payment-methods {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .payment-method {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 13px;
+        border: 1px solid var(--checkout-border);
+        border-radius: 9px;
+        cursor: pointer;
+        background: var(--checkout-card);
+        transition: border-color .2s ease;
+    }
+
+    .payment-method:hover {
+        border-color: var(--checkout-primary);
+    }
+
+    .payment-method:has(input:checked) {
+        border-color: var(--checkout-primary);
+    }
+
+    .payment-method input {
+        width: 17px;
+        height: 17px;
+        margin: 2px 0 0;
+        accent-color: var(--checkout-primary);
+        flex-shrink: 0;
+    }
+
+    .payment-method strong {
+        display: block;
+        color: var(--checkout-text);
+        font-size: 13px;
+    }
+
+    .payment-method small {
+        display: block;
+        margin-top: 4px;
+        color: var(--checkout-muted);
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .no-payment-methods {
+        padding: 13px;
+        border: 1px dashed var(--checkout-border);
+        border-radius: 9px;
+        color: var(--checkout-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .payment-guidance {
+        margin-top: 15px;
+        padding: 13px;
+        border-radius: 9px;
+        background: rgba(10, 132, 255, .07);
+        border: 1px solid rgba(10, 132, 255, .18);
+        color: var(--checkout-text);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    /* =========================================================
+       ORDER SUMMARY
+    ========================================================= */
+
+    .order-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--checkout-border);
+        color: var(--checkout-text);
+    }
+
+    .order-item:last-child {
+        border-bottom: none;
+    }
+
+    .order-item-name {
+        font-weight: 650;
+        margin-bottom: 5px;
+        color: var(--checkout-text);
+        overflow-wrap: anywhere;
+    }
+
+    .order-item-meta {
+        color: var(--checkout-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .order-item-price {
+        font-weight: 700;
+        white-space: nowrap;
+        color: var(--checkout-text);
+    }
+
+    .order-subtotal {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 18px;
+        margin-top: 8px;
+        border-top: 1px solid var(--checkout-border);
+        font-size: 16px;
+        font-weight: 750;
+        color: var(--checkout-text);
+    }
+
+    /* =========================================================
+       PAYMENT NOTICE
+    ========================================================= */
+
+    .payment-notice {
+        margin-top: 18px;
+        padding: 14px;
+        border-radius: 10px;
+        background: rgba(25, 135, 84, .07);
+        border: 1px solid rgba(25, 135, 84, .20);
+        color: var(--checkout-text);
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .payment-notice strong {
+        display: block;
+        margin-bottom: 5px;
+        color: var(--checkout-text);
+    }
+
+    [data-theme="dark"] .payment-notice,
+    [data-bs-theme="dark"] .payment-notice,
+    .dark .payment-notice,
+    html.dark .payment-notice,
+    body.dark .payment-notice {
+        background: rgba(25, 135, 84, .14);
+        border-color: rgba(25, 135, 84, .32);
+    }
+
+    /* =========================================================
+       ACTION BUTTONS
+    ========================================================= */
+
+    .checkout-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 24px;
+    }
+
+    .checkout-button,
+    .back-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: 9px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+        font-size: 14px;
+        transition:
+            filter .2s ease,
+            background .2s ease,
+            border-color .2s ease;
+    }
+
+    .checkout-button {
+        flex: 1;
+        background: var(--checkout-primary);
+        color: #ffffff !important;
+    }
+
+    .checkout-button:hover {
+        filter: brightness(.95);
+    }
+
+    .checkout-button:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+    }
+
+    .back-button {
+        border: 1px solid var(--checkout-border);
+        color: var(--checkout-text) !important;
+        background: transparent;
+    }
+
+    .back-button:hover {
+        background: rgba(127, 127, 127, .10);
+    }
+
+    /* =========================================================
+       RESPONSIVE
+    ========================================================= */
+
+    @media (max-width: 760px) {
+        .checkout-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .checkout-page {
+            padding: 18px 12px 35px;
+        }
+
+        .checkout-card {
+            padding: 18px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .checkout-form-grid {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+
+        .form-group.full-width {
+            grid-column: auto;
+        }
+
+        .checkout-heading h1 {
+            font-size: 24px;
+        }
+
+        .checkout-actions {
+            flex-direction: column;
+        }
+
+        .checkout-button,
+        .back-button {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .order-item {
+            gap: 8px;
+        }
+
+        .order-item-price {
+            font-size: 13px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="checkout-page">
+
+    <div class="checkout-heading">
+        <h1>Checkout</h1>
+        <p>
+            Provide your details and payment preference to submit your order
+            to {{ storefront.name }}.
+        </p>
+    </div>
+
+    <div class="checkout-grid">
+
+        <!-- CUSTOMER DETAILS -->
+        <div class="checkout-card">
+
+            <div class="branch-notice">
+                <strong>Selected fulfilment branch</strong>
+
+                {{ branch.name }}
+
+                {% if branch.address %}
+                    <div>{{ branch.address }}</div>
+                {% endif %}
+            </div>
+
+            <form
+                id="checkoutForm"
+                method="POST"
+                action="{{ url_for('storefront.create_checkout_order', slug=storefront.slug) }}"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <!-- CUSTOMER INFORMATION -->
+                <div class="checkout-section">
+
+                    <h2>Customer Information</h2>
+
+                    <div class="checkout-form-grid">
+
+                        <div class="form-group full-width">
+
+                            <label for="customer_name">
+                                Full Name <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="customer_name"
+                                name="customer_name"
+                                required
+                                autocomplete="name"
+                                maxlength="150"
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="customer_phone">
+                                Phone Number <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="tel"
+                                id="customer_phone"
+                                name="customer_phone"
+                                required
+                                autocomplete="tel"
+                                maxlength="30"
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="customer_email">
+                                Email Address
+                            </label>
+
+                            <input
+                                type="email"
+                                id="customer_email"
+                                name="customer_email"
+                                autocomplete="email"
+                                maxlength="150"
+                            >
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- DELIVERY INFORMATION -->
+                <div class="checkout-section">
+
+                    <h2>Delivery Information</h2>
+
+                    <div class="checkout-form-grid">
+
+                        <div class="form-group full-width">
+
+                            <label for="delivery_address">
+                                Delivery Address <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="delivery_address"
+                                name="delivery_address"
+                                required
+                                autocomplete="street-address"
+                                maxlength="255"
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="delivery_city">City</label>
+
+                            <input
+                                type="text"
+                                id="delivery_city"
+                                name="delivery_city"
+                                autocomplete="address-level2"
+                                maxlength="100"
+                            >
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="delivery_state">State</label>
+
+                            <input
+                                type="text"
+                                id="delivery_state"
+                                name="delivery_state"
+                                autocomplete="address-level1"
+                                maxlength="100"
+                            >
+
+                        </div>
+
+                        <div class="form-group full-width">
+
+                            <label for="delivery_country">Country</label>
+
+                            <input
+                                type="text"
+                                id="delivery_country"
+                                name="delivery_country"
+                                autocomplete="country-name"
+                                maxlength="100"
+                                value="Nigeria"
+                            >
+
+                        </div>
+
+                        <div class="form-group full-width">
+
+                            <label for="delivery_notes">
+                                Delivery Notes (Optional)
+                            </label>
+
+                            <textarea
+                                id="delivery_notes"
+                                name="delivery_notes"
+                                placeholder="Additional directions or delivery instructions..."
+                                maxlength="1000"
+                            ></textarea>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- PAYMENT PREFERENCE -->
+                <div class="checkout-section">
+
+                    <h2>Payment Preference</h2>
+
+                    <p style="color: var(--checkout-muted); font-size: 13px; margin-bottom: 16px; line-height: 1.6;">
+                        Choose when you would like to pay. Your order must
+                        first be confirmed by the store, and any applicable
+                        delivery fee must be quoted.
+                    </p>
+
+                    <div class="payment-options">
+
+                        <!-- PAY NOW -->
+                        <label
+                            class="payment-option"
+                            for="pay_now"
+                        >
+
+                            <input
+                                type="radio"
+                                id="pay_now"
+                                name="payment_option"
+                                value="pay_now"
+                                required
+                                {% if not (
+                                    payment_options.paystack
+                                    or payment_options.bank_transfer
+                                    or payment_options.paypal_manual
+                                    or payment_options.paypal_api
+                                ) %}
+                                    disabled
+                                {% endif %}
+                            >
+
+                            <span class="payment-option-content">
+
+                                <strong>Pay Now</strong>
+
+                                <small>
+                                    Pay the order total after the store confirms
+                                    your order and delivery fee.
+                                </small>
+
+                            </span>
+
+                        </label>
+
+                        <!-- PAY ON DELIVERY
+                        <label
+                            class="payment-option"
+                            for="pay_on_delivery"
+                        >
+
+                            <input
+                                type="radio"
+                                id="pay_on_delivery"
+                                name="payment_option"
+                                value="pay_on_delivery"
+                                required
+                            >
+
+                            <span class="payment-option-content">
+
+                                <strong>Pay on Delivery</strong>
+
+                                <small>
+                                    Pay when your order is delivered, according
+                                    to the store's payment arrangements.
+                                </small>
+
+                            </span>
+
+                        </label>-->
+
+                        <!-- DELIVERY FEE NOW -->
+                        <label
+                            class="payment-option"
+                            for="delivery_fee_now"
+                        >
+
+                            <input
+                                type="radio"
+                                id="delivery_fee_now"
+                                name="payment_option"
+                                value="delivery_fee_now"
+                                required
+                                {% if not (
+                                    payment_options.paystack
+                                    or payment_options.bank_transfer
+                                    or payment_options.paypal_manual
+                                    or payment_options.paypal_api
+                                ) %}
+                                    disabled
+                                {% endif %}
+                            >
+
+                            <span class="payment-option-content">
+
+                                <strong>
+                                    Pay Delivery Fee Now, Balance on Delivery
+                                </strong>
+
+                                <small>
+                                    Pay the confirmed delivery fee using your
+                                    selected payment method. Pay the remaining
+                                    order balance when your order arrives.
+                                </small>
+
+                            </span>
+
+                        </label>
+
+                    </div>
+
+                    <!-- PAYMENT METHODS -->
+                    <div
+                        class="payment-method-panel"
+                        id="paymentMethodPanel"
+                    >
+
+                        <h3>Select Payment Method</h3>
+
+                        <p class="payment-method-description">
+                            Choose one of the payment methods currently
+                            enabled by {{ storefront.name }}.
+                        </p>
+
+                        <div class="payment-methods">
+
+                            <!--{% if payment_options.paystack %}
+
+                                <label class="payment-method">
+
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="paystack"
+                                    >
+
+                                    <span>
+                                        <strong>Paystack</strong>
+
+                                        <small>
+                                            Pay securely online using the
+                                            available Paystack payment options.
+                                        </small>
+                                    </span>
+
+                                </label>
+
+                            {% endif %}-->
+
+                            {% if payment_options.bank_transfer %}
+
+                                <label class="payment-method">
+
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="bank_transfer"
+                                    >
+
+                                    <span>
+                                        <strong>Bank Transfer</strong>
+
+                                        <small>
+                                            Transfer to the company's bank
+                                            account and submit your payment
+                                            evidence for verification.
+                                        </small>
+                                    </span>
+
+                                </label>
+
+                            {% endif %}
+
+                            {% if payment_options.paypal_manual %}
+
+                                <label class="payment-method">
+
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="paypal_manual"
+                                    >
+
+                                    <span>
+                                        <strong>PayPal (Manual)</strong>
+
+                                        <small>
+                                            Send payment to the company's
+                                            PayPal account and submit your
+                                            payment evidence for verification.
+                                        </small>
+                                    </span>
+
+                                </label>
+
+                            {% endif %}
+
+                            {% if payment_options.paypal_api %}
+
+                                <label class="payment-method">
+
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="paypal_api"
+                                    >
+
+                                    <span>
+                                        <strong>PayPal (Automatic)</strong>
+
+                                        <small>
+                                            Pay through the company's
+                                            configured PayPal checkout.
+                                        </small>
+                                    </span>
+
+                                </label>
+
+                            {% endif %}
+
+                            {% if not (
+                                payment_options.paystack
+                                or payment_options.bank_transfer
+                                or payment_options.paypal_manual
+                                or payment_options.paypal_api
+                            ) %}
+
+                                <div class="no-payment-methods">
+                                    The store has not configured an online
+                                    payment method yet. You can select
+                                    Pay on Delivery instead.
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                        <div class="payment-guidance">
+                            <strong>Important:</strong>
+                            Selecting a payment method does not charge you
+                            immediately. The store must first confirm your
+                            order and provide the delivery fee.
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- ACTIONS -->
+                <div class="checkout-actions">
+
+                    <a
+                        href="{{ url_for('storefront.view_cart', slug=storefront.slug) }}"
+                        class="back-button"
+                    >
+                        Back to Cart
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="checkout-button"
+                        id="submitOrderButton"
+                    >
+                        Submit Order
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+        <!-- ORDER SUMMARY -->
+        <div class="checkout-card">
+
+            <h2>Order Summary</h2>
+
+            {% for item in checkout_items %}
+
+                <div class="order-item">
+
+                    <div>
+
+                        <div class="order-item-name">
+                            {{ item.name }}
+                        </div>
+
+                        <div class="order-item-meta">
+
+                            {% if item.code %}
+                                {{ item.code }} ·
+                            {% endif %}
+
+                            {{ item.quantity }} ×
+                            {{ format_currency(
+                                item.unit_price,
+                                storefront.company_id
+                            ) }}
+
+                        </div>
+
+                    </div>
+
+                    <div class="order-item-price">
+                        {{ format_currency(
+                            item.total,
+                            storefront.company_id
+                        ) }}
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+            <div class="order-subtotal">
+
+                <span>Subtotal</span>
+
+                <span>
+                    {{ format_currency(
+                        subtotal,
+                        storefront.company_id
+                    ) }}
+                </span>
+
+            </div>
+
+            <div class="payment-notice">
+
+                <strong>Payment is not collected at this stage.</strong>
+
+                Your order will first be submitted to the store for
+                confirmation. The store will confirm availability and
+                provide any applicable delivery fee.
+
+                {% if payment_options.paystack
+                    or payment_options.bank_transfer
+                    or payment_options.paypal_manual
+                    or payment_options.paypal_api
+                %}
+
+                    You can then proceed using your selected payment
+                    preference and payment method.
+
+                {% else %}
+
+                    The store currently has no online payment methods
+                    configured. Pay on Delivery is available.
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("checkoutForm");
+    const button = document.getElementById("submitOrderButton");
+
+    const paymentMethodPanel = document.getElementById(
+        "paymentMethodPanel"
+    );
+
+    const paymentOptionInputs = document.querySelectorAll(
+        'input[name="payment_option"]'
+    );
+
+    const paymentMethodInputs = document.querySelectorAll(
+        'input[name="payment_method"]'
+    );
+
+    if (!form || !button) {
+        return;
+    }
+
+    function updatePaymentSelection() {
+
+        const selectedOption = document.querySelector(
+            'input[name="payment_option"]:checked'
+        );
+
+        const requiresOnlinePayment = (
+            selectedOption &&
+            (
+                selectedOption.value === "pay_now" ||
+                selectedOption.value === "delivery_fee_now"
+            )
+        );
+
+        if (paymentMethodPanel) {
+            paymentMethodPanel.classList.toggle(
+                "active",
+                Boolean(requiresOnlinePayment)
+            );
+        }
+
+        paymentMethodInputs.forEach(function (input) {
+
+            input.required = Boolean(requiresOnlinePayment);
+
+            if (!requiresOnlinePayment) {
+                input.checked = false;
+            }
+
+        });
+
+    }
+
+    paymentOptionInputs.forEach(function (input) {
+
+        input.addEventListener(
+            "change",
+            updatePaymentSelection
+        );
+
+    });
+
+    updatePaymentSelection();
+
+    form.addEventListener("submit", function (event) {
+
+        if (!form.checkValidity()) {
+            return;
+        }
+
+        const selectedOption = document.querySelector(
+            'input[name="payment_option"]:checked'
+        );
+
+        if (!selectedOption) {
+            event.preventDefault();
+
+            alert("Please select your payment preference.");
+
+            return;
+        }
+
+        if (
+            selectedOption.value === "pay_now" ||
+            selectedOption.value === "delivery_fee_now"
+        ) {
+
+            const selectedMethod = document.querySelector(
+                'input[name="payment_method"]:checked'
+            );
+
+            if (!selectedMethod) {
+                event.preventDefault();
+
+                alert("Please select a payment method.");
+
+                return;
+            }
+
+        }
+
+        if (button.disabled) {
+            event.preventDefault();
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Submitting Order...";
+
+    });
+
+});
+</script>
+{% endblock %}

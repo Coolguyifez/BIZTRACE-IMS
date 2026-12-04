@@ -1,0 +1,802 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}{{ product.name }} | {{ storefront.name }}{% endblock %}
+
+{% block head %}
+<style>
+    /* =========================================================
+       PRODUCT PAGE THEME
+    ========================================================= */
+
+    .product-page {
+        --product-bg: var(--bs-body-bg, #ffffff);
+        --product-surface: var(--bs-tertiary-bg, #f8f9fa);
+        --product-text: var(--bs-body-color, #212529);
+        --product-muted: var(--bs-secondary-color, #6c757d);
+        --product-border: var(--bs-border-color, #dee2e6);
+        --product-primary: var(--bs-primary, #0d6efd);
+
+        max-width: 1100px;
+        margin: 0 auto;
+        color: var(--product-text);
+        animation: productEnter .45s ease both;
+    }
+
+    @keyframes productEnter {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* =========================================================
+       BREADCRUMB
+    ========================================================= */
+
+    .product-breadcrumb {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 25px;
+        color: var(--product-muted);
+        font-size: .88rem;
+    }
+
+    .product-breadcrumb a {
+        color: var(--product-muted);
+        text-decoration: none;
+        transition: color .2s ease;
+    }
+
+    .product-breadcrumb a:hover {
+        color: var(--product-primary);
+    }
+
+    /* =========================================================
+       PRODUCT LAYOUT
+    ========================================================= */
+
+    .product-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 35px;
+        align-items: start;
+    }
+
+    .product-gallery {
+        min-width: 0;
+    }
+
+    /* =========================================================
+       MAIN PRODUCT IMAGE
+    ========================================================= */
+
+    .product-image-panel {
+        min-height: 390px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 35px;
+        border: 1px solid var(--product-border);
+        border-radius: 20px;
+        background: var(--product-surface);
+        overflow: hidden;
+    }
+
+    .product-image-panel img {
+        max-width: 100%;
+        max-height: 420px;
+        width: 100%;
+        object-fit: contain;
+        border-radius: 12px;
+    }
+
+    .product-image-placeholder {
+        text-align: center;
+        color: var(--product-muted);
+    }
+
+    .product-image-placeholder i {
+        font-size: 5rem;
+        opacity: .35;
+    }
+
+    /* =========================================================
+       PRODUCT THUMBNAILS
+    ========================================================= */
+
+    .product-thumbnails {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .product-thumbnail {
+        width: 76px;
+        height: 76px;
+        padding: 4px;
+        border: 1px solid var(--product-border);
+        border-radius: 11px;
+        background: var(--product-bg);
+        overflow: hidden;
+        cursor: pointer;
+        transition: border-color .2s ease, transform .2s ease;
+    }
+
+    .product-thumbnail:hover {
+        transform: translateY(-2px);
+        border-color: var(--product-primary);
+    }
+
+    .product-thumbnail.active {
+        border: 2px solid var(--product-primary);
+        padding: 3px;
+    }
+
+    .product-thumbnail img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 7px;
+    }
+
+    .product-thumbnail:focus-visible {
+        outline: 3px solid rgba(13, 110, 253, .35);
+        outline-offset: 3px;
+    }
+
+    /* =========================================================
+       PRODUCT INFORMATION
+    ========================================================= */
+
+    .product-info {
+        padding: 10px 0;
+        min-width: 0;
+    }
+
+    .product-store {
+        color: var(--product-muted);
+        font-size: .88rem;
+        margin-bottom: 12px;
+    }
+
+    .product-name {
+        color: var(--product-text);
+        font-size: clamp(1.8rem, 4vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: -1px;
+        line-height: 1.2;
+        margin-bottom: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .product-code {
+        color: var(--product-muted);
+        font-size: .85rem;
+        margin-bottom: 20px;
+    }
+
+    .product-price {
+        color: var(--product-text);
+        font-size: 2rem;
+        font-weight: 850;
+        letter-spacing: -.7px;
+        margin-bottom: 18px;
+    }
+
+    /* =========================================================
+       AVAILABILITY
+    ========================================================= */
+
+    .availability-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 12px;
+        border-radius: 30px;
+        font-size: .82rem;
+        font-weight: 700;
+        margin-bottom: 22px;
+        background: var(--product-surface);
+        border: 1px solid var(--product-border);
+    }
+
+    .availability-badge.available {
+        color: #198754;
+    }
+
+    .availability-badge.unavailable {
+        color: #dc3545;
+    }
+
+    /* =========================================================
+       DESCRIPTION
+    ========================================================= */
+
+    .product-description {
+        color: var(--product-muted);
+        line-height: 1.8;
+        font-size: .95rem;
+        margin: 12px 0 25px;
+        white-space: pre-line;
+    }
+
+    .product-divider {
+        border: 0;
+        border-top: 1px solid var(--product-border);
+        opacity: 1;
+        margin: 22px 0;
+    }
+
+    /* =========================================================
+       PRODUCT META
+    ========================================================= */
+
+    .product-meta {
+        display: grid;
+        gap: 13px;
+        margin-bottom: 25px;
+    }
+
+    .product-meta-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+        font-size: .9rem;
+        color: var(--product-text);
+    }
+
+    .product-meta-row span:first-child {
+        color: var(--product-muted);
+    }
+
+    .product-meta-row strong {
+        color: var(--product-text);
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    /* =========================================================
+       QUANTITY INPUT
+    ========================================================= */
+
+    .quantity-label {
+        display: block;
+        color: var(--product-text);
+        font-weight: 700;
+        font-size: .9rem;
+        margin-bottom: 9px;
+    }
+
+    .quantity-control {
+        max-width: 160px;
+        min-height: 48px;
+        border-radius: 10px;
+        background-color: var(--product-bg);
+        color: var(--product-text);
+        border: 1px solid var(--product-border);
+    }
+
+    .quantity-control:focus {
+        background-color: var(--product-bg);
+        color: var(--product-text);
+        border-color: var(--product-primary);
+        box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .15);
+    }
+
+    /* =========================================================
+       ADD TO CART
+    ========================================================= */
+
+    .add-cart-btn {
+        min-height: 52px;
+        border-radius: 11px;
+        font-weight: 750;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .add-cart-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 7px 18px rgba(13, 110, 253, .18);
+    }
+
+    .add-cart-btn:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+    }
+
+    /* =========================================================
+       PRODUCT NOTICE
+    ========================================================= */
+
+    .product-notice {
+        display: flex;
+        gap: 10px;
+        padding: 13px;
+        margin-top: 18px;
+        border-radius: 11px;
+        background: var(--product-surface);
+        border: 1px solid var(--product-border);
+        color: var(--product-muted);
+        font-size: .82rem;
+        line-height: 1.6;
+    }
+
+    .product-notice i {
+        flex-shrink: 0;
+    }
+
+    /* =========================================================
+       PRODUCT ACTIONS
+    ========================================================= */
+
+    .product-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 22px;
+    }
+
+    .product-actions a {
+        color: var(--product-primary);
+        text-decoration: none;
+        font-size: .88rem;
+        font-weight: 650;
+    }
+
+    .product-actions a:hover {
+        text-decoration: underline;
+    }
+
+    /* =========================================================
+       DARK THEME REFINEMENTS
+       Bootstrap data-bs-theme="dark" is supported.
+    ========================================================= */
+
+    [data-bs-theme="dark"] .product-page .product-image-panel,
+    [data-bs-theme="dark"] .product-page .product-notice,
+    [data-bs-theme="dark"] .product-page .availability-badge {
+        background-color: var(--bs-tertiary-bg);
+    }
+
+    [data-bs-theme="dark"] .product-page .product-thumbnail {
+        background-color: var(--bs-body-bg);
+    }
+
+    [data-bs-theme="dark"] .product-page .quantity-control {
+        color-scheme: dark;
+    }
+
+    /* =========================================================
+       RESPONSIVE
+    ========================================================= */
+
+    @media (max-width: 767px) {
+        .product-layout {
+            grid-template-columns: 1fr;
+            gap: 25px;
+        }
+
+        .product-image-panel {
+            min-height: 270px;
+            padding: 25px;
+        }
+
+        .product-image-panel img {
+            max-height: 300px;
+        }
+
+        .product-info {
+            padding: 0;
+        }
+
+        .product-price {
+            font-size: 1.8rem;
+        }
+
+        .product-thumbnail {
+            width: 68px;
+            height: 68px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .product-page {
+            animation: none;
+        }
+
+        .product-thumbnail,
+        .add-cart-btn {
+            transition: none;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="container py-4 py-lg-5">
+    <div class="product-page">
+
+        <!-- BREADCRUMB -->
+        <nav class="product-breadcrumb" aria-label="Breadcrumb">
+
+            <a href="{{ url_for('storefront.home', slug=storefront.slug) }}">
+                Store
+            </a>
+
+            <i class="bi bi-chevron-right"></i>
+
+            <span>{{ product.name }}</span>
+
+        </nav>
+
+
+        <div class="product-layout">
+
+            <!-- PRODUCT IMAGE GALLERY -->
+            <div class="product-gallery">
+
+                {% set product_images = product_images|default([], true) %}
+                {% set primary_image = product_images|first %}
+
+                <div class="product-image-panel">
+
+                    {% if primary_image and primary_image.display_url %}
+
+                    <img
+                        src="{{ primary_image.display_url }}"
+                        alt="{{ primary_image.alt_text or product.name }}"
+                        id="mainProductImage"
+                    >
+
+                    {% else %}
+
+                    <div class="product-image-placeholder">
+
+                        <i class="bi bi-box-seam"></i>
+
+                        <div class="mt-3">
+                            Product image unavailable
+                        </div>
+
+                    </div>
+
+                    {% endif %}
+
+                </div>
+
+
+                <!-- IMAGE THUMBNAILS -->
+                {% if product_images|length > 1 %}
+
+                <div class="product-thumbnails" aria-label="Product images">
+
+                    {% for image in product_images %}
+
+                        {% if image.display_url %}
+
+                        <button
+                            type="button"
+                            class="product-thumbnail {% if loop.first %}active{% endif %}"
+                            data-image="{{ image.display_url }}"
+                            data-alt="{{ image.alt_text or product.name }}"
+                            aria-label="View product image {{ loop.index }}"
+                            aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                        >
+
+                            <img
+                                src="{{ image.display_url }}"
+                                alt="{{ image.alt_text or product.name }}"
+                                loading="lazy"
+                            >
+
+                        </button>
+
+                        {% endif %}
+
+                    {% endfor %}
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+
+            <!-- PRODUCT INFORMATION -->
+            <div class="product-info">
+
+                <div class="product-store">
+                    {{ storefront.name }}
+                    <span class="mx-1">·</span>
+                    {{ branch.name }}
+                </div>
+
+
+                <h1 class="product-name">
+                    {{ product.name }}
+                </h1>
+
+
+                {% if stock.branch_sku or product.sku %}
+
+                <div class="product-code">
+                    Product code:
+                    {{ stock.branch_sku or product.sku }}
+                </div>
+
+                {% endif %}
+
+
+                <!-- COMPANY CURRENCY -->
+                <div class="product-price">
+                    {{ format_currency(selling_price, storefront.company_id) }}
+                </div>
+
+
+                <!-- AVAILABILITY -->
+                {% if available_quantity > 0 %}
+
+                <div class="availability-badge available">
+                    <i class="bi bi-check-circle-fill"></i>
+                    In Stock
+                </div>
+
+                {% else %}
+
+                <div class="availability-badge unavailable">
+                    <i class="bi bi-x-circle-fill"></i>
+                    Currently Unavailable
+                </div>
+
+                {% endif %}
+
+
+                <!-- DESCRIPTION -->
+                {% if product.description %}
+
+                <div class="product-description">
+                    {{ product.description }}
+                </div>
+
+                {% endif %}
+
+
+                <hr class="product-divider">
+
+
+                <!-- PRODUCT META -->
+                <div class="product-meta">
+
+                    <div class="product-meta-row">
+                        <span>Store</span>
+                        <strong>{{ storefront.name }}</strong>
+                    </div>
+
+                    <div class="product-meta-row">
+                        <span>Selected branch</span>
+                        <strong>{{ branch.name }}</strong>
+                    </div>
+
+                    <div class="product-meta-row">
+                        <span>Availability</span>
+
+                        <strong>
+                            {% if available_quantity > 0 %}
+                                {{ available_quantity }} {{ product.unit or 'units' }} available
+                            {% else %}
+                                Out of stock
+                            {% endif %}
+                        </strong>
+                    </div>
+
+                </div>
+
+
+                <!-- ADD TO CART -->
+                {% if available_quantity > 0 %}
+
+                <form
+                    method="POST"
+                    action="{{ url_for(
+                        'storefront.add_product',
+                        slug=storefront.slug,
+                        product_id=product.id
+                    ) }}"
+                    id="addToCartForm"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <label
+                        for="productQuantity"
+                        class="quantity-label"
+                    >
+                        Quantity
+                    </label>
+
+                    <input
+                        type="number"
+                        name="quantity"
+                        id="productQuantity"
+                        class="form-control quantity-control mb-3"
+                        value="1"
+                        min="0.001"
+                        max="{{ available_quantity }}"
+                        step="0.001"
+                        required
+                    >
+
+                    <div class="d-grid">
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary add-cart-btn"
+                            id="addToCartButton"
+                        >
+                            <i class="bi bi-cart-plus"></i>
+                            Add to Cart
+                        </button>
+
+                    </div>
+
+                </form>
+
+                {% else %}
+
+                <div class="d-grid">
+
+                    <button
+                        type="button"
+                        class="btn btn-secondary add-cart-btn"
+                        disabled
+                    >
+                        <i class="bi bi-cart-x"></i>
+                        Out of Stock
+                    </button>
+
+                </div>
+
+                {% endif %}
+
+
+                <!-- PRODUCT NOTICE -->
+                <div class="product-notice">
+
+                    <i class="bi bi-info-circle mt-1"></i>
+
+                    <span>
+                        Orders are subject to branch stock confirmation.
+                        Payment is not collected when an item is added
+                        to your cart.
+                    </span>
+
+                </div>
+
+                <!-- PRODUCT ACTIONS -->
+                <div class="product-actions">
+
+                    <a href="{{ url_for('storefront.home', slug=storefront.slug) }}">
+                        <i class="bi bi-arrow-left me-1"></i>
+                        Back to Store
+                    </a>
+
+                    <a href="{{ url_for('storefront.view_cart', slug=storefront.slug) }}">
+                        <i class="bi bi-cart3 me-1"></i>
+                        View Cart
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    /* =====================================================
+       PRODUCT IMAGE GALLERY
+    ===================================================== */
+
+    const mainImage = document.getElementById("mainProductImage");
+    const thumbnails = document.querySelectorAll(".product-thumbnail");
+
+    thumbnails.forEach(function (thumbnail) {
+
+        thumbnail.addEventListener("click", function () {
+
+            if (!mainImage) return;
+
+            const imageUrl = this.dataset.image;
+            const imageAlt = this.dataset.alt;
+
+            if (!imageUrl) return;
+
+            mainImage.src = imageUrl;
+            mainImage.alt = imageAlt || "Product image";
+
+            thumbnails.forEach(function (item) {
+
+                item.classList.remove("active");
+                item.setAttribute("aria-pressed", "false");
+
+            });
+
+            this.classList.add("active");
+            this.setAttribute("aria-pressed", "true");
+
+        });
+
+    });
+
+
+    /* =====================================================
+       ADD-TO-CART VALIDATION
+    ===================================================== */
+
+    const form = document.getElementById("addToCartForm");
+    const quantityInput = document.getElementById("productQuantity");
+    const button = document.getElementById("addToCartButton");
+
+    if (!form || !quantityInput || !button) return;
+
+    form.addEventListener("submit", function (event) {
+
+        const quantity = Number(quantityInput.value);
+        const maximum = Number(quantityInput.max);
+
+        if (
+            !Number.isFinite(quantity) ||
+            quantity <= 0 ||
+            quantity > maximum
+        ) {
+
+            event.preventDefault();
+            quantityInput.reportValidity();
+            return;
+
+        }
+
+        if (button.disabled) {
+
+            event.preventDefault();
+            return;
+
+        }
+
+        button.disabled = true;
+
+        button.innerHTML =
+            '<span class="spinner-border spinner-border-sm"></span> Adding...';
+
+    });
+
+});
+</script>
+{% endblock %}

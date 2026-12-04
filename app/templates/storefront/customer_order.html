@@ -1,0 +1,2060 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Order {{ order.order_number }} | {{ order.company.name }}{% endblock %}
+
+{% block head %}
+<style>
+    .order-page {
+        --order-surface: var(--store-surface, #fff);
+        --order-background: var(--store-bg, #fff);
+        --order-text: var(--store-text, #1d1d1f);
+        --order-muted: var(--store-muted, #777);
+        --order-border: var(--store-border, #e5e7eb);
+        --order-primary: var(--store-primary, #0a84ff);
+        --order-shadow: var(--store-shadow, 0 4px 18px rgba(0,0,0,.04));
+        max-width: 900px;
+        margin: 0 auto;
+        color: var(--order-text);
+        animation: pageEnter .45s ease both;
+    }
+
+    [data-theme="dark"] .order-page,
+    [data-bs-theme="dark"] .order-page,
+    .dark .order-page,
+    html.dark .order-page,
+    body.dark .order-page {
+        --order-surface: #1c1d20;
+        --order-background: #111214;
+        --order-text: #f5f5f7;
+        --order-muted: #a1a1aa;
+        --order-border: #383a40;
+        --order-shadow: 0 4px 20px rgba(0,0,0,.22);
+    }
+
+    @keyframes pageEnter {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .order-hero {
+        background: linear-gradient(135deg, #0a84ff, #075fc4);
+        color: #fff;
+        border-radius: 20px;
+        padding: 28px;
+        box-shadow: 0 12px 35px rgba(10,132,255,.18);
+    }
+
+    .order-hero h2,
+    .order-hero p {
+        color: inherit;
+    }
+
+    .order-panel {
+        background: var(--order-surface);
+        color: var(--order-text);
+        border: 1px solid var(--order-border);
+        border-radius: 17px;
+        padding: 22px;
+        box-shadow: var(--order-shadow);
+        margin-top: 20px;
+    }
+
+    .order-panel h5,
+    .order-panel h6 {
+        color: var(--order-text);
+    }
+
+    .order-label {
+        color: var(--order-muted);
+        font-size: .82rem;
+        margin-bottom: 5px;
+    }
+
+    .order-value {
+        color: var(--order-text);
+        font-weight: 650;
+        overflow-wrap: anywhere;
+    }
+
+    .store-muted {
+        color: var(--order-muted) !important;
+    }
+
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 7px 13px;
+        border-radius: 30px;
+        font-size: .82rem;
+        font-weight: 650;
+        background: rgba(10,132,255,.12);
+        color: var(--order-primary);
+    }
+
+    .order-table {
+        width: 100%;
+        margin-bottom: 0;
+        color: var(--order-text);
+        border-color: var(--order-border);
+        background: transparent;
+        --bs-table-bg: transparent;
+        --bs-table-color: var(--order-text);
+        --bs-table-border-color: var(--order-border);
+        --bs-table-striped-bg: rgba(127,127,127,.04);
+        --bs-table-hover-bg: rgba(127,127,127,.06);
+    }
+
+    .order-table thead th {
+        color: var(--order-muted);
+        font-size: .8rem;
+        font-weight: 600;
+        white-space: nowrap;
+        background: transparent;
+        border-bottom: 1px solid var(--order-border);
+    }
+
+    .order-table tbody td {
+        color: var(--order-text);
+        background: transparent;
+        border-color: var(--order-border);
+        vertical-align: middle;
+    }
+
+    .order-table tbody tr:hover > * {
+        background-color: rgba(127,127,127,.06);
+        color: var(--order-text);
+    }
+
+    .total-row {
+        border-top: 1px solid var(--order-border);
+        font-size: 1.05rem;
+        font-weight: 750;
+        color: var(--order-text);
+    }
+
+    .balance-card {
+        background: rgba(10,132,255,.08);
+        border: 1px solid rgba(10,132,255,.2);
+        border-radius: 14px;
+        padding: 18px;
+        color: var(--order-text);
+    }
+
+    [data-theme="dark"] .balance-card,
+    [data-bs-theme="dark"] .balance-card,
+    .dark .balance-card,
+    html.dark .balance-card,
+    body.dark .balance-card {
+        background: rgba(10,132,255,.14);
+        border-color: rgba(10,132,255,.30);
+    }
+
+    .balance-card strong {
+        color: var(--order-text);
+    }
+
+    .balance-card .text-primary {
+        color: var(--order-primary) !important;
+    }
+
+    .order-page .alert {
+        border-radius: 12px;
+        border-width: 1px;
+        line-height: 1.6;
+    }
+
+    [data-theme="dark"] .order-page .alert-warning,
+    [data-bs-theme="dark"] .order-page .alert-warning,
+    .dark .order-page .alert-warning,
+    html.dark .order-page .alert-warning,
+    body.dark .order-page .alert-warning {
+        background: rgba(255,193,7,.12);
+        border-color: rgba(255,193,7,.28);
+        color: #ffd76a;
+    }
+
+    [data-theme="dark"] .order-page .alert-info,
+    [data-bs-theme="dark"] .order-page .alert-info,
+    .dark .order-page .alert-info,
+    html.dark .order-page .alert-info,
+    body.dark .order-page .alert-info {
+        background: rgba(10,132,255,.13);
+        border-color: rgba(10,132,255,.28);
+        color: #8cc5ff;
+    }
+
+    [data-theme="dark"] .order-page .alert-success,
+    [data-bs-theme="dark"] .order-page .alert-success,
+    .dark .order-page .alert-success,
+    html.dark .order-page .alert-success,
+    body.dark .order-page .alert-success {
+        background: rgba(25,135,84,.14);
+        border-color: rgba(25,135,84,.3);
+        color: #75dba5;
+    }
+
+    .order-action {
+        border-radius: 11px;
+        padding: 11px 20px;
+        font-weight: 650;
+    }
+
+    .payment-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        padding: 15px 22px;
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #0a84ff, #0066cc);
+        color: #fff !important;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 22px rgba(10,132,255,.2);
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .payment-button:hover {
+        color: #fff !important;
+        transform: translateY(-2px);
+        box-shadow: 0 12px 28px rgba(10,132,255,.3);
+    }
+
+    .payment-button:disabled {
+        opacity: .65;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .payment-security {
+        color: var(--order-muted);
+        font-size: .82rem;
+        text-align: center;
+        margin-top: 12px;
+    }
+
+    .payment-method-card {
+        border: 1px solid var(--order-border);
+        border-radius: 13px;
+        padding: 16px;
+        background: var(--order-background);
+        margin-top: 14px;
+    }
+
+    .payment-method-card h6 {
+        color: var(--order-text);
+        font-weight: 700;
+    }
+
+    .payment-method-card label {
+        color: var(--order-text);
+        font-weight: 600;
+    }
+
+    .payment-method-card .form-control {
+        background: var(--order-background);
+        color: var(--order-text);
+        border-color: var(--order-border);
+    }
+
+    .payment-method-card .form-control:focus {
+        border-color: var(--order-primary);
+        box-shadow: 0 0 0 .2rem rgba(10,132,255,.12);
+    }
+
+    .payment-instructions {
+        border: 1px dashed var(--order-border);
+        border-radius: 11px;
+        padding: 14px;
+        margin-bottom: 15px;
+        color: var(--order-text);
+    }
+
+    .payment-instructions p:last-child {
+        margin-bottom: 0;
+    }
+
+    .payment-history-row {
+        border-bottom: 1px solid var(--order-border);
+        padding: 13px 0;
+    }
+
+    .payment-history-row:last-child {
+        border-bottom: 0;
+    }
+
+    .order-navigation {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 22px;
+    }
+
+    .order-navigation .btn {
+        border-radius: 11px;
+        padding: 11px 18px;
+        font-weight: 650;
+    }
+
+    @media (max-width: 576px) {
+        .order-hero {
+            padding: 21px;
+        }
+
+        .order-panel {
+            padding: 16px;
+        }
+
+        .order-table {
+            font-size: .84rem;
+        }
+
+        .order-navigation {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+
+        .order-navigation .btn {
+            width: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .order-page {
+            animation: none;
+        }
+
+        .payment-button {
+            transition: none;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+{# =========================================================
+   FINANCIAL CALCULATIONS
+
+   OnlineOrder.amount_paid contains goods payments only.
+   Delivery payments are calculated from successful
+   StorefrontPayment records with purpose delivery_fee.
+========================================================= #}
+
+{% set goods_total = [
+    (order.total|float) - (order.delivery_fee|float),
+    0
+]|max %}
+
+{% set goods_outstanding = [
+    goods_total - (order.amount_paid|float),
+    0
+]|max %}
+
+{% set payment_totals = namespace(
+    delivery_paid=0.0,
+    pending_goods=false,
+    pending_delivery=false,
+    successful_goods=false,
+    successful_delivery=false
+) %}
+
+{% for payment in order.payments %}
+
+    {% if payment.status == "Success" %}
+
+        {% if payment.payment_purpose == "delivery_fee" %}
+            {% set payment_totals.delivery_paid =
+                payment_totals.delivery_paid + (payment.amount|float)
+            %}
+            {% set payment_totals.successful_delivery = true %}
+
+        {% elif payment.payment_purpose == "order_balance" %}
+            {% set payment_totals.successful_goods = true %}
+        {% endif %}
+
+    {% elif payment.status == "Pending" %}
+
+        {% if payment.payment_purpose == "delivery_fee" %}
+            {% set payment_totals.pending_delivery = true %}
+
+        {% elif payment.payment_purpose == "order_balance" %}
+            {% set payment_totals.pending_goods = true %}
+        {% endif %}
+
+    {% endif %}
+
+{% endfor %}
+
+{% set delivery_outstanding = [
+    (order.delivery_fee|float) - payment_totals.delivery_paid,
+    0
+]|max %}
+
+{% set total_outstanding = goods_outstanding + delivery_outstanding %}
+
+{% set payment_option =
+    (order.payment_option or "pay_on_delivery")|lower|trim
+%}
+
+{% set selected_method = order.payment_method or "" %}
+{% set method_key = selected_method|lower|trim %}
+
+{% set delivery_accepted =
+    order.delivery_fee|float <= 0
+    or order.delivery_fee_status == "Accepted"
+%}
+
+{% set dispatched = order.dispatched_at is not none %}
+
+{# Delivered orders must remain payable when goods are outstanding. #}
+{% set payment_closed =
+    order.order_status in ("Cancelled", "Returned")
+%}
+
+{% set payment_review =
+    order.order_status == "Payment Review"
+%}
+
+{% set is_pay_now = payment_option == "pay_now" %}
+{% set is_pay_on_delivery = payment_option == "pay_on_delivery" %}
+{% set is_delivery_fee_now = payment_option == "delivery_fee_now" %}
+
+{# ---------------------------------------------------------
+   DETERMINE WHAT THE CUSTOMER CAN PAY NOW
+
+   Pay Now:
+       Goods + outstanding delivery fee.
+
+   Pay on Delivery:
+       No payment before dispatch.
+       Goods balance after dispatch.
+
+   Delivery Fee Now:
+       Delivery fee before dispatch.
+       Goods balance after dispatch.
+---------------------------------------------------------- #}
+
+{% set payment_calculation = namespace(
+    amount=0.0,
+    description="",
+    heading="",
+    goods_due=0.0,
+    delivery_due=0.0,
+    pending=false,
+    purpose=""
+) %}
+
+{% if is_pay_now %}
+
+    {% set payment_calculation.amount = total_outstanding %}
+    {% set payment_calculation.goods_due = goods_outstanding %}
+    {% set payment_calculation.delivery_due = delivery_outstanding %}
+    {% set payment_calculation.heading = "Complete your payment" %}
+    {% set payment_calculation.description =
+        "Pay your outstanding goods balance and delivery fee together."
+    %}
+    {% set payment_calculation.pending =
+        payment_totals.pending_goods or payment_totals.pending_delivery
+    %}
+    {% set payment_calculation.purpose = "combined" %}
+
+{% elif is_pay_on_delivery and dispatched %}
+
+    {% set payment_calculation.amount = goods_outstanding %}
+    {% set payment_calculation.goods_due = goods_outstanding %}
+    {% set payment_calculation.heading = "Pay your outstanding goods balance" %}
+    {% set payment_calculation.description =
+        "Your order has been dispatched. You can now settle your outstanding goods balance."
+    %}
+    {% set payment_calculation.pending = payment_totals.pending_goods %}
+    {% set payment_calculation.purpose = "order_balance" %}
+
+{% elif is_delivery_fee_now and not dispatched %}
+
+    {% set payment_calculation.amount = delivery_outstanding %}
+    {% set payment_calculation.delivery_due = delivery_outstanding %}
+    {% set payment_calculation.heading = "Pay your delivery fee" %}
+    {% set payment_calculation.description =
+        "Pay the accepted delivery fee before your order is dispatched. Your goods balance will be payable after dispatch."
+    %}
+    {% set payment_calculation.pending = payment_totals.pending_delivery %}
+    {% set payment_calculation.purpose = "delivery_fee" %}
+
+{% elif is_delivery_fee_now and dispatched %}
+
+    {% set payment_calculation.amount = goods_outstanding %}
+    {% set payment_calculation.goods_due = goods_outstanding %}
+    {% set payment_calculation.heading = "Pay your outstanding goods balance" %}
+    {% set payment_calculation.description =
+        "Your order has been dispatched. You can now settle your outstanding goods balance."
+    %}
+    {% set payment_calculation.pending = payment_totals.pending_goods %}
+    {% set payment_calculation.purpose = "order_balance" %}
+
+{% endif %}
+
+{% set amount_due = payment_calculation.amount %}
+{% set relevant_pending = payment_calculation.pending %}
+
+{% set store_payment_config = payment_config
+    if payment_config is defined and payment_config
+    else order.company.storefront_payment_config
+%}
+
+<div class="container py-4 py-lg-5">
+<div class="order-page">
+
+    <!-- =====================================================
+         ORDER HEADER
+    ====================================================== -->
+
+    <section class="order-hero">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <div class="small opacity-75 mb-2">ORDER CONFIRMATION</div>
+
+                <h2 class="fw-bold mb-2">
+                    Order {{ order.order_number }}
+                </h2>
+
+                <p class="mb-0 opacity-75">
+                    Thank you for shopping with {{ order.company.name }}.
+                </p>
+            </div>
+
+            <span class="badge bg-light text-primary rounded-pill px-3 py-2">
+                {{ order.order_status }}
+            </span>
+        </div>
+    </section>
+
+
+    <!-- =====================================================
+         NAVIGATION
+    ====================================================== -->
+
+    {% if order.company.storefront %}
+    <div class="order-navigation">
+        <a
+            href="{{ url_for(
+                'storefront.home',
+                slug=order.company.storefront.slug
+            ) }}"
+            class="btn btn-primary"
+        >
+            <i class="bi bi-shop me-1"></i>
+            Continue Shopping
+        </a>
+
+        <a
+            href="{{ url_for(
+                'storefront.my_recent_order',
+                slug=order.company.storefront.slug
+            ) }}"
+            class="btn btn-outline-primary"
+        >
+            <i class="bi bi-receipt me-1"></i>
+            My Recent Order
+        </a>
+    </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         PAYMENT REVIEW
+    ====================================================== -->
+
+    {% if payment_review %}
+    <div class="alert alert-warning mt-4">
+        <strong>Order under payment review</strong>
+        <p class="mb-0 mt-1">
+            Your order requires attention from the store.
+            Please do not submit another payment until the store resolves the review.
+        </p>
+    </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         ORDER INFORMATION
+    ====================================================== -->
+
+    <section class="order-panel">
+        <h5 class="fw-bold mb-3">Order information</h5>
+
+        <div class="row g-3">
+
+            <div class="col-sm-6">
+                <div class="order-label">Order number</div>
+                <div class="order-value">{{ order.order_number }}</div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="order-label">Order status</div>
+                <div class="order-value">{{ order.order_status }}</div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="order-label">Customer</div>
+                <div class="order-value">{{ order.customer_name }}</div>
+            </div>
+
+            {% if order.customer_email %}
+            <div class="col-sm-6">
+                <div class="order-label">Email</div>
+                <div class="order-value">{{ order.customer_email }}</div>
+            </div>
+            {% endif %}
+
+            <div class="col-sm-6">
+                <div class="order-label">Phone</div>
+                <div class="order-value">
+                    {{ order.customer_phone or "Not provided" }}
+                </div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="order-label">Goods payment status</div>
+                <div class="order-value">
+                    <span class="status-pill">
+                        {{ order.payment_status }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="order-label">Order date</div>
+                <div class="order-value">
+                    {% if order.created_at %}
+                        <time
+                            class="js-local-datetime"
+                            data-utc="{{ order.created_at.isoformat() }}{% if order.created_at.tzinfo is none %}Z{% endif %}"
+                        >
+                            {{ order.created_at.strftime("%d/%m/%Y %I:%M %p") }}
+                        </time>
+                    {% else %}
+                        Not available
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="order-label">Payment option selected</div>
+                <div class="order-value">
+                    {% if is_pay_now %}
+                        Pay Now
+                    {% elif is_delivery_fee_now %}
+                        Delivery Fee Now
+                    {% else %}
+                        Pay on Delivery
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if selected_method %}
+            <div class="col-sm-6">
+                <div class="order-label">Selected payment method</div>
+                <div class="order-value">{{ selected_method }}</div>
+            </div>
+            {% endif %}
+
+            {% if order.delivery_status %}
+            <div class="col-sm-6">
+                <div class="order-label">Delivery status</div>
+                <div class="order-value">{{ order.delivery_status }}</div>
+            </div>
+            {% endif %}
+
+        </div>
+    </section>
+
+
+    <!-- =====================================================
+         ORDER ITEMS
+    ====================================================== -->
+
+    <section class="order-panel">
+        <h5 class="fw-bold mb-3">Items ordered</h5>
+
+        <div class="table-responsive">
+            <table class="table order-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-center">Quantity</th>
+                        <th class="text-end">Unit price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in order.items %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ item.item_name }}</div>
+                        </td>
+
+                        <td class="text-center">{{ item.quantity }}</td>
+
+                        <td class="text-end">
+                            {{ format_currency(item.unit_price, order.company_id) }}
+                        </td>
+
+                        <td class="text-end fw-semibold">
+                            {{ format_currency(item.total, order.company_id) }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center store-muted py-4">
+                            No order items were found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+
+        <!-- ORDER TOTALS -->
+
+        <div class="ms-auto mt-3" style="max-width: 390px;">
+
+            <div class="d-flex justify-content-between py-2">
+                <span class="store-muted">Subtotal</span>
+                <span>
+                    {{ format_currency(order.subtotal, order.company_id) }}
+                </span>
+            </div>
+
+            {% if order.discount %}
+            <div class="d-flex justify-content-between py-2">
+                <span class="store-muted">Discount</span>
+                <span>
+                    - {{ format_currency(order.discount, order.company_id) }}
+                </span>
+            </div>
+            {% endif %}
+
+            {% if order.tax %}
+            <div class="d-flex justify-content-between py-2">
+                <span class="store-muted">Tax</span>
+                <span>
+                    {{ format_currency(order.tax, order.company_id) }}
+                </span>
+            </div>
+            {% endif %}
+
+            <div class="d-flex justify-content-between py-2">
+                <span class="store-muted">Goods total</span>
+                <span>
+                    {{ format_currency(goods_total, order.company_id) }}
+                </span>
+            </div>
+
+            <div class="d-flex justify-content-between py-2">
+                <span class="store-muted">Delivery fee</span>
+                <span>
+                    {{ format_currency(order.delivery_fee, order.company_id) }}
+                </span>
+            </div>
+
+            <div class="d-flex justify-content-between py-3 total-row">
+                <span>Order total</span>
+                <span>
+                    {{ format_currency(order.total, order.company_id) }}
+                </span>
+            </div>
+
+            <!-- FINANCIAL BREAKDOWN -->
+
+            <div class="balance-card mt-3">
+
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="store-muted">Goods amount paid</span>
+                    <strong>
+                        {{ format_currency(order.amount_paid, order.company_id) }}
+                    </strong>
+                </div>
+
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="store-muted">Goods balance</span>
+                    <strong>
+                        {{ format_currency(goods_outstanding, order.company_id) }}
+                    </strong>
+                </div>
+
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="store-muted">Delivery fee paid</span>
+                    <strong>
+                        {{ format_currency(payment_totals.delivery_paid, order.company_id) }}
+                    </strong>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <span class="store-muted">Delivery fee outstanding</span>
+                    <strong>
+                        {{ format_currency(delivery_outstanding, order.company_id) }}
+                    </strong>
+                </div>
+
+            </div>
+
+            <div class="balance-card mt-3">
+                <div class="d-flex justify-content-between">
+                    <span class="fw-bold">Total outstanding</span>
+                    <strong class="text-primary">
+                        {{ format_currency(total_outstanding, order.company_id) }}
+                    </strong>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+    <!-- =====================================================
+         DELIVERY INFORMATION
+    ====================================================== -->
+
+    {% if order.delivery_address %}
+    <section class="order-panel">
+        <h5 class="fw-bold mb-3">Delivery information</h5>
+
+        <div class="order-label">Delivery address</div>
+        <div class="order-value">{{ order.delivery_address }}</div>
+
+        {% if order.delivery_city or order.delivery_state or order.delivery_country %}
+        <div class="order-value mt-2">
+            {{ order.delivery_city or '' }}
+            {% if order.delivery_state %}, {{ order.delivery_state }}{% endif %}
+            {% if order.delivery_country %}, {{ order.delivery_country }}{% endif %}
+        </div>
+        {% endif %}
+
+        {% if order.delivery_instructions %}
+        <div class="mt-3">
+            <div class="order-label">Delivery instructions</div>
+            <div class="order-value">{{ order.delivery_instructions }}</div>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+
+    <!-- =====================================================
+         DELIVERY TRACKING
+    ====================================================== -->
+
+    {% if order.dispatched_at or order.tracking_number or order.delivery_status %}
+    <section class="order-panel">
+        <h5 class="fw-bold mb-3">
+            <i class="bi bi-truck me-2"></i>
+            Delivery tracking
+        </h5>
+
+        <div class="row g-3">
+
+            {% if order.tracking_number %}
+            <div class="col-sm-6">
+                <div class="order-label">Tracking reference</div>
+                <div class="order-value">{{ order.tracking_number }}</div>
+            </div>
+            {% endif %}
+
+            <div class="col-sm-6">
+                <div class="order-label">Delivery status</div>
+                <div class="order-value">
+                    <span class="status-pill">
+                        {{ order.delivery_status or "Awaiting dispatch" }}
+                    </span>
+                </div>
+            </div>
+
+            {% if order.dispatched_at %}
+            <div class="col-sm-6">
+                <div class="order-label">Dispatched on</div>
+                <div class="order-value">
+                    <time
+                        class="js-local-datetime"
+                        data-utc="{{ order.dispatched_at.isoformat() }}{% if order.dispatched_at.tzinfo is none %}Z{% endif %}"
+                    >
+                        {{ order.dispatched_at.strftime("%d/%m/%Y %I:%M %p") }}
+                    </time>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if order.delivered_at %}
+            <div class="col-sm-6">
+                <div class="order-label">Delivered on</div>
+                <div class="order-value">
+                    <time
+                        class="js-local-datetime"
+                        data-utc="{{ order.delivered_at.isoformat() }}{% if order.delivered_at.tzinfo is none %}Z{% endif %}"
+                    >
+                        {{ order.delivered_at.strftime("%d/%m/%Y %I:%M %p") }}
+                    </time>
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+
+        <hr style="border-color: var(--order-border);">
+
+        <div class="d-flex align-items-start gap-3">
+            <i class="bi bi-box-seam fs-4 text-primary"></i>
+            <div>
+                <div class="fw-semibold">Order processing</div>
+                <div class="small store-muted">
+                    Your order has been received and is being processed.
+                </div>
+            </div>
+        </div>
+
+        {% if order.dispatched_at %}
+        <div class="d-flex align-items-start gap-3 mt-3">
+            <i class="bi bi-truck fs-4 text-primary"></i>
+            <div>
+                <div class="fw-semibold">Order dispatched</div>
+                <div class="small store-muted">
+                    Your order was dispatched on
+                    <time
+                        class="js-local-datetime"
+                        data-utc="{{ order.dispatched_at.isoformat() }}{% if order.dispatched_at.tzinfo is none %}Z{% endif %}"
+                    >
+                        {{ order.dispatched_at.strftime("%d/%m/%Y %I:%M %p") }}
+                    </time>.
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if order.delivery_status == "Delivered"
+            or order.order_status in ("Delivered", "Completed") %}
+        <div class="d-flex align-items-start gap-3 mt-3">
+            <i class="bi bi-check-circle-fill fs-4 text-success"></i>
+            <div>
+                <div class="fw-semibold">Order delivered</div>
+                <div class="small store-muted">
+                    Your order has been marked as delivered.
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+
+    <!-- =====================================================
+         DELIVERY FEE QUOTATION
+    ====================================================== -->
+
+    {% if order.delivery_fee_status == "Quoted" %}
+    <section class="order-panel">
+        <h5 class="fw-bold mb-2">Delivery quotation</h5>
+
+        <p class="store-muted">
+            The store has provided a delivery fee. Review and accept it
+            before making a payment that includes the delivery fee.
+        </p>
+
+        <div class="fs-4 fw-bold mb-3">
+            {{ format_currency(order.delivery_fee, order.company_id) }}
+        </div>
+
+        {% if not payment_closed
+            and not dispatched
+            and not payment_review %}
+
+        <form
+            method="POST"
+            action="{{ url_for(
+                'storefront.accept_delivery_quote',
+                token=order.customer_access_token
+            ) }}"
+        >
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
+            <button type="submit" class="btn btn-primary order-action">
+                <i class="bi bi-check-circle me-1"></i>
+                Accept delivery fee
+            </button>
+        </form>
+
+        {% endif %}
+    </section>
+
+    {% elif order.delivery_fee_status == "Accepted" %}
+
+    <div class="alert alert-success mt-4">
+        <strong>Delivery fee accepted.</strong>
+        The delivery fee has been accepted and is included in the order's financial breakdown.
+    </div>
+
+    {% elif order.delivery_fee_status == "Pending Quote" %}
+
+    <div class="alert alert-info mt-4">
+        The store has not yet provided a delivery fee quotation. Please refreash or try again after a while to accept delivery fee 
+    </div>
+
+    {% endif %}
+
+
+    <!-- =====================================================
+         PAYMENT HISTORY
+    ====================================================== -->
+
+    {% if order.payments %}
+    <section class="order-panel">
+        <h5 class="fw-bold mb-3">Payment submissions and history</h5>
+
+        {% for payment in order.payments|sort(attribute="created_at", reverse=true) %}
+
+        <div class="payment-history-row">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+
+                <div>
+                    <div class="fw-semibold">
+                        {% if payment.payment_purpose == "delivery_fee" %}
+                            Delivery fee payment
+                        {% else %}
+                            Goods payment
+                        {% endif %}
+                    </div>
+
+                    <div class="small store-muted">
+                        {{ payment.provider }} · {{ payment.payment_method or "Not specified" }}
+                    </div>
+
+                    <div class="small store-muted">
+                        Reference:
+                        {{ payment.customer_reference or payment.reference }}
+                    </div>
+
+                    {% if payment.paid_at %}
+                    <div class="small store-muted">
+                        Paid:
+                        <time
+                            class="js-local-datetime"
+                            data-utc="{{ payment.paid_at.isoformat() }}{% if payment.paid_at.tzinfo is none %}Z{% endif %}"
+                        >
+                            {{ payment.paid_at.strftime("%d/%m/%Y %I:%M %p") }}
+                        </time>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="text-end">
+                    <div class="fw-bold">
+                        {{ format_currency(payment.amount, order.company_id) }}
+                    </div>
+
+                    {% if payment.status == "Success" %}
+                        <span class="badge bg-success">Successful</span>
+                    {% elif payment.review_status == "Rejected" %}
+                        <span class="badge bg-danger">Rejected</span>
+                    {% elif payment.status == "Failed" %}
+                        <span class="badge bg-danger">Failed</span>
+                    {% elif payment.status == "Pending" %}
+                        <span class="badge bg-warning text-dark">
+                            Awaiting verification
+                        </span>
+                    {% else %}
+                        <span class="badge bg-secondary">
+                            {{ payment.status }}
+                        </span>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            {% if payment.review_status == "Rejected"
+                and payment.verification_notes %}
+            <div class="small text-danger mt-2">
+                Verification note: {{ payment.verification_notes }}
+            </div>
+            {% endif %}
+
+        </div>
+
+        {% endfor %}
+    </section>
+    {% endif %}
+
+
+    <!-- =====================================================
+         PAYMENT COMPLETED
+    ====================================================== -->
+
+    {% if goods_outstanding <= 0 and delivery_outstanding <= 0 %}
+
+    <section class="order-panel text-center">
+        <div class="text-success mb-2">
+            <span class="fs-1">✓</span>
+        </div>
+
+        <h5 class="fw-bold">Payment completed</h5>
+
+        <p class="store-muted mb-0">
+            Your goods balance and delivery fee have been paid.
+            Thank you for your purchase.
+        </p>
+    </section>
+
+
+    <!-- =====================================================
+         PAYMENT REVIEW
+    ====================================================== -->
+
+    {% elif payment_review %}
+
+    <section class="order-panel">
+        <h5 class="fw-bold">Order under review</h5>
+        <p class="store-muted mb-0">
+            The store will review the order and payment records before
+            allowing further payment activity.
+        </p>
+    </section>
+
+
+    <!-- =====================================================
+         CLOSED ORDER
+    ====================================================== -->
+
+    {% elif payment_closed %}
+
+    <section class="order-panel">
+        <h5 class="fw-bold">Order closed</h5>
+        <p class="store-muted mb-0">
+            This order has been cancelled or returned and is no longer
+            accepting payments. Please contact the store if you need assistance.
+        </p>
+    </section>
+
+
+    <!-- =====================================================
+         PAY ON DELIVERY - BEFORE DISPATCH
+    ====================================================== -->
+
+    {% elif is_pay_on_delivery and not dispatched %}
+
+    <section class="order-panel">
+        <h5 class="fw-bold mb-2">Pay on Delivery</h5>
+
+        <p class="store-muted">
+            You selected Pay on Delivery. You do not need to pay the
+            goods balance before dispatch. Payment will become available
+            after the store dispatches your order.
+        </p>
+
+        <div class="balance-card">
+            <div class="d-flex justify-content-between">
+                <span>Goods balance payable after dispatch</span>
+                <strong>
+                    {{ format_currency(goods_outstanding, order.company_id) }}
+                </strong>
+            </div>
+        </div>
+
+        {% if order.delivery_fee|float > 0 %}
+        <div class="alert alert-info mt-3 mb-0">
+            Your delivery fee is
+            {{ "accepted" if delivery_accepted else "awaiting acceptance" }}.
+            {% if not delivery_accepted %}
+                The store must provide a delivery quotation and you must accept it.
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="alert alert-info mt-3 mb-0">
+            Payment will become available here once your order has been dispatched.
+        </div>
+    </section>
+
+
+        <!-- =====================================================
+         DELIVERY FEE NOW - BEFORE DISPATCH
+
+         Show this information-only section when:
+         - Delivery fee has not been accepted.
+         - A delivery-fee payment is awaiting verification.
+         - Delivery fee has already been paid.
+
+         If the fee is accepted and still outstanding,
+         allow execution to continue to PAYMENT ACTIONS.
+    ====================================================== -->
+
+    {% elif is_delivery_fee_now
+        and not dispatched
+        and (
+            not delivery_accepted
+            or relevant_pending
+            or delivery_outstanding <= 0
+        ) %}
+
+    <section class="order-panel">
+
+        <h5 class="fw-bold mb-2">Delivery Fee Now</h5>
+
+        <p class="store-muted">
+            Pay your accepted delivery fee before dispatch.
+            Your outstanding goods balance will become payable
+            after your order has been dispatched.
+        </p>
+
+        <div class="balance-card">
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>Delivery fee</span>
+
+                <strong>
+                    {{ format_currency(
+                        order.delivery_fee,
+                        order.company_id
+                    ) }}
+                </strong>
+            </div>
+
+            <div class="d-flex justify-content-between">
+                <span>Delivery fee paid</span>
+
+                <strong>
+                    {{ format_currency(
+                        payment_totals.delivery_paid,
+                        order.company_id
+                    ) }}
+                </strong>
+            </div>
+
+            <hr>
+
+            <div class="d-flex justify-content-between">
+                <span>Delivery fee outstanding</span>
+
+                <strong class="text-primary">
+                    {{ format_currency(
+                        delivery_outstanding,
+                        order.company_id
+                    ) }}
+                </strong>
+            </div>
+
+        </div>
+
+        {% if not delivery_accepted
+            and order.delivery_fee|float > 0 %}
+
+            <div class="alert alert-warning mt-3 mb-0">
+                <strong>Delivery fee acceptance required.</strong>
+
+                <p class="mb-0 mt-1">
+                    Accept the delivery fee quotation before proceeding
+                    with payment.
+                </p>
+            </div>
+
+        {% elif relevant_pending %}
+
+            <div class="alert alert-warning mt-3 mb-0">
+                <strong>Payment awaiting verification.</strong>
+
+                <p class="mb-0 mt-1">
+                    Your delivery-fee payment is being reviewed.
+                    Please do not submit another payment.
+                </p>
+            </div>
+
+        {% elif delivery_outstanding <= 0 %}
+
+            <div class="alert alert-success mt-3 mb-0">
+                Your delivery fee has been paid.
+
+                Your outstanding goods balance will become payable
+                after dispatch.
+            </div>
+
+        {% endif %}
+
+    </section>
+    <!-- =====================================================
+         PAYMENT ACTIONS
+
+         This section handles:
+         - Pay Now
+         - Pay on Delivery after dispatch
+         - Delivery Fee Now after dispatch
+         - Delivery Fee Now before dispatch when due
+    ====================================================== -->
+
+    {% elif payment_calculation.amount > 0 %}
+
+    <section class="order-panel">
+
+        <h5 class="fw-bold mb-2">
+            {{ payment_calculation.heading }}
+        </h5>
+
+        <p class="store-muted">
+            {{ payment_calculation.description }}
+        </p>
+
+        <!-- AMOUNT BREAKDOWN -->
+
+        <div class="balance-card mb-3">
+
+            {% if payment_calculation.purpose == "combined" %}
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>Outstanding goods balance</span>
+                <strong>
+                    {{ format_currency(goods_outstanding, order.company_id) }}
+                </strong>
+            </div>
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>Outstanding delivery fee</span>
+                <strong>
+                    {{ format_currency(delivery_outstanding, order.company_id) }}
+                </strong>
+            </div>
+
+            {% elif payment_calculation.purpose == "delivery_fee" %}
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>Delivery fee due now</span>
+                <strong>
+                    {{ format_currency(delivery_outstanding, order.company_id) }}
+                </strong>
+            </div>
+
+            {% else %}
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>Outstanding goods balance</span>
+                <strong>
+                    {{ format_currency(goods_outstanding, order.company_id) }}
+                </strong>
+            </div>
+
+            {% endif %}
+
+            <hr>
+
+            <div class="d-flex justify-content-between">
+                <strong>Amount to pay now</strong>
+                <strong class="text-primary">
+                    {{ format_currency(amount_due, order.company_id) }}
+                </strong>
+            </div>
+
+        </div>
+
+
+        <!-- DELIVERY ACCEPTANCE -->
+
+        {% if not delivery_accepted and order.delivery_fee|float > 0 %}
+
+        <div class="alert alert-warning">
+            Accept the delivery fee quotation before proceeding with payment.
+        </div>
+
+
+        <!-- PENDING PAYMENT -->
+
+        {% elif relevant_pending %}
+
+        <div class="alert alert-warning">
+            <strong>Payment awaiting verification</strong>
+            <p class="mb-0 mt-1">
+                Your previous payment submission is being reviewed.
+                Please do not submit another payment.
+            </p>
+        </div>
+
+
+        <!-- ORDER HAS OUTSTANDING BALANCE BUT NO STORE CONFIG -->
+
+        {% elif not order.company.storefront %}
+
+        <div class="alert alert-warning">
+            Online payment is currently unavailable. Please contact the store.
+        </div>
+
+
+        <!-- PAYMENT METHODS -->
+
+        {% else %}
+
+
+            <!-- =============================================
+                 PAYSTACK
+            ============================================== -->
+
+            {% if method_key == "paystack" %}
+
+                {% if store_payment_config
+                    and store_payment_config.is_enabled
+                    and store_payment_config.public_key %}
+
+                <div class="payment-method-card">
+
+                    <h6>
+                        <i class="bi bi-shield-lock me-2"></i>
+                        Pay with Paystack
+                    </h6>
+
+                    <p class="store-muted small">
+                        You will be redirected to Paystack's secure payment
+                        page to complete your transaction.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for(
+                            'storefront_payment.initialize',
+                            slug=order.company.storefront.slug,
+                            order_id=order.id
+                        ) }}"
+                        onsubmit="
+                            const button = this.querySelector('button[type=submit]');
+                            if (button.disabled) return false;
+                            button.disabled = true;
+                            button.innerHTML = 'Redirecting to Paystack...';
+                        "
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <button type="submit" class="payment-button">
+                            <i class="bi bi-lock-fill"></i>
+                            Pay {{ format_currency(amount_due, order.company_id) }}
+                        </button>
+                    </form>
+
+                    <div class="payment-security">
+                        Secure payment powered by Paystack.
+                    </div>
+
+                </div>
+
+                {% else %}
+
+                <div class="alert alert-warning">
+                    Paystack is not currently available for this store.
+                    Please contact the store.
+                </div>
+
+                {% endif %}
+
+
+            <!-- =============================================
+                 PAYPAL API
+            ============================================== -->
+
+            {% elif method_key in ("paypal api", "paypal") %}
+
+                {% if store_payment_config
+                    and store_payment_config.paypal_api_enabled
+                    and store_payment_config.paypal_client_id
+                    and store_payment_config.paypal_client_secret_encrypted %}
+
+                <div class="payment-method-card">
+
+                    <h6>
+                        <i class="bi bi-paypal me-2"></i>
+                        Pay with PayPal
+                    </h6>
+
+                    <p class="store-muted small">
+                        Continue to PayPal to authorize and complete your payment.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for(
+                            'storefront_payment.paypal_initialize',
+                            slug=order.company.storefront.slug,
+                            order_id=order.id
+                        ) }}"
+                        onsubmit="
+                            const button = this.querySelector('button[type=submit]');
+                            if (button.disabled) return false;
+                            button.disabled = true;
+                            button.innerHTML = 'Connecting to PayPal...';
+                        "
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <button type="submit" class="payment-button">
+                            <i class="bi bi-paypal"></i>
+                            Pay with PayPal
+                        </button>
+                    </form>
+
+                    <div class="payment-security">
+                        Your payment will be processed through PayPal.
+                    </div>
+
+                </div>
+
+                {% else %}
+
+                <div class="alert alert-warning">
+                    PayPal API payments are not currently available for this store.
+                    Please contact the store.
+                </div>
+
+                {% endif %}
+
+
+            <!-- =============================================
+                 BANK TRANSFER
+            ============================================== -->
+
+            {% elif method_key == "bank transfer" %}
+
+                {% if store_payment_config
+                    and store_payment_config.bank_transfer_enabled %}
+
+                <div class="payment-method-card">
+
+                    <h6>
+                        <i class="bi bi-bank me-2"></i>
+                        Bank Transfer Payment
+                    </h6>
+
+                    <p class="store-muted small">
+                        Transfer the exact amount below to the bank account
+                        provided by the store.
+                    </p>
+
+                    <div class="payment-instructions">
+
+                        <div class="fw-bold mb-3">
+                            Store Bank Account
+                        </div>
+
+                        {% if store_payment_config.bank_name %}
+                        <div class="mb-3">
+                            <div class="order-label">Bank name</div>
+                            <div class="order-value">
+                                {{ store_payment_config.bank_name }}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if store_payment_config.bank_account_name %}
+                        <div class="mb-3">
+                            <div class="order-label">Account name</div>
+                            <div class="order-value">
+                                {{ store_payment_config.bank_account_name }}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if store_payment_config.bank_account_number %}
+                        <div class="mb-3">
+                            <div class="order-label">Account number</div>
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <div class="order-value fs-5">
+                                    {{ store_payment_config.bank_account_number }}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-copy-value="{{ store_payment_config.bank_account_number }}"
+                                    onclick="copyStoreValue(this)"
+                                >
+                                    <i class="bi bi-copy me-1"></i>
+                                    Copy
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if not store_payment_config.bank_name
+                            and not store_payment_config.bank_account_name
+                            and not store_payment_config.bank_account_number %}
+
+                        <div class="alert alert-warning mb-0">
+                            The store has enabled Bank Transfer but has not
+                            completed its bank account details.
+                            Please contact the store.
+                        </div>
+
+                        {% endif %}
+
+                    </div>
+
+                    {% if store_payment_config.bank_transfer_instructions %}
+                    <div class="payment-instructions">
+                        <div class="order-label mb-2">
+                            Additional payment instructions
+                        </div>
+
+                        <div style="white-space: pre-wrap;">{{ store_payment_config.bank_transfer_instructions }}</div>
+                    </div>
+                    {% endif %}
+
+                    <div class="alert alert-info">
+                        <strong>Amount to transfer:</strong>
+                        <span class="d-block fs-5 fw-bold mt-1">
+                            {{ format_currency(amount_due, order.company_id) }}
+                        </span>
+
+                        Please ensure the amount transferred matches the
+                        amount displayed above.
+                    </div>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for(
+                            'storefront_payment.submit_manual_payment',
+                            token=order.customer_access_token
+                        ) }}"
+                        enctype="multipart/form-data"
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="payment_method"
+                            value="Bank Transfer"
+                        >
+
+                        <div class="mb-3">
+                            <label class="form-label" for="bank_amount">
+                                Amount transferred
+                            </label>
+
+                            <input
+                                type="number"
+                                class="form-control"
+                                id="bank_amount"
+                                name="amount"
+                                min="0.01"
+                                step="0.01"
+                                value="{{ '%.2f'|format(amount_due) }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="bank_reference">
+                                Bank transaction reference
+                            </label>
+
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="bank_reference"
+                                name="customer_reference"
+                                maxlength="150"
+                                placeholder="Enter your transfer reference"
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="bank_evidence">
+                                Upload payment evidence
+                            </label>
+
+                            <input
+                                type="file"
+                                class="form-control"
+                                id="bank_evidence"
+                                name="evidence"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                required
+                            >
+
+                            <div class="form-text store-muted">
+                                Upload your transfer receipt or payment confirmation.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="payment-button">
+                            <i class="bi bi-cloud-upload"></i>
+                            Submit Bank Transfer Evidence
+                        </button>
+                    </form>
+
+                </div>
+
+                {% else %}
+
+                <div class="alert alert-warning">
+                    Bank Transfer is not currently available for this store.
+                </div>
+
+                {% endif %}
+
+
+            <!-- =============================================
+                 MANUAL PAYPAL
+            ============================================== -->
+
+            {% elif method_key in ("paypal manual", "manual paypal") %}
+
+                {% if store_payment_config
+                    and store_payment_config.paypal_manual_enabled %}
+
+                <div class="payment-method-card">
+
+                    <h6>
+                        <i class="bi bi-paypal me-2"></i>
+                        Manual PayPal Payment
+                    </h6>
+
+                    <p class="store-muted small">
+                        Send your payment directly to the store's PayPal account.
+                        Then submit your transaction reference and evidence below.
+                    </p>
+
+                    <div class="payment-instructions">
+
+                        <div class="fw-bold mb-3">
+                            Store PayPal Account
+                        </div>
+
+                        {% if store_payment_config.paypal_email %}
+
+                        <div class="mb-3">
+                            <div class="order-label">PayPal email address</div>
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <div class="order-value fs-5">
+                                    {{ store_payment_config.paypal_email }}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-copy-value="{{ store_payment_config.paypal_email }}"
+                                    onclick="copyStoreValue(this)"
+                                >
+                                    <i class="bi bi-copy me-1"></i>
+                                    Copy
+                                </button>
+                            </div>
+                        </div>
+
+                        {% else %}
+
+                        <div class="alert alert-warning mb-0">
+                            Manual PayPal is enabled, but the store has not
+                            provided its PayPal email address.
+                            Please contact the store.
+                        </div>
+
+                        {% endif %}
+
+                    </div>
+
+                    {% if store_payment_config.paypal_manual_instructions %}
+                    <div class="payment-instructions">
+                        <div class="order-label mb-2">
+                            Additional PayPal payment instructions
+                        </div>
+
+                        <div style="white-space: pre-wrap;">{{ store_payment_config.paypal_manual_instructions }}</div>
+                    </div>
+                    {% endif %}
+
+                    <div class="alert alert-info">
+                        <strong>Amount to send:</strong>
+
+                        <span class="d-block fs-5 fw-bold mt-1">
+                            {{ format_currency(amount_due, order.company_id) }}
+                        </span>
+
+                        Send the exact amount to the PayPal account displayed above.
+                    </div>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for(
+                            'storefront_payment.submit_manual_payment',
+                            token=order.customer_access_token
+                        ) }}"
+                        enctype="multipart/form-data"
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="payment_method"
+                            value="PayPal Manual"
+                        >
+
+                        <div class="mb-3">
+                            <label class="form-label" for="paypal_amount">
+                                Amount sent
+                            </label>
+
+                            <input
+                                type="number"
+                                class="form-control"
+                                id="paypal_amount"
+                                name="amount"
+                                min="0.01"
+                                step="0.01"
+                                value="{{ '%.2f'|format(amount_due) }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="paypal_reference">
+                                PayPal transaction reference
+                            </label>
+
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="paypal_reference"
+                                name="customer_reference"
+                                maxlength="150"
+                                placeholder="Enter your PayPal transaction ID"
+                                required
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="paypal_evidence">
+                                Upload payment evidence
+                            </label>
+
+                            <input
+                                type="file"
+                                class="form-control"
+                                id="paypal_evidence"
+                                name="evidence"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                required
+                            >
+
+                            <div class="form-text store-muted">
+                                Upload your PayPal payment confirmation.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="payment-button">
+                            <i class="bi bi-cloud-upload"></i>
+                            Submit PayPal Payment Evidence
+                        </button>
+                    </form>
+
+                </div>
+
+                {% else %}
+
+                <div class="alert alert-warning">
+                    Manual PayPal payments are not currently available for this store.
+                </div>
+
+                {% endif %}
+
+
+            <!-- =============================================
+                 UNSUPPORTED PAYMENT METHOD
+            ============================================== -->
+
+            {% else %}
+
+            <div class="alert alert-warning">
+                The selected payment method
+                ({{ selected_method or "Not specified" }})
+                is not available or is not recognized.
+                Please contact the store for assistance.
+            </div>
+
+            {% endif %}
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- =====================================================
+         NO AMOUNT DUE FOR CURRENT PAYMENT STAGE
+    ====================================================== -->
+
+    {% elif is_pay_now
+        or (is_pay_on_delivery and dispatched)
+        or (is_delivery_fee_now and dispatched) %}
+
+    <section class="order-panel">
+        <h5 class="fw-bold">No payment due at this stage</h5>
+
+        <p class="store-muted mb-0">
+            There is no outstanding amount for the current payment stage.
+        </p>
+    </section>
+
+
+    <!-- =====================================================
+         UNKNOWN PAYMENT OPTION
+    ====================================================== -->
+
+    {% else %}
+
+    <section class="order-panel">
+        <h5 class="fw-bold">Payment option unavailable</h5>
+
+        <p class="store-muted mb-0">
+            We could not identify the payment option selected for this order.
+            Please contact the store for assistance.
+        </p>
+    </section>
+
+    {% endif %}
+
+
+    <!-- =====================================================
+         BOTTOM NAVIGATION
+    ====================================================== -->
+
+    {% if order.company.storefront %}
+    <div class="order-navigation mb-4">
+
+        <a
+            href="{{ url_for(
+                'storefront.home',
+                slug=order.company.storefront.slug
+            ) }}"
+            class="btn btn-primary"
+        >
+            <i class="bi bi-shop me-1"></i>
+            Continue Shopping
+        </a>
+
+        <a
+            href="{{ url_for(
+                'storefront.my_recent_order',
+                slug=order.company.storefront.slug
+            ) }}"
+            class="btn btn-outline-primary"
+        >
+            <i class="bi bi-receipt me-1"></i>
+            My Recent Order
+        </a>
+
+    </div>
+    {% endif %}
+
+</div>
+</div>
+
+
+<script>
+    /**
+     * Convert UTC timestamps into the customer's browser timezone.
+     *
+     * Naive database timestamps are marked as UTC in the template.
+     * Timezone-aware timestamps retain their original UTC offset.
+     */
+    function formatCustomerLocalDates() {
+        const formatter = new Intl.DateTimeFormat(undefined, {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+        });
+
+        const customerTimezone =
+            Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+        document.querySelectorAll(".js-local-datetime").forEach(element => {
+            const timestamp = element.dataset.utc;
+
+            if (!timestamp) {
+                return;
+            }
+
+            const date = new Date(timestamp);
+
+            if (Number.isNaN(date.getTime())) {
+                return;
+            }
+
+            element.textContent = formatter.format(date);
+            element.dateTime = date.toISOString();
+
+            if (customerTimezone) {
+                element.title = "Your local time (" + customerTimezone + ")";
+            }
+        });
+    }
+
+
+    /**
+     * Copy bank details and other store payment information.
+     */
+    function copyStoreValue(button) {
+        const value = button.dataset.copyValue || "";
+
+        if (!value) {
+            return;
+        }
+
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+            alert("Unable to copy automatically. Please copy the value manually.");
+            return;
+        }
+
+        navigator.clipboard.writeText(value)
+            .then(() => {
+                const original = button.innerHTML;
+
+                button.innerHTML =
+                    '<i class="bi bi-check2 me-1"></i>Copied';
+
+                setTimeout(() => {
+                    button.innerHTML = original;
+                }, 2000);
+            })
+            .catch(() => {
+                alert("Unable to copy. Please copy the value manually.");
+            });
+    }
+
+
+    document.addEventListener("DOMContentLoaded", function () {
+        formatCustomerLocalDates();
+    });
+</script>
+
+{% endblock %}

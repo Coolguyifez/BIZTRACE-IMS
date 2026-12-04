@@ -1,0 +1,994 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}My Orders | {{ storefront.name }}{% endblock %}
+
+{% block content %}
+
+<style>
+    .my-orders-page {
+        --orders-bg: var(--store-bg, #ffffff);
+        --orders-surface: var(--store-surface, #ffffff);
+        --orders-text: var(--store-text, #1d1d1f);
+        --orders-muted: var(--store-muted, #777777);
+        --orders-border: var(--store-border, #e5e5e5);
+        --orders-primary: #0a84ff;
+
+        max-width: 1050px;
+        margin: 0 auto;
+        padding: 35px 16px 65px;
+        color: var(--orders-text);
+    }
+
+    .orders-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-bottom: 30px;
+    }
+
+    .orders-heading h1 {
+        font-size: clamp(26px, 4vw, 35px);
+        font-weight: 750;
+        letter-spacing: -1px;
+        margin: 0 0 8px;
+    }
+
+    .orders-heading p {
+        color: var(--orders-muted);
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .orders-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 999px;
+        background: rgba(10, 132, 255, .10);
+        color: var(--orders-primary);
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    /* VERIFICATION CARD */
+
+    .orders-auth-card {
+        max-width: 520px;
+        margin: 0 auto 30px;
+        padding: 30px;
+        background: var(--orders-surface);
+        border: 1px solid var(--orders-border);
+        border-radius: 18px;
+    }
+
+    .orders-auth-icon {
+        width: 58px;
+        height: 58px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+        border-radius: 17px;
+        background: rgba(10, 132, 255, .10);
+        color: var(--orders-primary);
+        font-size: 25px;
+    }
+
+    .orders-auth-card h2 {
+        font-size: 21px;
+        font-weight: 750;
+        letter-spacing: -.5px;
+        margin: 0 0 9px;
+    }
+
+    .orders-auth-description {
+        color: var(--orders-muted);
+        font-size: 14px;
+        line-height: 1.7;
+        margin-bottom: 24px;
+    }
+
+    .orders-form-group {
+        margin-bottom: 18px;
+    }
+
+    .orders-form-group label {
+        display: block;
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 8px;
+    }
+
+    .orders-form-control {
+        width: 100%;
+        min-height: 47px;
+        padding: 11px 14px;
+        border: 1px solid var(--orders-border);
+        border-radius: 11px;
+        background: var(--orders-bg);
+        color: var(--orders-text);
+        font-size: 14px;
+        outline: none;
+        transition: border-color .2s ease, box-shadow .2s ease;
+    }
+
+    .orders-form-control:focus {
+        border-color: var(--orders-primary);
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, .12);
+    }
+
+    .orders-form-control::placeholder {
+        color: var(--orders-muted);
+        opacity: .75;
+    }
+
+    .orders-submit-btn {
+        width: 100%;
+        min-height: 47px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 20px;
+        background: var(--orders-primary);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity .2s ease;
+    }
+
+    .orders-submit-btn:hover {
+        opacity: .86;
+    }
+
+    .orders-secondary-btn {
+        width: 100%;
+        min-height: 45px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 11px;
+        padding: 11px 18px;
+        border: 1px solid var(--orders-border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--orders-text);
+        font-size: 13px;
+        font-weight: 650;
+        cursor: pointer;
+        transition: background .2s ease, border-color .2s ease;
+    }
+
+    .orders-secondary-btn:hover {
+        border-color: var(--orders-primary);
+        background: rgba(10, 132, 255, .06);
+    }
+
+    .orders-auth-footer {
+        margin-top: 18px;
+        color: var(--orders-muted);
+        font-size: 12px;
+        line-height: 1.7;
+        text-align: center;
+    }
+
+    .orders-auth-email {
+        display: inline-block;
+        margin-top: 5px;
+        color: var(--orders-text);
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    .orders-resend {
+        margin-top: 15px;
+        text-align: center;
+    }
+
+    .orders-resend button {
+        border: none;
+        padding: 5px;
+        background: transparent;
+        color: var(--orders-primary);
+        font-size: 13px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+    .orders-resend button:hover {
+        text-decoration: underline;
+    }
+
+    /* ORDER CARDS */
+
+    .order-card {
+        background: var(--orders-surface);
+        border: 1px solid var(--orders-border);
+        border-radius: 17px;
+        padding: 22px;
+        margin-bottom: 17px;
+        transition: border-color .2s ease, transform .2s ease;
+    }
+
+    .order-card:hover {
+        border-color: rgba(10, 132, 255, .45);
+    }
+
+    .order-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 19px;
+    }
+
+    .order-number {
+        font-size: 16px;
+        font-weight: 750;
+        margin-bottom: 5px;
+        overflow-wrap: anywhere;
+    }
+
+    .order-date {
+        color: var(--orders-muted);
+        font-size: 13px;
+    }
+
+    .order-details {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        padding: 18px 0;
+        border-top: 1px solid var(--orders-border);
+        border-bottom: 1px solid var(--orders-border);
+    }
+
+    .order-detail {
+        min-width: 0;
+    }
+
+    .detail-label {
+        display: block;
+        font-size: 12px;
+        color: var(--orders-muted);
+        margin-bottom: 7px;
+    }
+
+    .detail-value {
+        display: block;
+        font-size: 14px;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+    }
+
+    .order-card-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        padding-top: 18px;
+    }
+
+    .order-total-label {
+        display: block;
+        color: var(--orders-muted);
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    .order-total {
+        font-size: 19px;
+        font-weight: 750;
+        letter-spacing: -.4px;
+    }
+
+    .order-view-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 20px;
+        border-radius: 999px;
+        background: var(--orders-primary);
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-size: 13px;
+        font-weight: 650;
+        transition: opacity .2s ease;
+    }
+
+    .order-view-btn:hover {
+        opacity: .85;
+    }
+
+    .order-status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 11px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.3;
+        background: rgba(120, 120, 128, .12);
+        color: var(--orders-text);
+        text-transform: capitalize;
+    }
+
+    .status-success {
+        background: rgba(52, 199, 89, .13);
+        color: #16833a;
+    }
+
+    .status-warning {
+        background: rgba(255, 159, 10, .15);
+        color: #a76500;
+    }
+
+    .status-danger {
+        background: rgba(255, 59, 48, .12);
+        color: #d52b23;
+    }
+
+    .status-info {
+        background: rgba(10, 132, 255, .12);
+        color: #0872d1;
+    }
+
+    /* EMPTY STATE */
+
+    .orders-empty {
+        text-align: center;
+        padding: 65px 20px;
+        background: var(--orders-surface);
+        border: 1px dashed var(--orders-border);
+        border-radius: 18px;
+    }
+
+    .orders-empty-icon {
+        width: 65px;
+        height: 65px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 18px;
+        border-radius: 50%;
+        background: rgba(10, 132, 255, .10);
+        color: var(--orders-primary);
+        font-size: 27px;
+    }
+
+    .orders-empty h3 {
+        font-size: 19px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .orders-empty p {
+        color: var(--orders-muted);
+        font-size: 14px;
+        margin-bottom: 22px;
+        line-height: 1.6;
+    }
+
+    .orders-shop-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 21px;
+        border-radius: 999px;
+        background: var(--orders-primary);
+        color: #fff !important;
+        text-decoration: none !important;
+        font-size: 13px;
+        font-weight: 650;
+    }
+
+    .orders-note {
+        color: var(--orders-muted);
+        font-size: 12px;
+        margin-top: 22px;
+        line-height: 1.6;
+    }
+
+    .orders-history-email {
+        color: var(--orders-muted);
+        font-size: 13px;
+        margin: -15px 0 22px;
+        overflow-wrap: anywhere;
+    }
+
+    .orders-history-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin: -12px 0 22px;
+    }
+
+    .orders-change-email-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border: 1px solid var(--orders-border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--orders-text);
+        font-size: 12px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+    .orders-change-email-btn:hover {
+        border-color: var(--orders-primary);
+        color: var(--orders-primary);
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 650px) {
+        .my-orders-page {
+            padding: 25px 13px 45px;
+        }
+
+        .orders-auth-card {
+            padding: 23px 18px;
+        }
+
+        .order-card {
+            padding: 17px;
+            border-radius: 14px;
+        }
+
+        .order-details {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 17px 12px;
+        }
+
+        .order-card-footer {
+            align-items: stretch;
+        }
+
+        .order-card-footer > div {
+            width: 100%;
+        }
+
+        .order-view-btn {
+            width: 100%;
+        }
+
+        .orders-history-actions {
+            justify-content: flex-start;
+        }
+    }
+
+    @media (prefers-color-scheme: dark) {
+        .status-success {
+            color: #63d98b;
+        }
+
+        .status-warning {
+            color: #ffbd57;
+        }
+
+        .status-danger {
+            color: #ff7770;
+        }
+
+        .status-info {
+            color: #64b5ff;
+        }
+    }
+</style>
+
+
+<div class="my-orders-page">
+
+    <!-- PAGE HEADER -->
+
+    <div class="orders-heading">
+        <div>
+            <h1>My Orders</h1>
+
+            <p>
+                View your orders, payment progress and delivery updates.
+            </p>
+        </div>
+
+        {% if history_verified %}
+            <div class="orders-count">
+                {{ orders|length }}
+                {{ 'Order' if orders|length == 1 else 'Orders' }}
+            </div>
+        {% endif %}
+    </div>
+
+
+    <!-- EMAIL VERIFICATION -->
+
+    {% if not history_verified %}
+
+        <div class="orders-auth-card">
+
+            <div class="orders-auth-icon">
+                <i class="bi bi-envelope-check"></i>
+            </div>
+
+            {% if pending_email %}
+
+                <h2>Verify your email</h2>
+
+                <p class="orders-auth-description">
+                    Enter the six-digit verification code sent to
+                    the email address below to access your order history.
+                </p>
+
+                <div class="orders-auth-footer"
+                     style="margin-top: -10px; margin-bottom: 20px;">
+                    Verification email:
+                    <br>
+                    <span class="orders-auth-email">
+                        {{ pending_email }}
+                    </span>
+                </div>
+
+                <form
+                    method="POST"
+                    action="{{ url_for(
+                        'storefront.verify_customer_order_history_code',
+                        slug=storefront.slug
+                    ) }}"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <div class="orders-form-group">
+                        <label for="verification_code">
+                            Verification Code
+                        </label>
+
+                        <input
+                            type="text"
+                            id="verification_code"
+                            name="code"
+                            class="orders-form-control"
+                            placeholder="Enter 6-digit code"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            pattern="[0-9]{6}"
+                            minlength="6"
+                            maxlength="6"
+                            required
+                            autofocus
+                        >
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="orders-submit-btn"
+                    >
+                        <i class="bi bi-shield-check"></i>
+                        Verify and View Orders
+                    </button>
+                </form>
+
+                <div class="orders-resend">
+                    <form
+                        method="POST"
+                        action="{{ url_for(
+                            'storefront.request_customer_order_history_code',
+                            slug=storefront.slug
+                        ) }}"
+                    >
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="email"
+                            value="{{ pending_email }}"
+                        >
+
+                        <button type="submit">
+                            Resend verification code
+                        </button>
+                    </form>
+                </div>
+
+                <!-- CHANGE EMAIL -->
+
+                <form
+                    method="POST"
+                    action="{{ url_for(
+                        'storefront.change_customer_order_history_email',
+                        slug=storefront.slug
+                    ) }}"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="orders-secondary-btn"
+                    >
+                        <i class="bi bi-arrow-left"></i>
+                        Change email address
+                    </button>
+                </form>
+
+                <p class="orders-auth-footer">
+                    The verification code expires after 10 minutes.
+                    Check your spam or junk folder if you cannot find it.
+                </p>
+
+            {% else %}
+
+                <h2>Access your order history</h2>
+
+                <p class="orders-auth-description">
+                    Enter the email address you used when placing your
+                    orders. We will send you a verification code so you
+                    can securely access your order history from any
+                    browser or device.
+                </p>
+
+                <form
+                    method="POST"
+                    action="{{ url_for(
+                        'storefront.request_customer_order_history_code',
+                        slug=storefront.slug
+                    ) }}"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <div class="orders-form-group">
+                        <label for="customer_email">
+                            Email Address
+                        </label>
+
+                        <input
+                            type="email"
+                            id="customer_email"
+                            name="email"
+                            class="orders-form-control"
+                            placeholder="Enter your order email address"
+                            maxlength="150"
+                            autocomplete="email"
+                            required
+                        >
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="orders-submit-btn"
+                    >
+                        <i class="bi bi-envelope"></i>
+                        Send Verification Code
+                    </button>
+                </form>
+
+                <p class="orders-auth-footer">
+                    Your email address is used to locate your orders
+                    within this storefront.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+
+    <!-- VERIFIED CUSTOMER ORDER HISTORY -->
+
+    {% else %}
+
+        {% if history_email %}
+            <p class="orders-history-email">
+                Orders associated with
+                <strong>{{ history_email }}</strong>
+            </p>
+        {% endif %}
+
+        <!-- USE ANOTHER EMAIL -->
+
+        <div class="orders-history-actions">
+            <form
+                method="POST"
+                action="{{ url_for(
+                    'storefront.change_customer_order_history_email',
+                    slug=storefront.slug
+                ) }}"
+            >
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <button
+                    type="submit"
+                    class="orders-change-email-btn"
+                >
+                    <i class="bi bi-arrow-left-right"></i>
+                    Use another email
+                </button>
+            </form>
+        </div>
+
+
+        {% if orders %}
+
+            {% for order in orders %}
+
+                {% set order_status = (order.order_status or 'Pending')|lower %}
+                {% set payment_status = (order.payment_status or 'Pending')|lower %}
+                {% set delivery_status = (order.delivery_status or 'Pending')|lower %}
+
+                <div class="order-card">
+
+                    <div class="order-card-header">
+
+                        <div>
+                            <div class="order-number">
+                                Order #{{ order.order_number }}
+                            </div>
+
+                            <div class="order-date">
+                                {% if order.created_at %}
+                                    Placed on
+                                    <time
+                                        class="js-local-order-date"
+                                        datetime="{{ order.created_at.isoformat() }}{% if order.created_at.tzinfo is none %}Z{% endif %}"
+                                    >
+                                        {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                                    </time>
+                                {% else %}
+                                    Order date unavailable
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <span class="order-status-badge
+                            {% if order_status in ['completed', 'delivered'] %}
+                                status-success
+                            {% elif order_status in ['cancelled', 'returned'] %}
+                                status-danger
+                            {% elif order_status in ['awaiting confirmation', 'pending confirmation', 'payment review'] %}
+                                status-warning
+                            {% elif order_status in ['confirmed', 'processing', 'dispatched', 'in transit'] %}
+                                status-info
+                            {% endif %}
+                        ">
+                            {{ order.order_status or 'Pending' }}
+                        </span>
+
+                    </div>
+
+
+                    <div class="order-details">
+
+                        <div class="order-detail">
+                            <span class="detail-label">
+                                Payment Status
+                            </span>
+
+                            <span class="order-status-badge
+                                {% if payment_status in ['paid', 'successful', 'completed'] %}
+                                    status-success
+                                {% elif payment_status in ['failed', 'cancelled'] %}
+                                    status-danger
+                                {% elif payment_status in ['pending', 'partially paid', 'under review'] %}
+                                    status-warning
+                                {% else %}
+                                    status-info
+                                {% endif %}
+                            ">
+                                {{ order.payment_status or 'Pending' }}
+                            </span>
+                        </div>
+
+
+                        <div class="order-detail">
+                            <span class="detail-label">
+                                Delivery Status
+                            </span>
+
+                            <span class="order-status-badge
+                                {% if delivery_status in ['delivered', 'completed'] %}
+                                    status-success
+                                {% elif delivery_status in ['cancelled', 'failed'] %}
+                                    status-danger
+                                {% elif delivery_status in ['pending', 'pending quote'] %}
+                                    status-warning
+                                {% else %}
+                                    status-info
+                                {% endif %}
+                            ">
+                                {{ order.delivery_status or 'Pending' }}
+                            </span>
+                        </div>
+
+
+                        <div class="order-detail">
+                            <span class="detail-label">
+                                Order Number
+                            </span>
+
+                            <span class="detail-value">
+                                {{ order.order_number }}
+                            </span>
+                        </div>
+
+                    </div>
+
+
+                    <div class="order-card-footer">
+
+                        <div>
+                            <span class="order-total-label">
+                                Order Total
+                            </span>
+
+                            <div class="order-total">
+                                {{ order.currency or 'NGN' }}
+                                {{ "{:,.2f}".format(order.total or 0) }}
+                            </div>
+                        </div>
+
+                        <a
+                            href="{{ url_for(
+                                'storefront.customer_order',
+                                token=order.customer_access_token
+                            ) }}"
+                            class="order-view-btn"
+                        >
+                            View Order
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+
+            <p class="orders-note">
+                Your order history is retrieved using your verified email
+                address. New orders placed with this same email address
+                will appear here when you access your order history again.
+            </p>
+
+
+        {% else %}
+
+            <div class="orders-empty">
+
+                <div class="orders-empty-icon">
+                    <i class="bi bi-bag"></i>
+                </div>
+
+                <h3>No orders found</h3>
+
+                <p>
+                    We could not find any orders associated with this
+                    verified email address in this storefront.
+                </p>
+
+                <a
+                    href="{{ url_for(
+                        'storefront.home',
+                        slug=storefront.slug
+                    ) }}"
+                    class="orders-shop-btn"
+                >
+                    <i class="bi bi-shop"></i>
+                    Start Shopping
+                </a>
+
+            </div>
+
+        {% endif %}
+
+    {% endif %}
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const orderDates = document.querySelectorAll(
+        ".js-local-order-date"
+    );
+
+    orderDates.forEach(function (element) {
+
+        const storedDate = element.getAttribute("datetime");
+
+        if (!storedDate) {
+            return;
+        }
+
+        const date = new Date(storedDate);
+
+        if (Number.isNaN(date.getTime())) {
+            return;
+        }
+
+        try {
+
+            const formatter = new Intl.DateTimeFormat(
+                undefined,
+                {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true
+                }
+            );
+
+            const parts = formatter.formatToParts(date);
+
+            const getPart = function (type) {
+                const part = parts.find(function (item) {
+                    return item.type === type;
+                });
+
+                return part ? part.value : "";
+            };
+
+            const day = getPart("day");
+            const month = getPart("month");
+            const year = getPart("year");
+            const hour = getPart("hour");
+            const minute = getPart("minute");
+            const period = getPart("dayPeriod").toUpperCase();
+
+            element.textContent =
+                `${day} ${month} ${year}, ${hour}:${minute} ${period}`;
+
+            // Make the visitor's detected timezone available
+            // as a tooltip.
+            const timezone = Intl.DateTimeFormat()
+                .resolvedOptions().timeZone;
+
+            if (timezone) {
+                element.title = `Displayed in ${timezone}`;
+            }
+
+        } catch (error) {
+            console.error("Unable to format order date:", error);
+        }
+
+    });
+
+});
+</script>
+
+{% endblock %}

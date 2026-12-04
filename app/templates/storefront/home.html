@@ -1,0 +1,1134 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}{{ storefront.name }} | Online Store{% endblock %}
+
+{% block head %}
+<style>
+    .store-home {
+        --home-bg: var(--bs-body-bg, #ffffff);
+        --home-surface: var(--bs-body-bg, #ffffff);
+        --home-text: var(--bs-body-color, #212529);
+        --home-muted: var(--bs-secondary-color, #6c757d);
+        --home-border: var(--bs-border-color, #dee2e6);
+        --home-tertiary: var(--bs-tertiary-bg, #f8f9fa);
+        --home-primary: var(--bs-primary, #0a84ff);
+
+        max-width: 1250px;
+        margin: 0 auto;
+        color: var(--home-text);
+        animation: storeEnter .45s ease both;
+    }
+
+    [data-theme="dark"] .store-home,
+    [data-bs-theme="dark"] .store-home,
+    .dark .store-home,
+    html.dark .store-home,
+    body.dark .store-home {
+        --home-bg: #111214;
+        --home-surface: #1c1d20;
+        --home-text: #f5f5f7;
+        --home-muted: #a1a1aa;
+        --home-border: #383a40;
+        --home-tertiary: #25272b;
+    }
+
+    @keyframes storeEnter {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* STORE HERO */
+
+    .store-hero {
+        position: relative;
+        min-height: 300px;
+        padding: 45px 38px;
+        border-radius: 22px;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 90% 15%, rgba(255,255,255,.18), transparent 30%),
+            linear-gradient(125deg, #0d6efd, #084298);
+        background-position: center;
+        background-size: cover;
+        color: #fff;
+        margin-bottom: 35px;
+        display: flex;
+        align-items: center;
+    }
+
+    .store-hero.has-cover {
+        background-image:
+            linear-gradient(90deg, rgba(0,0,0,.72), rgba(0,0,0,.25)),
+            var(--store-cover-image);
+    }
+
+    .store-hero-brand {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        max-width: 850px;
+    }
+
+    .store-hero-logo {
+        width: 100px;
+        height: 100px;
+        object-fit: contain;
+        background: #fff;
+        border-radius: 16px;
+        padding: 8px;
+        flex-shrink: 0;
+    }
+
+    .store-hero-content {
+        min-width: 0;
+    }
+
+    .store-hero h1 {
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 850;
+        letter-spacing: -1.5px;
+        margin-bottom: 12px;
+        overflow-wrap: anywhere;
+        color: #fff;
+    }
+
+    .store-hero p {
+        max-width: 620px;
+        color: rgba(255,255,255,.85);
+        line-height: 1.7;
+        margin-bottom: 0;
+    }
+
+    .hero-icon {
+        position: absolute;
+        right: 8%;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 8rem;
+        opacity: .13;
+        color: #fff;
+    }
+
+    /* SECTIONS */
+
+    .store-section {
+        margin-bottom: 45px;
+    }
+
+    .section-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+    }
+
+    .section-heading h2 {
+        font-weight: 800;
+        letter-spacing: -.7px;
+        font-size: 1.55rem;
+        margin: 0;
+        color: var(--home-text);
+    }
+
+    .section-subtitle {
+        color: var(--home-muted);
+        font-size: .88rem;
+        margin-top: 5px;
+    }
+
+    .home-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 12px;
+        border-radius: 50px;
+        background: var(--home-tertiary);
+        color: var(--home-text);
+        border: 1px solid var(--home-border);
+        font-size: .76rem;
+        font-weight: 650;
+    }
+
+    /* PRODUCT CATEGORIES */
+
+    .product-category {
+        margin-bottom: 35px;
+    }
+
+    .product-category:last-child {
+        margin-bottom: 0;
+    }
+
+    .category-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 17px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--home-border);
+    }
+
+    .category-heading h3 {
+        font-size: 1.12rem;
+        font-weight: 800;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--home-text);
+    }
+
+    .category-heading h3 i {
+        color: var(--home-primary);
+    }
+
+    .category-count {
+        font-size: .75rem;
+        font-weight: 650;
+        color: var(--home-muted);
+        background: var(--home-tertiary);
+        border: 1px solid var(--home-border);
+        padding: 5px 11px;
+        border-radius: 50px;
+    }
+
+    /* BRANCH SELECTION */
+
+    .branch-panel {
+        padding: 22px;
+        border: 1px solid var(--home-border);
+        background: var(--home-surface);
+        color: var(--home-text);
+        border-radius: 17px;
+        margin-bottom: 35px;
+    }
+
+    .branch-panel h5 {
+        font-weight: 750;
+        margin-bottom: 6px;
+        color: var(--home-text);
+    }
+
+    .branch-panel p {
+        color: var(--home-muted);
+        font-size: .87rem;
+        margin-bottom: 17px;
+    }
+
+    .branch-panel .form-label {
+        color: var(--home-text);
+    }
+
+    .branch-select {
+        min-height: 47px;
+        border-radius: 10px;
+        background-color: var(--home-surface);
+        color: var(--home-text);
+        border-color: var(--home-border);
+    }
+
+    .branch-select:focus {
+        background-color: var(--home-surface);
+        color: var(--home-text);
+        border-color: var(--home-primary);
+    }
+
+    [data-theme="dark"] .branch-select,
+    [data-bs-theme="dark"] .branch-select,
+    .dark .branch-select,
+    html.dark .branch-select,
+    body.dark .branch-select {
+        color-scheme: dark;
+    }
+
+    .branch-submit {
+        min-height: 47px;
+        border-radius: 10px;
+        font-weight: 700;
+    }
+
+    /* BRANCH CONTACT DETAILS */
+
+    .branch-contact {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 24px;
+        margin-top: 18px;
+        padding: 15px 16px;
+        border: 1px solid var(--home-border);
+        background: var(--home-tertiary);
+        border-radius: 12px;
+    }
+
+    .branch-contact-heading {
+        width: 100%;
+        font-size: .78rem;
+        font-weight: 750;
+        color: var(--home-muted);
+        text-transform: uppercase;
+        letter-spacing: .5px;
+    }
+
+    .branch-contact-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        font-size: .88rem;
+        color: var(--home-text);
+        overflow-wrap: anywhere;
+    }
+
+    .branch-contact-item i {
+        color: var(--home-primary);
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+
+    .branch-contact-item a {
+        color: var(--home-primary);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .branch-contact-item a:hover {
+        text-decoration: underline;
+    }
+
+    .branch-contact-empty {
+        font-size: .84rem;
+        color: var(--home-muted);
+    }
+
+    /* PRODUCT AND SERVICE GRIDS */
+
+    .product-grid,
+    .service-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 20px;
+    }
+
+    /* ITEM CARDS */
+
+    .store-item-card {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--home-surface);
+        color: var(--home-text);
+        border: 1px solid var(--home-border);
+        border-radius: 16px;
+        transition: transform .22s ease, box-shadow .22s ease;
+    }
+
+    .store-item-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 28px rgba(0,0,0,.08);
+    }
+
+    [data-theme="dark"] .store-item-card:hover,
+    [data-bs-theme="dark"] .store-item-card:hover,
+    .dark .store-item-card:hover,
+    html.dark .store-item-card:hover,
+    body.dark .store-item-card:hover {
+        box-shadow: 0 12px 28px rgba(0,0,0,.3);
+    }
+
+    /* PRODUCT IMAGE */
+
+    .product-visual {
+        height: 185px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--home-tertiary);
+        overflow: hidden;
+    }
+
+    .product-visual img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        padding: 15px;
+        transition: transform .3s ease;
+    }
+
+    .store-item-card:hover .product-visual img {
+        transform: scale(1.04);
+    }
+
+    .product-placeholder {
+        font-size: 3.5rem;
+        color: var(--home-muted);
+        opacity: .4;
+    }
+
+    /* ITEM INFORMATION */
+
+    .item-card-body {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        padding: 17px;
+    }
+
+    .item-name {
+        font-size: .98rem;
+        font-weight: 750;
+        line-height: 1.4;
+        margin-bottom: 8px;
+        overflow-wrap: anywhere;
+        color: var(--home-text);
+    }
+
+    .item-description {
+        color: var(--home-muted);
+        font-size: .81rem;
+        line-height: 1.6;
+        margin-bottom: 12px;
+    }
+
+    .item-price {
+        font-size: 1.15rem;
+        font-weight: 850;
+        margin-top: auto;
+        margin-bottom: 8px;
+        color: var(--home-text);
+    }
+
+    .item-stock {
+        font-size: .77rem;
+        color: #198754;
+        margin-bottom: 13px;
+    }
+
+    .item-stock.out {
+        color: #dc3545;
+    }
+
+    /* ITEM BUTTONS */
+
+    .item-action {
+        width: 100%;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: .85rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+    /* SERVICES */
+
+    .service-icon {
+        height: 145px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--home-tertiary);
+        color: var(--home-primary);
+        font-size: 3.5rem;
+    }
+
+    /* EMPTY STATES */
+
+    .empty-section {
+        padding: 45px 20px;
+        border: 1px dashed var(--home-border);
+        border-radius: 16px;
+        text-align: center;
+        color: var(--home-muted);
+        background: var(--home-surface);
+    }
+
+    .empty-section strong {
+        color: var(--home-text);
+    }
+
+    .empty-section i {
+        font-size: 2.8rem;
+        display: block;
+        margin-bottom: 12px;
+        opacity: .5;
+    }
+
+    /* FOOTER */
+
+    .store-footer-note {
+        margin-top: 35px;
+        padding: 22px;
+        text-align: center;
+        border-radius: 15px;
+        background: var(--home-tertiary);
+        border: 1px solid var(--home-border);
+        color: var(--home-muted);
+        font-size: .85rem;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 1050px) {
+        .product-grid,
+        .service-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 700px) {
+        .product-grid,
+        .service-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 13px;
+        }
+
+        .store-hero {
+            min-height: 250px;
+            padding: 30px 20px;
+        }
+
+        .store-hero-brand {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .store-hero-logo {
+            width: 75px;
+            height: 75px;
+        }
+
+        .hero-icon {
+            right: -15px;
+            font-size: 6rem;
+        }
+
+        .product-visual {
+            height: 145px;
+        }
+
+        .item-card-body {
+            padding: 13px;
+        }
+
+        .item-name {
+            font-size: .88rem;
+        }
+
+        .item-price {
+            font-size: 1rem;
+        }
+
+        .branch-contact {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 12px;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .product-grid,
+        .service-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .product-visual {
+            height: 210px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .store-home {
+            animation: none;
+        }
+
+        .store-item-card,
+        .product-visual img {
+            transition: none;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="container py-4 py-lg-5">
+
+    <div class="store-home">
+
+        <!-- STORE HERO -->
+        <section
+            class="store-hero {% if cover_image_url %}has-cover{% endif %}"
+            {% if cover_image_url %}
+            style="--store-cover-image: url('{{ cover_image_url }}');"
+            {% endif %}
+        >
+
+            <div class="position-relative store-hero-brand" style="z-index:1;">
+
+                {% if logo_url %}
+                <img
+                    src="{{ logo_url }}"
+                    alt="{{ storefront.name }} logo"
+                    class="store-hero-logo"
+                >
+                {% endif %}
+
+                <div class="store-hero-content">
+
+                    <h1>{{ storefront.name }}</h1>
+
+                    <p>
+                        {{ storefront.description or
+                           "Welcome to our online store. Explore our available products and services and place your order conveniently." }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            {% if not cover_image_url %}
+            <i class="bi bi-shop-window hero-icon"></i>
+            {% endif %}
+
+        </section>
+
+
+        <!-- BRANCH SELECTION -->
+        {% if branches %}
+
+        <section class="branch-panel">
+
+            <h5>
+                <i class="bi bi-geo-alt me-2 text-primary"></i>
+                Choose your shopping branch
+            </h5>
+
+            <p>
+                Product availability and prices may vary by branch.
+                Select the branch you want to shop from.
+            </p>
+
+            <form
+                method="POST"
+                action="{{ url_for(
+                    'storefront.select_branch',
+                    slug=storefront.slug
+                ) }}"
+                class="row g-3 align-items-end"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <div class="col-md-8">
+
+                    <label
+                        for="branch_id"
+                        class="form-label fw-semibold"
+                    >
+                        Shopping branch
+                    </label>
+
+                    <select
+                        name="branch_id"
+                        id="branch_id"
+                        class="form-select branch-select"
+                        required
+                    >
+
+                        <option value="">Select a branch</option>
+
+                        {% for branch in branches %}
+
+                        <option
+                            value="{{ branch.id }}"
+                            {% if selected_branch and selected_branch.id == branch.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ branch.name }}
+                            {% if branch.is_default %}(Default){% endif %}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary branch-submit w-100"
+                    >
+                        <i class="bi bi-arrow-repeat me-1"></i>
+                        Select Branch
+                    </button>
+
+                </div>
+
+            </form>
+
+
+            <!-- SELECTED BRANCH CONTACT DETAILS -->
+                {% if selected_branch %}
+
+                <div class="branch-contact">
+
+                    <div class="branch-contact-heading">
+                        <i class="bi bi-headset me-1"></i>
+                        Contact {{ selected_branch.name }}
+                    </div>
+
+                    <!-- ADDRESS -->
+                    {% if selected_branch.address
+                        or selected_branch.city
+                        or selected_branch.state
+                        or selected_branch.country %}
+
+                    <div class="branch-contact-item">
+                        <i class="bi bi-geo-alt-fill"></i>
+
+                        <span>
+                            {{ [
+                                selected_branch.address,
+                                selected_branch.city,
+                                selected_branch.state,
+                                selected_branch.country
+                            ] | select | join(', ') }}
+                        </span>
+                    </div>
+
+                    {% endif %}
+
+
+                    <!-- EMAIL -->
+                    {% if selected_branch.email %}
+
+                    <div class="branch-contact-item">
+                        <i class="bi bi-envelope-fill"></i>
+
+                        <a href="mailto:{{ selected_branch.email }}">
+                            {{ selected_branch.email }}
+                        </a>
+                    </div>
+
+                    {% endif %}
+
+
+                    <!-- PHONE -->
+                    {% if selected_branch.phone %}
+
+                    <div class="branch-contact-item">
+                        <i class="bi bi-telephone-fill"></i>
+
+                        <a href="tel:{{ selected_branch.phone }}">
+                            {{ selected_branch.phone }}
+                        </a>
+                    </div>
+
+                    {% endif %}
+
+
+                    <!-- EMPTY STATE -->
+                    {% if not selected_branch.address
+                        and not selected_branch.city
+                        and not selected_branch.state
+                        and not selected_branch.country
+                        and not selected_branch.email
+                        and not selected_branch.phone %}
+
+                    <div class="branch-contact-empty">
+                        Contact information has not been provided for this branch.
+                    </div>
+
+                    {% endif %}
+
+                </div>
+
+                {% endif %}
+
+                </section>
+
+                {% endif %}
+
+        {% if selected_branch %}
+
+
+            <!-- PRODUCTS -->
+            {% if storefront.allow_products %}
+
+            <section class="store-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <h2>Our Products</h2>
+
+                        <div class="section-subtitle">
+                            Browse products available at
+                            {{ selected_branch.name }}.
+                        </div>
+                    </div>
+
+                </div>
+
+
+                {% if products %}
+
+                    {% for category_group in product_categories %}
+
+                    <div class="product-category">
+
+                        <div class="category-heading">
+
+                            <h3>
+                                <i class="bi bi-grid"></i>
+                                {{ category_group.name }}
+                            </h3>
+
+                            <span class="category-count">
+                                {{ category_group.products|length }}
+                                {{ 'product' if category_group.products|length == 1 else 'products' }}
+                            </span>
+
+                        </div>
+
+
+                        <div class="product-grid">
+
+                            {% for product, stock in category_group.products %}
+
+                            {% set available = get_product_available_quantity(stock) %}
+                            {% set price = get_product_branch_price(stock, product) %}
+                            {% set primary_image = product.storefront_images|first %}
+
+                            <article class="store-item-card">
+
+                                <div class="product-visual">
+
+                                    {% if primary_image and primary_image.display_url %}
+
+                                    <img
+                                        src="{{ primary_image.display_url }}"
+                                        alt="{{ primary_image.alt_text or product.name }}"
+                                        loading="lazy"
+                                    >
+
+                                    {% else %}
+
+                                    <i class="bi bi-box-seam product-placeholder"></i>
+
+                                    {% endif %}
+
+                                </div>
+
+
+                                <div class="item-card-body">
+
+                                    <div class="item-name">
+                                        {{ product.name }}
+                                    </div>
+
+                                    {% if product.description %}
+
+                                    <div class="item-description">
+                                        {{ product.description|truncate(85, True, '...') }}
+                                    </div>
+
+                                    {% endif %}
+
+
+                                    <div class="item-price">
+                                        {{ format_currency(price, storefront.company_id) }}
+                                    </div>
+
+
+                                    {% if available > 0 %}
+
+                                    <div class="item-stock">
+                                        <i class="bi bi-check-circle-fill me-1"></i>
+                                        {{ available }} {{ product.unit or 'units' }} available
+                                    </div>
+
+                                    {% else %}
+
+                                    <div class="item-stock out">
+                                        <i class="bi bi-x-circle-fill me-1"></i>
+                                        Out of stock
+                                    </div>
+
+                                    {% endif %}
+
+
+                                    {% if available > 0 %}
+
+                                    <a
+                                        href="{{ url_for(
+                                            'storefront.product_detail',
+                                            slug=storefront.slug,
+                                            product_id=product.id
+                                        ) }}"
+                                        class="btn btn-primary item-action"
+                                    >
+                                        <i class="bi bi-eye"></i>
+                                        View Product
+                                    </a>
+
+                                    {% else %}
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-secondary item-action"
+                                        disabled
+                                    >
+                                        Unavailable
+                                    </button>
+
+                                    {% endif %}
+
+                                </div>
+
+                            </article>
+
+                            {% endfor %}
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+
+                {% else %}
+
+                <div class="empty-section">
+
+                    <i class="bi bi-box-seam"></i>
+
+                    <strong>No products available</strong>
+
+                    <div class="small mt-2">
+                        There are currently no published products
+                        available at this branch.
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+            </section>
+
+            {% endif %}
+
+
+            <!-- SERVICES -->
+            {% if storefront.allow_services %}
+
+            <section class="store-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <h2>Our Services</h2>
+
+                        <div class="section-subtitle">
+                            Explore the services we offer.
+                        </div>
+                    </div>
+
+                    <span class="home-count">
+                        {{ services|length }}
+                        {{ 'service' if services|length == 1 else 'services' }}
+                    </span>
+
+                </div>
+
+
+                {% if services %}
+
+                <div class="service-grid">
+
+                    {% for service in services %}
+
+                    <article class="store-item-card">
+
+                        <div class="service-icon">
+                            <i class="bi bi-briefcase"></i>
+                        </div>
+
+                        <div class="item-card-body">
+
+                            <div class="item-name">
+                                {{ service.name }}
+                            </div>
+
+                            {% if service.description %}
+
+                            <div class="item-description">
+                                {{ service.description|truncate(100, True, '...') }}
+                            </div>
+
+                            {% endif %}
+
+
+                            <div class="item-price">
+                                {{ format_currency(service.price, storefront.company_id) }}
+                            </div>
+
+
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'storefront.add_service',
+                                    slug=storefront.slug,
+                                    service_id=service.id
+                                ) }}"
+                                class="service-cart-form"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="quantity"
+                                    value="1"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-outline-primary item-action"
+                                >
+                                    <i class="bi bi-cart-plus"></i>
+                                    Add to Cart
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </article>
+
+                    {% endfor %}
+
+                </div>
+
+
+                {% else %}
+
+                <div class="empty-section">
+
+                    <i class="bi bi-briefcase"></i>
+
+                    <strong>No services available</strong>
+
+                    <div class="small mt-2">
+                        There are currently no published services listed.
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+            </section>
+
+            {% endif %}
+
+
+            <!-- BOTH MODULES DISABLED -->
+            {% if not storefront.allow_products and not storefront.allow_services %}
+
+            <div class="empty-section">
+
+                <i class="bi bi-shop"></i>
+
+                <strong>Store currently unavailable</strong>
+
+                <div class="small mt-2">
+                    This store has not enabled products or services.
+                </div>
+
+            </div>
+
+            {% endif %}
+
+
+        {% else %}
+
+        <div class="empty-section">
+
+            <i class="bi bi-geo-alt"></i>
+
+            <strong>No branch available</strong>
+
+            <div class="small mt-2">
+                Please contact the store for assistance.
+            </div>
+
+        </div>
+
+        {% endif %}
+
+
+        <!-- FOOTER NOTE -->
+        <div class="store-footer-note">
+
+            <i class="bi bi-shield-check me-1"></i>
+
+            Orders are subject to confirmation by the store.
+            Delivery charges, where applicable, will be communicated
+            before payment.
+
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    document.querySelectorAll(".service-cart-form").forEach(function (form) {
+
+        form.addEventListener("submit", function () {
+
+            const button = form.querySelector("button[type='submit']");
+
+            if (!button || button.disabled) {
+                return;
+            }
+
+            button.disabled = true;
+
+            button.innerHTML =
+                '<span class="spinner-border spinner-border-sm"></span> Adding...';
+
+        });
+
+    });
+
+});
+</script>
+{% endblock %}
