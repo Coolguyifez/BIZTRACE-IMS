@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 
@@ -8,7 +9,10 @@ from flask import (
     redirect,
     url_for,
     flash,
-    current_app
+    current_app,
+    g,
+    session,
+    abort,
 )
 
 from flask_login import login_required, current_user
@@ -31,15 +35,66 @@ from ..models import (
     Sale,
     Customer,
     Expense,
-    CashDeposit
+    CashDeposit,
 )
 
 
 payments_bp = Blueprint(
     "payments",
     __name__,
-    url_prefix="/payments"
+    url_prefix="/payments",
 )
+
+
+# =========================================================
+# ACTIVE COMPANY / BRANCH CONTEXT
+# =========================================================
+
+def get_payment_company():
+    return getattr(g, "current_company", None)
+
+
+def get_payment_branch():
+    return getattr(g, "current_branch", None)
+
+
+def is_company_wide_view():
+    return session.get("active_view", "branch") == "company"
+
+
+def require_payment_branch():
+    """
+    Require an active company and selected branch.
+
+    Payment and cash-deposit operations that create or
+    delete financial records must be performed in Branch View.
+    """
+
+    company = get_payment_company()
+
+    if not company:
+        abort(403)
+
+    if is_company_wide_view():
+        flash(
+            "Select a branch to perform this operation.",
+            "warning",
+        )
+        abort(403)
+
+    branch = get_payment_branch()
+
+    if not branch:
+        flash(
+            "Please select a branch first.",
+            "warning",
+        )
+        abort(403)
+
+    if branch.company_id != company.id:
+        abort(403)
+
+    return company, branch
 
 
 # =========================================================
@@ -62,9 +117,7 @@ def now_company():
     configured timezone.
     """
 
-    return datetime.now(
-        get_company_timezone()
-    )
+    return datetime.now(get_company_timezone())
 
 
 def ensure_utc(value):
@@ -79,14 +132,9 @@ def ensure_utc(value):
         return None
 
     if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
 
-        return value.replace(
-            tzinfo=timezone.utc
-        )
-
-    return value.astimezone(
-        timezone.utc
-    )
+    return value.astimezone(timezone.utc)
 
 
 def company_day_boundaries():
@@ -97,29 +145,19 @@ def company_day_boundaries():
 
     company_tz = get_company_timezone()
 
-    current_company = datetime.now(
-        company_tz
-    )
+    current_company = datetime.now(company_tz)
 
     start_company = current_company.replace(
         hour=0,
         minute=0,
         second=0,
-        microsecond=0
+        microsecond=0,
     )
 
-    end_company = (
-        start_company +
-        timedelta(days=1)
-    )
+    end_company = start_company + timedelta(days=1)
 
-    start_utc = start_company.astimezone(
-        timezone.utc
-    )
-
-    end_utc = end_company.astimezone(
-        timezone.utc
-    )
+    start_utc = start_company.astimezone(timezone.utc)
+    end_utc = end_company.astimezone(timezone.utc)
 
     return start_utc, end_utc
 
@@ -136,34 +174,27 @@ def company_month_boundaries(year, month):
         year,
         month,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     if month == 12:
-
         end_company = datetime(
             year + 1,
             1,
             1,
-            tzinfo=company_tz
+            tzinfo=company_tz,
         )
-
     else:
-
         end_company = datetime(
             year,
             month + 1,
             1,
-            tzinfo=company_tz
+            tzinfo=company_tz,
         )
 
     return (
-        start_company.astimezone(
-            timezone.utc
-        ),
-        end_company.astimezone(
-            timezone.utc
-        )
+        start_company.astimezone(timezone.utc),
+        end_company.astimezone(timezone.utc),
     )
 
 
@@ -179,23 +210,19 @@ def company_year_boundaries(year):
         year,
         1,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     end_company = datetime(
         year + 1,
         1,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     return (
-        start_company.astimezone(
-            timezone.utc
-        ),
-        end_company.astimezone(
-            timezone.utc
-        )
+        start_company.astimezone(timezone.utc),
+        end_company.astimezone(timezone.utc),
     )
 
 
@@ -204,21 +231,12 @@ def company_week_boundaries():
     Return the beginning and end of the current company-local
     week.
 
-    Week starts on Sunday to preserve the existing behavior.
+    Week starts on Sunday to preserve existing behavior.
     """
 
     company_tz = get_company_timezone()
 
-    current_company = datetime.now(
-        company_tz
-    )
-
-    # Python:
-    # Monday = 0
-    # Sunday = 6
-    #
-    # Existing application behavior:
-    # Sunday = first day of week.
+    current_company = datetime.now(company_tz)
 
     days_since_sunday = (
         current_company.weekday() + 1
@@ -228,29 +246,162 @@ def company_week_boundaries():
         hour=0,
         minute=0,
         second=0,
-        microsecond=0
+        microsecond=0,
     )
 
     week_start_company = (
-        today_start_company -
-        timedelta(
-            days=days_since_sunday
-        )
+        today_start_company
+        - timedelta(days=days_since_sunday)
     )
 
     week_end_company = (
-        week_start_company +
-        timedelta(days=7)
+        week_start_company + timedelta(days=7)
     )
 
     return (
-        week_start_company.astimezone(
-            timezone.utc
-        ),
-        week_end_company.astimezone(
-            timezone.utc
+        week_start_company.astimezone(timezone.utc),
+        week_end_company.astimezone(timezone.utc),
+    )
+
+
+# =========================================================
+# CASH CALCULATION HELPERS
+# =========================================================
+
+def get_cash_received(company_id, branch_id=None):
+    """
+    Calculate cash payments received from sales.
+
+    The Sale branch is authoritative because a payment
+    belongs to the branch where its sale occurred.
+    """
+
+    query = (
+        db.session.query(
+            db.func.coalesce(
+                db.func.sum(Payment.amount),
+                0,
+            )
+        )
+        .join(
+            Sale,
+            Payment.sale_id == Sale.id,
+        )
+        .filter(
+            Payment.company_id == company_id,
+            Sale.company_id == company_id,
+            Payment.method == "Cash",
         )
     )
+
+    if branch_id is not None:
+        query = query.filter(
+            Sale.branch_id == branch_id
+        )
+
+    result = query.scalar() or Decimal("0")
+
+    return Decimal(str(result))
+
+
+def get_cash_expenses(company_id, branch_id=None):
+    """
+    Calculate expenses paid using cash.
+    """
+
+    query = (
+        db.session.query(
+            db.func.coalesce(
+                db.func.sum(Expense.amount),
+                0,
+            )
+        )
+        .filter(
+            Expense.company_id == company_id,
+            db.func.lower(
+                Expense.payment_method
+            ) == "cash",
+        )
+    )
+
+    if branch_id is not None:
+        query = query.filter(
+            Expense.branch_id == branch_id
+        )
+
+    result = query.scalar() or Decimal("0")
+
+    return Decimal(str(result))
+
+
+def get_cash_deposited(company_id, branch_id=None):
+    """
+    Calculate cash deposits already recorded.
+    """
+
+    query = (
+        db.session.query(
+            db.func.coalesce(
+                db.func.sum(CashDeposit.amount),
+                0,
+            )
+        )
+        .filter(
+            CashDeposit.company_id == company_id
+        )
+    )
+
+    if branch_id is not None:
+        query = query.filter(
+            CashDeposit.branch_id == branch_id
+        )
+
+    result = query.scalar() or Decimal("0")
+
+    return Decimal(str(result))
+
+
+def get_cash_position(company_id, branch_id=None):
+    """
+    Return cash received, cash expenses, cash deposited,
+    and remaining available cash.
+
+    Cash Available =
+        Cash Received
+        - Cash Expenses
+        - Cash Already Deposited
+    """
+
+    total_cash_received = get_cash_received(
+        company_id,
+        branch_id,
+    )
+
+    total_cash_expenses = get_cash_expenses(
+        company_id,
+        branch_id,
+    )
+
+    total_cash_deposited = get_cash_deposited(
+        company_id,
+        branch_id,
+    )
+
+    cash_available = (
+        total_cash_received
+        - total_cash_expenses
+        - total_cash_deposited
+    )
+
+    if cash_available < Decimal("0"):
+        cash_available = Decimal("0")
+
+    return {
+        "total_cash_received": total_cash_received,
+        "total_cash_expenses": total_cash_expenses,
+        "total_cash_deposited": total_cash_deposited,
+        "cash_available": cash_available,
+    }
 
 
 # =========================================================
@@ -262,7 +413,15 @@ def company_week_boundaries():
 @company_permission_required("view_payments")
 def payments():
 
-    company_id = current_user.company_id
+    company = get_payment_company()
+
+    if not company:
+        abort(403)
+
+    company_id = company.id
+
+    branch = get_payment_branch()
+    company_wide = is_company_wide_view()
 
     # -----------------------------------------------------
     # PERMISSION CHECK
@@ -280,27 +439,65 @@ def payments():
         Payment.query
         .join(
             Sale,
-            Payment.sale_id == Sale.id
+            Payment.sale_id == Sale.id,
         )
         .outerjoin(
             Customer,
-            Sale.customer_id == Customer.id
+            Sale.customer_id == Customer.id,
         )
         .filter(
             Payment.company_id == company_id,
-            Payment.sale_id.isnot(None)
+            Sale.company_id == company_id,
+            Payment.sale_id.isnot(None),
         )
     )
 
-    search = request.args.get("q", "").strip()
+    # -----------------------------------------------------
+    # BRANCH FILTER
+    # -----------------------------------------------------
+
+    # Company-Wide View:
+    # Show payments from every branch in this company.
+    #
+    # Branch View:
+    # Show payments belonging to the selected branch.
+    #
+    # Sale.branch_id is authoritative for sales payments.
+
+    if not company_wide:
+
+        if not branch:
+            abort(403)
+
+        query = query.filter(
+            Sale.branch_id == branch.id
+        )
+
+    # -----------------------------------------------------
+    # SEARCH
+    # -----------------------------------------------------
+
+    search = request.args.get(
+        "q",
+        "",
+    ).strip()
 
     if search:
+
         query = query.filter(
             or_(
-                Payment.reference.ilike(f"%{search}%"),
-                Payment.method.ilike(f"%{search}%"),
-                Sale.invoice_number.ilike(f"%{search}%"),
-                Customer.name.ilike(f"%{search}%")
+                Payment.reference.ilike(
+                    f"%{search}%"
+                ),
+                Payment.method.ilike(
+                    f"%{search}%"
+                ),
+                Sale.invoice_number.ilike(
+                    f"%{search}%"
+                ),
+                Customer.name.ilike(
+                    f"%{search}%"
+                ),
             )
         )
 
@@ -312,21 +509,25 @@ def payments():
 
     # Users without manage_payments can ONLY view today's
     # payments. Ignore any period passed through the URL.
+
     if can_manage_payments:
-        period = request.args.get("period", "all")
+        period = request.args.get(
+            "period",
+            "all",
+        )
     else:
         period = "daily"
 
     month = request.args.get(
         "month",
         current_company.month,
-        type=int
+        type=int,
     )
 
     year = request.args.get(
         "year",
         current_company.year,
-        type=int
+        type=int,
     )
 
     # -----------------------------------------------------
@@ -359,7 +560,7 @@ def payments():
         period_start, period_end = (
             company_month_boundaries(
                 year,
-                month
+                month,
             )
         )
 
@@ -377,20 +578,21 @@ def payments():
     # -----------------------------------------------------
 
     if period_start and period_end:
+
         query = query.filter(
             Payment.payment_date >= period_start,
-            Payment.payment_date < period_end
+            Payment.payment_date < period_end,
         )
 
     # -----------------------------------------------------
     # PAYMENT RESULTS
     # -----------------------------------------------------
 
-    payments = (
+    payment_records = (
         query
         .order_by(
             Payment.payment_date.desc(),
-            Payment.id.desc()
+            Payment.id.desc(),
         )
         .all()
     )
@@ -401,46 +603,46 @@ def payments():
 
     total_amount = sum(
         (
-            payment.amount or 0
-            for payment in payments
+            payment.amount or Decimal("0")
+            for payment in payment_records
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     cash_total = sum(
         (
-            payment.amount or 0
-            for payment in payments
+            payment.amount or Decimal("0")
+            for payment in payment_records
             if payment.method == "Cash"
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     bank_transfer_total = sum(
         (
-            payment.amount or 0
-            for payment in payments
+            payment.amount or Decimal("0")
+            for payment in payment_records
             if payment.method == "Bank Transfer"
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     pos_total = sum(
         (
-            payment.amount or 0
-            for payment in payments
+            payment.amount or Decimal("0")
+            for payment in payment_records
             if payment.method == "POS"
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     card_total = sum(
         (
-            payment.amount or 0
-            for payment in payments
+            payment.amount or Decimal("0")
+            for payment in payment_records
             if payment.method == "Card"
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
@@ -451,30 +653,35 @@ def payments():
         company_day_boundaries()
     )
 
-    # Query today's payments separately so this statistic
-    # remains accurate even when a manager selects another
-    # reporting period.
-    today_payments = (
+    today_query = (
         Payment.query
         .join(
             Sale,
-            Payment.sale_id == Sale.id
+            Payment.sale_id == Sale.id,
         )
         .filter(
             Payment.company_id == company_id,
+            Sale.company_id == company_id,
             Payment.sale_id.isnot(None),
             Payment.payment_date >= today_start,
-            Payment.payment_date < today_end
+            Payment.payment_date < today_end,
         )
-        .all()
     )
+
+    if not company_wide:
+
+        today_query = today_query.filter(
+            Sale.branch_id == branch.id
+        )
+
+    today_payments = today_query.all()
 
     today_total = sum(
         (
-            payment.amount or 0
+            payment.amount or Decimal("0")
             for payment in today_payments
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
@@ -488,20 +695,27 @@ def payments():
         )
     )
 
-    if period_start and period_end:
+    if not company_wide:
+
         expense_query = expense_query.filter(
-            Expense.expense_date >= period_start,
-            Expense.expense_date < period_end
+            Expense.branch_id == branch.id
         )
 
-    expenses = expense_query.all()
+    if period_start and period_end:
+
+        expense_query = expense_query.filter(
+            Expense.expense_date >= period_start,
+            Expense.expense_date < period_end,
+        )
+
+    expense_records = expense_query.all()
 
     total_expenses = sum(
         (
-            expense.amount or 0
-            for expense in expenses
+            expense.amount or Decimal("0")
+            for expense in expense_records
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
@@ -510,37 +724,48 @@ def payments():
 
     cash_expenses = sum(
         (
-            expense.amount or 0
-            for expense in expenses
+            expense.amount or Decimal("0")
+            for expense in expense_records
             if (
                 expense.payment_method
                 and expense.payment_method.strip().lower()
                 == "cash"
             )
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
     # TODAY'S EXPENSES
     # -----------------------------------------------------
 
-    today_expenses_list = (
+    today_expenses_query = (
         Expense.query
         .filter(
             Expense.company_id == company_id,
             Expense.expense_date >= today_start,
-            Expense.expense_date < today_end
+            Expense.expense_date < today_end,
         )
-        .all()
+    )
+
+    if not company_wide:
+
+        today_expenses_query = (
+            today_expenses_query.filter(
+                Expense.branch_id == branch.id
+            )
+        )
+
+    today_expenses_list = (
+        today_expenses_query.all()
     )
 
     today_expenses = sum(
         (
-            expense.amount or 0
+            expense.amount or Decimal("0")
             for expense in today_expenses_list
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
@@ -549,7 +774,7 @@ def payments():
 
     today_cash_expenses = sum(
         (
-            expense.amount or 0
+            expense.amount or Decimal("0")
             for expense in today_expenses_list
             if (
                 expense.payment_method
@@ -557,7 +782,7 @@ def payments():
                 == "cash"
             )
         ),
-        Decimal("0")
+        Decimal("0"),
     )
 
     # -----------------------------------------------------
@@ -582,7 +807,7 @@ def payments():
 
     years = range(
         current_company.year - 5,
-        current_company.year + 1
+        current_company.year + 1,
     )
 
     # -----------------------------------------------------
@@ -592,7 +817,7 @@ def payments():
     return render_template(
         "payments/payments.html",
 
-        payments=payments,
+        payments=payment_records,
 
         total_amount=total_amount,
         today_total=today_total,
@@ -617,23 +842,34 @@ def payments():
         year=year,
         years=years,
 
-        can_manage_payments=can_manage_payments
+        can_manage_payments=can_manage_payments,
+
+        company_wide=company_wide,
+        current_branch=branch,
     )
 
 
 # =========================================================
-# CASH DEPOSIT
+# CASH DEPOSITS
 # =========================================================
 
 @payments_bp.route(
     "/cash-deposits",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("view_cash_deposits")
 def cash_deposits():
 
-    company_id = current_user.company_id
+    company = get_payment_company()
+
+    if not company:
+        abort(403)
+
+    company_id = company.id
+
+    branch = get_payment_branch()
+    company_wide = is_company_wide_view()
 
     # =====================================================
     # POST — CREATE CASH DEPOSIT
@@ -642,12 +878,29 @@ def cash_deposits():
     if request.method == "POST":
 
         # -------------------------------------------------
+        # REQUIRE BRANCH VIEW
+        # -------------------------------------------------
+
+        company, branch = require_payment_branch()
+
+        company_id = company.id
+
+        # -------------------------------------------------
+        # REQUIRE MANAGEMENT PERMISSION
+        # -------------------------------------------------
+
+        if not current_user.has_permission(
+            "manage_cash_deposits"
+        ):
+            abort(403)
+
+        # -------------------------------------------------
         # AMOUNT
         # -------------------------------------------------
 
         amount_raw = request.form.get(
             "amount",
-            ""
+            "",
         ).strip()
 
         # -------------------------------------------------
@@ -656,7 +909,7 @@ def cash_deposits():
 
         bank_name = request.form.get(
             "bank_name",
-            ""
+            "",
         ).strip()
 
         # -------------------------------------------------
@@ -665,7 +918,7 @@ def cash_deposits():
 
         deposit_date_raw = request.form.get(
             "deposit_date",
-            ""
+            "",
         ).strip()
 
         # -------------------------------------------------
@@ -674,7 +927,7 @@ def cash_deposits():
 
         reference = request.form.get(
             "reference",
-            ""
+            "",
         ).strip()
 
         # -------------------------------------------------
@@ -683,7 +936,7 @@ def cash_deposits():
 
         notes = request.form.get(
             "notes",
-            ""
+            "",
         ).strip()
 
         # =================================================
@@ -692,34 +945,28 @@ def cash_deposits():
 
         try:
 
-            amount = Decimal(
-                amount_raw
-            )
+            amount = Decimal(amount_raw)
 
         except Exception:
 
             flash(
                 "Enter a valid deposit amount.",
-                "danger"
+                "danger",
             )
 
             return redirect(
-                url_for(
-                    "payments.cash_deposits"
-                )
+                url_for("payments.cash_deposits")
             )
 
-        if amount <= 0:
+        if not amount.is_finite() or amount <= 0:
 
             flash(
                 "Deposit amount must be greater than zero.",
-                "danger"
+                "danger",
             )
 
             return redirect(
-                url_for(
-                    "payments.cash_deposits"
-                )
+                url_for("payments.cash_deposits")
             )
 
         # =================================================
@@ -730,13 +977,11 @@ def cash_deposits():
 
             flash(
                 "Please enter the bank name.",
-                "danger"
+                "danger",
             )
 
             return redirect(
-                url_for(
-                    "payments.cash_deposits"
-                )
+                url_for("payments.cash_deposits")
             )
 
         # =================================================
@@ -749,7 +994,7 @@ def cash_deposits():
 
                 local_date = datetime.strptime(
                     deposit_date_raw,
-                    "%Y-%m-%d"
+                    "%Y-%m-%d",
                 )
 
                 company_tz = get_company_timezone()
@@ -770,13 +1015,11 @@ def cash_deposits():
 
                 flash(
                     "Invalid deposit date.",
-                    "danger"
+                    "danger",
                 )
 
                 return redirect(
-                    url_for(
-                        "payments.cash_deposits"
-                    )
+                    url_for("payments.cash_deposits")
                 )
 
         else:
@@ -784,118 +1027,17 @@ def cash_deposits():
             deposit_date = now_utc()
 
         # =================================================
-        # CALCULATE TOTAL CASH RECEIVED
+        # CALCULATE BRANCH CASH POSITION
         # =================================================
 
-        total_cash_received = (
-            db.session.query(
-                db.func.coalesce(
-                    db.func.sum(
-                        Payment.amount
-                    ),
-                    0
-                )
-            )
-            .filter(
-                Payment.company_id == company_id,
-                Payment.sale_id.isnot(None),
-                Payment.method == "Cash"
-            )
-            .scalar()
-            or Decimal("0")
+        cash_position = get_cash_position(
+            company_id,
+            branch.id,
         )
 
-        total_cash_received = Decimal(
-            str(total_cash_received)
-        )
-
-        # =================================================
-        # CALCULATE TOTAL CASH EXPENSES
-        # =================================================
-        #
-        # IMPORTANT:
-        #
-        # Only expenses paid using Cash reduce the physical
-        # cash available for deposit.
-        #
-        # Bank Transfer, POS, Card, etc. do NOT reduce it.
-        # =================================================
-
-        total_cash_expenses = (
-            db.session.query(
-                db.func.coalesce(
-                    db.func.sum(
-                        Expense.amount
-                    ),
-                    0
-                )
-            )
-            .filter(
-                Expense.company_id == company_id,
-                db.func.lower(
-                    Expense.payment_method
-                ) == "cash"
-            )
-            .scalar()
-            or Decimal("0")
-        )
-
-        total_cash_expenses = Decimal(
-            str(total_cash_expenses)
-        )
-
-        # =================================================
-        # CALCULATE TOTAL CASH DEPOSITED
-        # =================================================
-
-        total_cash_deposited = (
-            db.session.query(
-                db.func.coalesce(
-                    db.func.sum(
-                        CashDeposit.amount
-                    ),
-                    0
-                )
-            )
-            .filter(
-                CashDeposit.company_id == company_id
-            )
-            .scalar()
-            or Decimal("0")
-        )
-
-        total_cash_deposited = Decimal(
-            str(total_cash_deposited)
-        )
-
-        # =================================================
-        # CASH AVAILABLE
-        # =================================================
-        #
-        # Cash Collected
-        #       -
-        # Cash Expenses
-        #       -
-        # Cash Already Deposited
-        #
-        #       =
-        #
-        # Cash Available
-        # =================================================
-
-        cash_available = (
-            total_cash_received
-            - total_cash_expenses
-            - total_cash_deposited
-        )
-
-        # -------------------------------------------------
-        # NEVER SHOW NEGATIVE AVAILABLE CASH
-        # -------------------------------------------------
-
-        if cash_available < Decimal("0"):
-
-            cash_available = Decimal("0")
+        cash_available = cash_position[
+            "cash_available"
+        ]
 
         # =================================================
         # PREVENT OVER-DEPOSIT
@@ -907,14 +1049,12 @@ def cash_deposits():
                 "Deposit amount cannot exceed "
                 f"available cash of "
                 f"{format_currency(cash_available)} "
-                f"after cash expenses.",
-                "danger"
+                "after cash expenses and previous deposits.",
+                "danger",
             )
 
             return redirect(
-                url_for(
-                    "payments.cash_deposits"
-                )
+                url_for("payments.cash_deposits")
             )
 
         # =================================================
@@ -923,17 +1063,16 @@ def cash_deposits():
 
         deposit = CashDeposit(
             company_id=company_id,
+            branch_id=branch.id,
             amount=amount,
             bank_name=bank_name,
             deposit_date=deposit_date,
             reference=reference or None,
             notes=notes or None,
-            created_by=current_user.id
+            created_by=current_user.id,
         )
 
-        db.session.add(
-            deposit
-        )
+        db.session.add(deposit)
 
         # =================================================
         # COMMIT
@@ -949,18 +1088,16 @@ def cash_deposits():
 
             current_app.logger.exception(
                 "Cash deposit creation failed: %s",
-                error
+                error,
             )
 
             flash(
                 "The cash deposit could not be recorded.",
-                "danger"
+                "danger",
             )
 
             return redirect(
-                url_for(
-                    "payments.cash_deposits"
-                )
+                url_for("payments.cash_deposits")
             )
 
         # =================================================
@@ -978,7 +1115,8 @@ def cash_deposits():
                     f"Cash deposit of "
                     f"{format_currency(amount)} "
                     f"was recorded successfully "
-                    f"to {bank_name}."
+                    f"to {bank_name} "
+                    f"from {branch.name}."
                 ),
 
                 notification_category="cash_deposit",
@@ -991,7 +1129,7 @@ def cash_deposits():
 
                 reference_type="CashDeposit",
 
-                reference_id=deposit.id
+                reference_id=deposit.id,
             )
 
         except Exception as notification_error:
@@ -1000,7 +1138,7 @@ def cash_deposits():
                 "Cash deposit notification failed "
                 "for deposit %s: %s",
                 deposit.id,
-                notification_error
+                notification_error,
             )
 
         # =================================================
@@ -1009,135 +1147,58 @@ def cash_deposits():
 
         flash(
             "Cash deposit recorded successfully.",
-            "success"
+            "success",
         )
 
         return redirect(
-            url_for(
-                "payments.cash_deposits"
-            )
+            url_for("payments.cash_deposits")
         )
 
     # =====================================================
-    # GET
+    # GET — DEPOSIT LIST
     # =====================================================
 
-    deposits = (
+    deposits_query = (
         CashDeposit.query
         .filter(
             CashDeposit.company_id == company_id
         )
+    )
+
+    if not company_wide:
+
+        if not branch:
+            abort(403)
+
+        deposits_query = deposits_query.filter(
+            CashDeposit.branch_id == branch.id
+        )
+
+    deposits = (
+        deposits_query
         .order_by(
             CashDeposit.deposit_date.desc(),
-            CashDeposit.id.desc()
+            CashDeposit.id.desc(),
         )
         .all()
     )
 
     # =====================================================
-    # TOTAL CASH RECEIVED
+    # CASH POSITION
     # =====================================================
 
-    total_cash_received = (
-        db.session.query(
-            db.func.coalesce(
-                db.func.sum(
-                    Payment.amount
-                ),
-                0
-            )
+    if company_wide:
+
+        cash_position = get_cash_position(
+            company_id
         )
-        .filter(
-            Payment.company_id == company_id,
-            Payment.sale_id.isnot(None),
-            Payment.method == "Cash"
+
+    else:
+
+        cash_position = get_cash_position(
+            company_id,
+            branch.id,
         )
-        .scalar()
-        or Decimal("0")
-    )
-
-    total_cash_received = Decimal(
-        str(total_cash_received)
-    )
-
-    # =====================================================
-    # TOTAL CASH EXPENSES
-    # =====================================================
-    #
-    # Only expenses paid in CASH are deducted.
-    # =====================================================
-
-    total_cash_expenses = (
-        db.session.query(
-            db.func.coalesce(
-                db.func.sum(
-                    Expense.amount
-                ),
-                0
-            )
-        )
-        .filter(
-            Expense.company_id == company_id,
-            db.func.lower(
-                Expense.payment_method
-            ) == "cash"
-        )
-        .scalar()
-        or Decimal("0")
-    )
-
-    total_cash_expenses = Decimal(
-        str(total_cash_expenses)
-    )
-
-    # =====================================================
-    # TOTAL CASH DEPOSITED
-    # =====================================================
-
-    total_cash_deposited = (
-        db.session.query(
-            db.func.coalesce(
-                db.func.sum(
-                    CashDeposit.amount
-                ),
-                0
-            )
-        )
-        .filter(
-            CashDeposit.company_id == company_id
-        )
-        .scalar()
-        or Decimal("0")
-    )
-
-    total_cash_deposited = Decimal(
-        str(total_cash_deposited)
-    )
-
-    # =====================================================
-    # CASH AVAILABLE
-    # =====================================================
-    #
-    # Cash Collected
-    #       -
-    # Cash Expenses
-    #       -
-    # Cash Deposited
-    #
-    #       =
-    #
-    # Cash Available
-    # =====================================================
-
-    cash_available = (
-        total_cash_received
-        - total_cash_expenses
-        - total_cash_deposited
-    )
-
-    if cash_available < Decimal("0"):
-
-        cash_available = Decimal("0")
 
     # =====================================================
     # TEMPLATE
@@ -1148,19 +1209,32 @@ def cash_deposits():
 
         deposits=deposits,
 
-        total_cash_received=
-        total_cash_received,
+        total_cash_received=cash_position[
+            "total_cash_received"
+        ],
 
-        total_cash_expenses=
-        total_cash_expenses,
+        total_cash_expenses=cash_position[
+            "total_cash_expenses"
+        ],
 
-        total_cash_deposited=
-        total_cash_deposited,
+        total_cash_deposited=cash_position[
+            "total_cash_deposited"
+        ],
 
-        cash_available=
-        cash_available,
+        cash_available=cash_position[
+            "cash_available"
+        ],
 
-        today=now_company().date()
+        today=now_company().date(),
+
+        company_wide=company_wide,
+        current_branch=branch,
+
+        can_manage_cash_deposits=(
+            current_user.has_permission(
+                "manage_cash_deposits"
+            )
+        ),
     )
 
 
@@ -1170,18 +1244,30 @@ def cash_deposits():
 
 @payments_bp.route(
     "/cash-deposits/<int:deposit_id>/delete",
-    methods=["POST"]
+    methods=["POST"],
 )
 @login_required
 @company_permission_required("manage_cash_deposits")
 def delete_cash_deposit(deposit_id):
 
+    # -----------------------------------------------------
+    # REQUIRE BRANCH VIEW
+    # -----------------------------------------------------
+
+    company, branch = require_payment_branch()
+
+    company_id = company.id
+
+    # -----------------------------------------------------
+    # FIND DEPOSIT
+    # -----------------------------------------------------
+
     deposit = (
         CashDeposit.query
         .filter(
             CashDeposit.id == deposit_id,
-            CashDeposit.company_id ==
-            current_user.company_id
+            CashDeposit.company_id == company_id,
+            CashDeposit.branch_id == branch.id,
         )
         .first_or_404()
     )
@@ -1193,9 +1279,7 @@ def delete_cash_deposit(deposit_id):
     deposit_id_value = deposit.id
 
     deposit_amount = Decimal(
-        str(
-            deposit.amount or 0
-        )
+        str(deposit.amount or 0)
     )
 
     bank_name = deposit.bank_name
@@ -1206,9 +1290,7 @@ def delete_cash_deposit(deposit_id):
 
     try:
 
-        db.session.delete(
-            deposit
-        )
+        db.session.delete(deposit)
 
         db.session.commit()
 
@@ -1220,19 +1302,17 @@ def delete_cash_deposit(deposit_id):
             "Cash deposit deletion failed "
             "for deposit %s: %s",
             deposit_id_value,
-            error
+            error,
         )
 
         flash(
             "Unable to delete the cash deposit.",
-            "danger"
+            "danger",
         )
 
         return redirect(
             request.referrer
-            or url_for(
-                "payments.cash_deposits"
-            )
+            or url_for("payments.cash_deposits")
         )
 
     # =====================================================
@@ -1242,7 +1322,7 @@ def delete_cash_deposit(deposit_id):
     try:
 
         notify_success(
-            company_id=current_user.company_id,
+            company_id=company_id,
 
             title="Cash Deposit Deleted",
 
@@ -1250,6 +1330,7 @@ def delete_cash_deposit(deposit_id):
                 f"Cash deposit of "
                 f"{format_currency(deposit_amount)} "
                 f"from {bank_name} "
+                f"at {branch.name} "
                 f"was deleted successfully."
             ),
 
@@ -1263,7 +1344,7 @@ def delete_cash_deposit(deposit_id):
 
             reference_type="CashDeposit",
 
-            reference_id=deposit_id_value
+            reference_id=deposit_id_value,
         )
 
     except Exception as notification_error:
@@ -1272,7 +1353,7 @@ def delete_cash_deposit(deposit_id):
             "Cash deposit deletion notification failed "
             "for deposit %s: %s",
             deposit_id_value,
-            notification_error
+            notification_error,
         )
 
     # =====================================================
@@ -1281,12 +1362,9 @@ def delete_cash_deposit(deposit_id):
 
     flash(
         "Cash deposit deleted successfully.",
-        "success"
+        "success",
     )
 
     return redirect(
-        request.referrer
-        or url_for(
-            "payments.cash_deposits"
-        )
+        url_for("payments.cash_deposits")
     )
