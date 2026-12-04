@@ -1,0 +1,404 @@
+
+{% extends "base.html" %}
+
+{% block title %}Staff Shift Assignments{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Staff Shift Assignments</h1>
+            <p class="page-subtitle">
+                Assign working shifts to enrolled company employees
+                at specific branches.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+
+            <a href="{{ url_for('attendance.shifts') }}"
+               class="btn btn-light border rounded-pill">
+                <i class="bi bi-clock me-1"></i>
+                Manage Shifts
+            </a>
+
+            <a href="{{ url_for('attendance.dashboard') }}"
+               class="btn btn-light border rounded-pill">
+                <i class="bi bi-arrow-left me-1"></i>
+                Back
+            </a>
+
+        </div>
+
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-lg-4">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <h5 class="fw-semibold mb-1">
+                        <i class="bi bi-person-workspace me-2"></i>
+                        Assign Shift
+                    </h5>
+
+                    <p class="text-muted small mb-4">
+                        Select the employee, branch, shift and assignment
+                        period.
+                    </p>
+
+                    {% if profiles and shifts and branches %}
+
+                        <form method="POST">
+
+                            {% if csrf_token is defined %}
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token() }}">
+                            {% endif %}
+
+                            <div class="mb-3">
+
+                                <label class="form-label">Staff Member</label>
+
+                                <select name="user_id"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">Select employee</option>
+
+                                    {% for profile in profiles %}
+                                        <option value="{{ profile.user_id }}">
+                                            {{ profile.user.username or profile.user.email }}
+                                            {% if profile.employee_number %}
+                                                — {{ profile.employee_number }}
+                                            {% endif %}
+                                        </option>
+                                    {% endfor %}
+
+                                </select>
+
+                            </div>
+
+                            <div class="mb-3">
+
+                                <label class="form-label">Branch</label>
+
+                                <select name="branch_id"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">Select branch</option>
+
+                                    {% for branch in branches %}
+                                        <option value="{{ branch.id }}"
+                                                {% if current_branch and current_branch.id == branch.id %}selected{% endif %}>
+                                            {{ branch.name }}
+                                            {% if branch.is_default %}
+                                                (Default)
+                                            {% endif %}
+                                        </option>
+                                    {% endfor %}
+
+                                </select>
+
+                                <div class="form-text text-muted">
+                                    The assignment applies only to the
+                                    selected branch.
+                                </div>
+
+                            </div>
+
+                            <div class="mb-3">
+
+                                <label class="form-label">
+                                    Attendance Shift
+                                </label>
+
+                                <select name="shift_id"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">Select shift</option>
+
+                                    {% for shift in shifts %}
+                                        <option value="{{ shift.id }}"
+                                                {% if not shift.working_days %}disabled{% endif %}>
+                                            {{ shift.name }}
+                                            ({{ shift.start_time.strftime('%H:%M') }}
+                                            – {{ shift.end_time.strftime('%H:%M') }})
+                                            {% if not shift.working_days %}
+                                                — Configure working days first
+                                            {% endif %}
+                                        </option>
+                                    {% endfor %}
+
+                                </select>
+
+                            </div>
+
+                            <div class="mb-3">
+
+                                <label class="form-label">
+                                    Effective From
+                                </label>
+
+                                <input type="date"
+                                       name="effective_from"
+                                       class="form-control"
+                                       value="{{ today.isoformat() }}"
+                                       required>
+
+                            </div>
+
+                            <div class="mb-4">
+
+                                <label class="form-label">
+                                    Effective Until
+                                </label>
+
+                                <input type="date"
+                                       name="effective_until"
+                                       class="form-control">
+
+                                <div class="form-text text-muted">
+                                    Leave empty if the assignment has no
+                                    planned end date.
+                                </div>
+
+                            </div>
+
+                            <button type="submit"
+                                    class="btn btn-primary w-100">
+                                <i class="bi bi-person-check me-1"></i>
+                                Assign Shift
+                            </button>
+
+                        </form>
+
+                    {% elif not profiles %}
+
+                        <div class="text-center py-4">
+                            <i class="bi bi-people fs-1 text-muted"></i>
+
+                            <p class="text-muted mt-2 mb-0">
+                                Enrol staff attendance profiles before
+                                assigning shifts.
+                            </p>
+
+                            <a href="{{ url_for('attendance.staff') }}"
+                               class="btn btn-sm btn-outline-primary mt-3">
+                                Manage Staff
+                            </a>
+                        </div>
+
+                    {% elif not shifts %}
+
+                        <div class="text-center py-4">
+                            <i class="bi bi-clock fs-1 text-muted"></i>
+
+                            <p class="text-muted mt-2 mb-0">
+                                Create an active shift before assigning
+                                employees.
+                            </p>
+
+                            <a href="{{ url_for('attendance.shifts') }}"
+                               class="btn btn-sm btn-outline-primary mt-3">
+                                Create Shift
+                            </a>
+                        </div>
+
+                    {% else %}
+
+                        <div class="text-center py-4">
+                            <i class="bi bi-diagram-3 fs-1 text-muted"></i>
+
+                            <p class="text-muted mt-2 mb-0">
+                                No active company branches are available
+                                for shift assignment.
+                            </p>
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-lg-8">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-0">
+
+                    <div class="p-4">
+                        <h5 class="fw-semibold mb-1">
+                            Assignment History
+                        </h5>
+
+                        <p class="text-muted small mb-0">
+                            View employee shift assignments, branches
+                            and effective periods.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="table align-middle mb-0">
+
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Employee</th>
+                                    <th>Branch</th>
+                                    <th>Shift</th>
+                                    <th>Effective From</th>
+                                    <th>Effective Until</th>
+                                    <th>Status</th>
+                                    <th class="text-end pe-4">Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for assignment in assignments %}
+
+                                    <tr>
+
+                                        <td class="ps-4">
+                                            <div class="fw-semibold text-dark">
+                                                {{ assignment.user.username or assignment.user.email }}
+                                            </div>
+                                        </td>
+
+                                        <td>
+                                            <span  class="badge bg-secondary">
+                                            {% if assignment.branch %}
+                                                {{ assignment.branch.name }}
+                                            {% else %}
+                                            </span>
+                                                <span class="text-muted">
+                                                    Legacy / Unassigned
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="text-dark">
+                                            {{ assignment.shift.name }}
+                                        </td>
+
+                                        <td class="text-primary">
+                                            {{ assignment.effective_from.strftime('%d/%m/%Y') }}
+                                        </td>
+
+                                        <td class="text-danger">
+                                            {% if assignment.effective_until %}
+                                                {{ assignment.effective_until.strftime('%d/%m/%Y') }}
+                                            {% else %}
+                                                <span class="text-muted">
+                                                    No end date
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td>
+
+                                            {% if assignment.effective_from <= today
+                                                  and (not assignment.effective_until
+                                                  or assignment.effective_until >= today) %}
+
+                                                <span class="badge bg-success">
+                                                    Current
+                                                </span>
+
+                                            {% elif assignment.effective_from > today %}
+
+                                                <span class="badge bg-info text-dark">
+                                                    Upcoming
+                                                </span>
+
+                                            {% else %}
+
+                                                <span class="badge bg-secondary">
+                                                    Ended
+                                                </span>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                        <td class="text-end pe-4">
+
+                                            {% if not assignment.effective_until
+                                                  or assignment.effective_until > today %}
+
+                                                <form method="POST"
+                                                      action="{{ url_for('attendance.end_shift_assignment', assignment_id=assignment.id) }}"
+                                                      class="d-inline">
+
+                                                    {% if csrf_token is defined %}
+                                                        <input type="hidden"
+                                                               name="csrf_token"
+                                                               value="{{ csrf_token() }}">
+                                                    {% endif %}
+
+                                                    <input type="hidden"
+                                                           name="effective_until"
+                                                           value="{{ today.isoformat() }}">
+
+                                                    <button type="submit"
+                                                            class="btn btn-sm btn-outline-danger"
+                                                            onclick="return confirm('End this shift assignment today?')">
+                                                        End
+                                                    </button>
+
+                                                </form>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                    </tr>
+
+                                {% else %}
+
+                                    <tr>
+                                        <td colspan="7"
+                                            class="text-center py-5">
+
+                                            <i class="bi bi-calendar2-week fs-1 text-muted"></i>
+
+                                            <p class="text-muted mt-2 mb-0">
+                                                No shift assignments have been created.
+                                            </p>
+
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
