@@ -32,6 +32,18 @@ Dashboard
         margin: 0;
     }
 
+    .dashboard-scope {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 10px;
+        padding: 6px 11px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+    }
 
     /* =====================================================
        PANELS
@@ -71,7 +83,6 @@ Dashboard
         padding: 20px 22px;
     }
 
-
     /* =====================================================
        SALES & PURCHASES CHART SECTION
     ====================================================== */
@@ -104,7 +115,6 @@ Dashboard
         color: var(--muted);
         font-size: 12px;
     }
-
 
     /* =====================================================
        INDIVIDUAL CHART CARDS
@@ -142,7 +152,6 @@ Dashboard
         position: relative;
         height: 250px;
     }
-
 
     /* =====================================================
        QUICK ACTIONS
@@ -190,7 +199,6 @@ Dashboard
         font-size: 11px;
         margin-top: 2px;
     }
-
 
     /* =====================================================
        ACTIVITY ROW
@@ -245,7 +253,6 @@ Dashboard
         white-space: nowrap;
     }
 
-
     /* =====================================================
        LOW STOCK
     ====================================================== */
@@ -286,7 +293,6 @@ Dashboard
         font-weight: 500;
     }
 
-
     /* =====================================================
        EMPTY STATE
     ====================================================== */
@@ -308,7 +314,6 @@ Dashboard
         margin: 0;
         font-size: 13px;
     }
-
 
     /* =====================================================
        RESPONSIVE
@@ -355,389 +360,112 @@ Dashboard
 
 {% endblock %}
 
+
 {% block content %}
+
+{% set dashboard_company = g.current_company %}
+{% set dashboard_branch = g.current_branch %}
+{% set dashboard_company_wide = session.get('active_view') == 'company' %}
 
 <div class="container-fluid px-0">
 
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
 
-<!-- =====================================================
-     HEADER
-====================================================== -->
+    <div class="dashboard-header">
 
-<div class="dashboard-header">
+        <h2 class="dashboard-greeting">
+            Welcome back,
+            {{ current_user.username }}
+        </h2>
 
-    <h2 class="dashboard-greeting">
-        Welcome back,
-        {{ current_user.username }}
-    </h2>
+        <p class="dashboard-subtitle">
+            Here's what's happening with
+            {{ dashboard_company.name if dashboard_company else "your business" }}
+            today.
+        </p>
 
-    <p class="dashboard-subtitle">
-        Here's what's happening with
-        {{ current_user.company.name }}
-        today.
-    </p>
+        {% if dashboard_company %}
 
-</div>
+            <div class="dashboard-scope">
 
+                <i class="bi bi-building"></i>
 
-<!-- =====================================================
-     STAT CARDS
-====================================================== -->
+                <span>
+                    {{ dashboard_company.name }}
+                </span>
 
-<div class="row g-3 mb-4">
+                <span>·</span>
 
-    <!-- TODAY SALES -->
+                {% if dashboard_company_wide %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
+                    <span>
+                        Company-Wide View
+                    </span>
 
-        <div class="stats-card h-100">
+                {% elif dashboard_branch %}
 
-            <div class="stats-card-body">
+                    <span>
+                        {{ dashboard_branch.name }}
+                    </span>
 
-                <div class="stats-card-content">
+                {% else %}
 
-                    <div class="stats-card-info">
+                    <span>
+                        Branch View
+                    </span>
 
-                        <div class="stats-card-label">
-                            Today's Sales
-                        </div>
-
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(today_sales) }}
-                        </div>
-
-                        <div class="stats-card-meta text-muted">
-                            <span class="text-primary">
-                                {{ total_sales_count }}
-                            </span>
-                            sales this month
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-primary-subtle text-primary">
-                        <i class="bi bi-cart-check-fill"></i>
-                    </div>
-
-                </div>
+                {% endif %}
 
             </div>
 
-        </div>
+        {% endif %}
 
     </div>
 
 
-    <!-- PURCHASES -->
+    <!-- =====================================================
+         STAT CARDS
+    ====================================================== -->
 
-    {% if current_user.has_permission("manage_purchases") %}
+    <div class="row g-3 mb-4">
 
-    <div class="col-12 col-sm-6 col-xl-3">
+        <!-- TODAY SALES -->
 
-        <div class="stats-card h-100">
+        <div class="col-12 col-sm-6 col-xl-3">
 
-            <div class="stats-card-body">
+            <div class="stats-card h-100">
 
-                <div class="stats-card-content">
+                <div class="stats-card-body">
 
-                    <div class="stats-card-info">
+                    <div class="stats-card-content">
 
-                        <div class="stats-card-label">
-                            Monthly Purchases
-                        </div>
+                        <div class="stats-card-info">
 
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(total_purchases) }}
-                        </div>
+                            <div class="stats-card-label">
+                                Today's Sales
+                            </div>
 
-                        <div class="stats-card-meta">
+                            <div class="stats-card-value responsive-money">
+                                {{ format_currency(today_sales) }}
+                            </div>
 
-                            <span style="color: #6f42c1;">
-                                {{ format_currency(today_purchases) }}
-                            </span>
+                            <div class="stats-card-meta text-muted">
 
-                            purchased today
+                                <span class="text-primary">
+                                    {{ total_sales_count }}
+                                </span>
 
-                        </div>
+                                sales this month
 
-                    </div>
-
-                    <div
-                        class="stats-card-icon"
-                        style="
-                            width: 48px;
-                            height: 48px;
-                            background: rgba(111,66,193,.12);
-                            color: #6f42c1;
-                        "
-                    >
-                        <i class="bi bi-bag-check-fill"></i>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    {% endif %}
-
-
-    <!-- RECEIVABLES -->
-
-    {% if current_user.has_permission("manage_receivables") %}
-
-    <div class="col-12 col-sm-6 col-xl-3">
-
-        <div class="stats-card h-100">
-
-            <div class="stats-card-body">
-
-                <div class="stats-card-content">
-
-                    <div class="stats-card-info">
-
-                        <div class="stats-card-label">
-                            Receivables
-                        </div>
-
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(receivables) }}
-                        </div>
-
-                        <div class="stats-card-meta">
-                            Outstanding customer balances
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-danger-subtle text-danger">
-                        <i class="bi bi-arrow-down-left-circle-fill"></i>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-    {% endif %}
-
-
-
-    <!-- PAYABLES -->
-
-    {% if current_user.has_permission("manage_payables") %}
-
-    <div class="col-12 col-sm-6 col-xl-3">
-
-        <div class="stats-card h-100">
-
-            <div class="stats-card-body">
-
-                <div class="stats-card-content">
-
-                    <div class="stats-card-info">
-
-                        <div class="stats-card-label">
-                            Payables
-                        </div>
-
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(payables) }}
-                        </div>
-
-                        <div class="stats-card-meta">
-                            Outstanding supplier balances
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-danger-subtle text-danger">
-                        <i class="bi bi-arrow-up-right-circle-fill"></i>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-{% endif %}
-
-
-<!-- =====================================================
-     SALES & PURCHASES — FOUR PERIODS
-====================================================== -->
-{% if current_user.has_permission("view_users") %}
-<div class="sales-purchase-panel mb-4">
-
-    <div class="sales-purchase-header">
-
-        <div>
-
-            <h3 class="sales-purchase-title">
-                Sales & Purchases
-            </h3>
-
-            <p class="sales-purchase-subtitle">
-                Sales and purchase performance across different periods
-            </p>
-
-        </div>
-
-        <a
-            href="{{ url_for('reports.report_dashboard') }}"
-            class="btn btn-sm btn-outline-primary rounded-5 px-4"
-        >
-            View Reports
-        </a>
-
-    </div>
-
-
-    <div class="p-3 p-md-4">
-
-        <div class="row g-3">
-
-            <!-- DAILY -->
-
-            <div class="col-12 col-xl-6">
-
-                <div class="chart-card">
-
-                    <div class="chart-card-header">
-
-                        <div>
-
-                            <h4 class="chart-card-title">
-                                Daily
-                            </h4>
-
-                            <div class="chart-card-period">
-                                Last 7 days
                             </div>
 
                         </div>
 
-                        <i class="bi bi-calendar-day text-primary"></i>
-
-                    </div>
-
-                    <div class="chart-container">
-
-                        <canvas id="dailySalesPurchaseChart"></canvas>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- WEEKLY -->
-
-            <div class="col-12 col-xl-6">
-
-                <div class="chart-card">
-
-                    <div class="chart-card-header">
-
-                        <div>
-
-                            <h4 class="chart-card-title">
-                                Weekly
-                            </h4>
-
-                            <div class="chart-card-period">
-                                Last 8 weeks
-                            </div>
-
+                        <div class="stats-card-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-cart-check-fill"></i>
                         </div>
-
-                        <i class="bi bi-calendar-week text-primary"></i>
-
-                    </div>
-
-                    <div class="chart-container">
-
-                        <canvas id="weeklySalesPurchaseChart"></canvas>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- MONTHLY -->
-
-            <div class="col-12 col-xl-6">
-
-                <div class="chart-card">
-
-                    <div class="chart-card-header">
-
-                        <div>
-
-                            <h4 class="chart-card-title">
-                                Monthly
-                            </h4>
-
-                            <div class="chart-card-period">
-                                Last 12 months
-                            </div>
-
-                        </div>
-
-                        <i class="bi bi-calendar3 text-primary"></i>
-
-                    </div>
-
-                    <div class="chart-container">
-
-                        <canvas id="monthlySalesPurchaseChart"></canvas>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- YEARLY -->
-
-            <div class="col-12 col-xl-6">
-
-                <div class="chart-card">
-
-                    <div class="chart-card-header">
-
-                        <div>
-
-                            <h4 class="chart-card-title">
-                                Yearly
-                            </h4>
-
-                            <div class="chart-card-period">
-                                Last 5 years
-                            </div>
-
-                        </div>
-
-                        <i class="bi bi-calendar-range text-primary"></i>
-
-                    </div>
-
-                    <div class="chart-container">
-
-                        <canvas id="yearlySalesPurchaseChart"></canvas>
 
                     </div>
 
@@ -747,770 +475,1088 @@ Dashboard
 
         </div>
 
-    </div>
 
-</div>
-{% endif %}
+        <!-- PURCHASES -->
 
+        {% if current_user.has_permission("manage_purchases") %}
 
-<!-- =====================================================
-     QUICK ACTIONS
-====================================================== -->
+            <div class="col-12 col-sm-6 col-xl-3">
 
-<div class="row g-3 mb-4">
+                <div class="stats-card h-100">
 
-    <div class="col-12">
+                    <div class="stats-card-body">
 
-        <div class="dashboard-panel">
+                        <div class="stats-card-content">
 
-            <div class="panel-header">
+                            <div class="stats-card-info">
 
-                <div>
-
-                    <h3 class="panel-title">
-                        Quick Actions
-                    </h3>
-
-                    <p class="panel-subtitle">
-                        Common business tasks
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            <div class="panel-body">
-
-                <div class="row g-2">
-
-                    <!-- NEW SALE -->
-
-                    <div class="col-12 col-md-6 col-xl-3">
-
-                        <a
-                            href="{{ url_for('sales.new_sale') }}"
-                            class="quick-action"
-                        >
-
-                            <div class="quick-action-icon">
-                                <i class="bi bi-plus-lg"></i>
-                            </div>
-
-                            <div>
-
-                                <div class="quick-action-title">
-                                    New Sale
+                                <div class="stats-card-label">
+                                    Monthly Purchases
                                 </div>
 
-                                <div class="quick-action-subtitle">
-                                    Create a customer sale
+                                <div class="stats-card-value responsive-money">
+                                    {{ format_currency(total_purchases) }}
+                                </div>
+
+                                <div class="stats-card-meta">
+
+                                    <span style="color: #6f42c1;">
+                                        {{ format_currency(today_purchases) }}
+                                    </span>
+
+                                    purchased today
+
                                 </div>
 
                             </div>
 
-                        </a>
-
-                    </div>
-
-
-                    <!-- NEW PURCHASE -->
-
-                    {% if current_user.has_permission("manage_purchases") %}
-
-                    <div class="col-12 col-md-6 col-xl-3">
-
-                        <a
-                            href="{{ url_for('purchases.new_purchase') }}"
-                            class="quick-action"
-                        >
-
-                            <div class="quick-action-icon">
-                                <i class="bi bi-bag-plus"></i>
+                            <div
+                                class="stats-card-icon"
+                                style="
+                                    width: 48px;
+                                    height: 48px;
+                                    background: rgba(111,66,193,.12);
+                                    color: #6f42c1;
+                                "
+                            >
+                                <i class="bi bi-bag-check-fill"></i>
                             </div>
-
-                            <div>
-
-                                <div class="quick-action-title">
-                                    New Purchase
-                                </div>
-
-                                <div class="quick-action-subtitle">
-                                    Record a supplier purchase
-                                </div>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-                    {% endif %}
-
-
-                    <!-- ADD PRODUCT -->
-
-                    {% if current_user.has_permission("manage_products") %}
-
-                    <div class="col-12 col-md-6 col-xl-3">
-
-                        <a
-                            href="{{ url_for('products.new_product') }}"
-                            class="quick-action"
-                        >
-
-                            <div class="quick-action-icon">
-                                <i class="bi bi-box-seam"></i>
-                            </div>
-
-                            <div>
-
-                                <div class="quick-action-title">
-                                    Add Product
-                                </div>
-
-                                <div class="quick-action-subtitle">
-                                    Add a product to inventory
-                                </div>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-
-                    {% endif %}
-
-
-
-                    <!-- RECORD EXPENSE -->
-                     {% if current_user.has_permission("manage_expenses") %}
-
-                    <div class="col-12 col-md-6 col-xl-3">
-
-                        <a
-                            href="{{ url_for('expenses.new_expense') }}"
-                            class="quick-action"
-                        >
-
-                            <div class="quick-action-icon">
-                                <i class="bi bi-receipt"></i>
-                            </div>
-
-                            <div>
-
-                                <div class="quick-action-title">
-                                    Record Expense
-                                </div>
-
-                                <div class="quick-action-subtitle">
-                                    Record a business expense
-                                </div>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-
-                    {% endif %}
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     BUSINESS SUMMARY
-====================================================== -->
-
-<div class="row g-3 mb-4">
-
-    <!-- PRODUCTS -->
-
-    <div class="col-12 col-sm-6 col-xl-3">
-
-        <div class="stats-card h-100">
-
-            <div class="stats-card-body">
-
-                <div class="stats-card-content">
-
-                    <div class="stats-card-info">
-
-                        <div class="stats-card-label">
-                            Active Products
-                        </div>
-
-                        <div class="stats-card-value">
-                            {{ product_count }}
-                        </div>
-
-                        <div class="stats-card-meta">
-
-                            <span class="text-danger">
-                                {{ low_stock_count }}
-                            </span>
-
-                            currently low on stock
 
                         </div>
 
-                    </div>
-
-                    <div class="stats-card-icon bg-primary-subtle text-primary">
-                        <i class="bi bi-box-seam-fill"></i>
                     </div>
 
                 </div>
 
             </div>
 
-        </div>
-
-    </div>
+        {% endif %}
 
 
-    <!-- PAYMENTS -->
+        <!-- RECEIVABLES -->
 
-    {% if current_user.has_permission("manage_payments") %}
+        {% if current_user.has_permission("manage_receivables") %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-12 col-sm-6 col-xl-3">
 
-        <div class="stats-card h-100">
+                <div class="stats-card h-100">
 
-            <div class="stats-card-body">
+                    <div class="stats-card-body">
 
-                <div class="stats-card-content">
+                        <div class="stats-card-content">
 
-                    <div class="stats-card-info">
+                            <div class="stats-card-info">
 
-                        <div class="stats-card-label">
-                            Payments Received
+                                <div class="stats-card-label">
+                                    Receivables
+                                </div>
+
+                                <div class="stats-card-value responsive-money">
+                                    {{ format_currency(receivables) }}
+                                </div>
+
+                                <div class="stats-card-meta">
+                                    Outstanding customer balances
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-danger-subtle text-danger">
+                                <i class="bi bi-arrow-down-left-circle-fill"></i>
+                            </div>
+
                         </div>
 
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(monthly_payments) }}
-                        </div>
-
-                        <div class="stats-card-meta">
-                            Payments recorded this month
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-success-subtle text-success">
-                        <i class="bi bi-credit-card-fill"></i>
                     </div>
 
                 </div>
 
             </div>
 
-        </div>
-
-    </div>
-
-    {% endif %}
+        {% endif %}
 
 
-    <!-- EXPENSES -->
+        <!-- PAYABLES -->
 
-    <div class="col-12 col-sm-6 col-xl-3">
+        {% if current_user.has_permission("manage_payables") %}
 
-        <div class="stats-card h-100">
+            <div class="col-12 col-sm-6 col-xl-3">
 
-            <div class="stats-card-body">
+                <div class="stats-card h-100">
 
-                <div class="stats-card-content">
+                    <div class="stats-card-body">
 
-                    <div class="stats-card-info">
+                        <div class="stats-card-content">
 
-                        <div class="stats-card-label">
-                            Monthly Expenses
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Payables
+                                </div>
+
+                                <div class="stats-card-value responsive-money">
+                                    {{ format_currency(payables) }}
+                                </div>
+
+                                <div class="stats-card-meta">
+                                    Outstanding supplier balances
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-danger-subtle text-danger">
+                                <i class="bi bi-arrow-up-right-circle-fill"></i>
+                            </div>
+
                         </div>
 
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(total_expenses) }}
-                        </div>
-
-                        <div class="stats-card-meta text-danger">
-
-                            {{ format_currency(today_expenses) }}
-
-                            <span class="text-muted">
-                                today
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-danger-subtle text-danger">
-                        <i class="bi bi-wallet2"></i>
                     </div>
 
                 </div>
 
             </div>
 
-        </div>
+        {% endif %}
 
     </div>
 
 
-    <!-- INVENTORY -->
+    <!-- =====================================================
+         SALES & PURCHASES — FOUR PERIODS
+    ====================================================== -->
 
     {% if current_user.has_permission("view_users") %}
 
-    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="sales-purchase-panel mb-4">
 
-        <div class="stats-card h-100">
-
-            <div class="stats-card-body">
-
-                <div class="stats-card-content">
-
-                    <div class="stats-card-info">
-
-                        <div class="stats-card-label">
-                            Inventory Value
-                        </div>
-
-                        <div class="stats-card-value responsive-money">
-                            {{ format_currency(inventory_value) }}
-                        </div>
-
-                        <div class="stats-card-meta">
-
-                            Retail value:
-
-                            <span class="text-success responsive-money">
-                                {{ format_currency(inventory_retail_value) }}
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                    <div class="stats-card-icon bg-secondary-subtle text-secondary">
-                        <i class="bi bi-boxes"></i>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-{% endif %}
-
-<!-- =====================================================
-     RECENT ACTIVITY + LOW STOCK
-====================================================== -->
-
-<div class="row g-3 mb-4">
-
-    <!-- RECENT SALES -->
-
-    <div class="col-12 col-xl-7">
-
-        <div class="dashboard-panel">
-
-            <div class="panel-header">
+            <div class="sales-purchase-header">
 
                 <div>
 
-                    <h3 class="panel-title">
-                        Recent Sales
+                    <h3 class="sales-purchase-title">
+                        Sales & Purchases
                     </h3>
 
-                    <p class="panel-subtitle">
-                        Latest sales transactions
+                    <p class="sales-purchase-subtitle">
+                        Sales and purchase performance across different periods
                     </p>
 
                 </div>
 
                 <a
-                    href="{{ url_for('sales.sales') }}"
-                    class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                    href="{{ url_for('reports.report_dashboard') }}"
+                    class="btn btn-sm btn-outline-primary rounded-5 px-4"
                 >
-                    View all
+                    View Reports
                 </a>
 
             </div>
 
 
-            <div class="panel-body">
+            <div class="p-3 p-md-4">
 
-                {% if recent_sales %}
+                <div class="row g-3">
 
-                    {% for sale in recent_sales %}
+                    <!-- DAILY -->
 
-                        <div class="activity-row">
+                    <div class="col-12 col-xl-6">
 
-                            <div class="activity-icon">
-                                <i class="bi bi-cart-check"></i>
-                            </div>
+                        <div class="chart-card">
 
-                            <div class="activity-content">
+                            <div class="chart-card-header">
 
-                                <div class="activity-title">
-                                    {{ sale.invoice_number }}
-                                </div>
+                                <div>
 
-                                <div class="activity-meta">
+                                    <h4 class="chart-card-title">
+                                        Daily
+                                    </h4>
 
-                                    {% if sale.customer %}
-                                        {{ sale.customer.name }}
-                                    {% else %}
-                                        Walk-in customer
-                                    {% endif %}
-
-                                    ·
-
-                                    {{ format_company_date(sale.sale_date) }}
+                                    <div class="chart-card-period">
+                                        Last 7 days
+                                    </div>
 
                                 </div>
 
+                                <i class="bi bi-calendar-day text-primary"></i>
+
                             </div>
 
-                            <div class="activity-amount">
-                                {{ format_currency(sale.total) }}
+                            <div class="chart-container">
+                                <canvas id="dailySalesPurchaseChart"></canvas>
                             </div>
 
                         </div>
 
-                    {% endfor %}
+                    </div>
 
-                {% else %}
 
-                    <div class="empty-state">
+                    <!-- WEEKLY -->
 
-                        <i class="bi bi-cart-x"></i>
+                    <div class="col-12 col-xl-6">
 
-                        <p>
-                            No sales recorded yet.
-                        </p>
+                        <div class="chart-card">
+
+                            <div class="chart-card-header">
+
+                                <div>
+
+                                    <h4 class="chart-card-title">
+                                        Weekly
+                                    </h4>
+
+                                    <div class="chart-card-period">
+                                        Last 8 weeks
+                                    </div>
+
+                                </div>
+
+                                <i class="bi bi-calendar-week text-primary"></i>
+
+                            </div>
+
+                            <div class="chart-container">
+                                <canvas id="weeklySalesPurchaseChart"></canvas>
+                            </div>
+
+                        </div>
 
                     </div>
 
-                {% endif %}
 
-            </div>
+                    <!-- MONTHLY -->
 
-        </div>
+                    <div class="col-12 col-xl-6">
 
-    </div>
+                        <div class="chart-card">
+
+                            <div class="chart-card-header">
+
+                                <div>
+
+                                    <h4 class="chart-card-title">
+                                        Monthly
+                                    </h4>
+
+                                    <div class="chart-card-period">
+                                        Last 12 months
+                                    </div>
+
+                                </div>
+
+                                <i class="bi bi-calendar3 text-primary"></i>
+
+                            </div>
+
+                            <div class="chart-container">
+                                <canvas id="monthlySalesPurchaseChart"></canvas>
+                            </div>
+
+                        </div>
+
+                    </div>
 
 
-    <!-- LOW STOCK -->
+                    <!-- YEARLY -->
 
-    <div class="col-12 col-xl-5">
+                    <div class="col-12 col-xl-6">
 
-        <div class="dashboard-panel">
+                        <div class="chart-card">
 
-            <div class="panel-header">
+                            <div class="chart-card-header">
 
-                <div>
+                                <div>
 
-                    <h3 class="panel-title">
-                        Low Stock
-                    </h3>
+                                    <h4 class="chart-card-title">
+                                        Yearly
+                                    </h4>
 
-                    <p class="panel-subtitle">
-                        Products requiring attention
-                    </p>
+                                    <div class="chart-card-period">
+                                        Last 5 years
+                                    </div>
+
+                                </div>
+
+                                <i class="bi bi-calendar-range text-primary"></i>
+
+                            </div>
+
+                            <div class="chart-container">
+                                <canvas id="yearlySalesPurchaseChart"></canvas>
+                            </div>
+
+                        </div>
+
+                    </div>
 
                 </div>
 
-                <a
-                    href="{{ url_for('inventory.inventory') }}"
-                    class="btn btn-sm btn-outline-secondary rounded-pill px-4"
-                >
-                    Inventory
-                </a>
-
-            </div>
-
-
-            <div class="panel-body">
-
-                {% if low_stock_products %}
-
-                    {% for product in low_stock_products %}
-
-                        <div class="stock-item">
-
-                            <div>
-
-                                <div class="stock-name">
-                                    {{ product.name }}
-                                </div>
-
-                                <div class="stock-sku">
-
-                                    SKU:
-
-                                    <code>
-                                        {{ product.sku }}
-                                    </code>
-
-                                </div>
-
-                            </div>
-
-                            <div class="stock-quantity">
-
-                                {{ product.quantity|float|round(3) }}
-                                {{ product.unit }}
-
-                                <small>
-
-                                    Minimum:
-
-                                    {{ product.minimum_stock|float|round(3) }}
-
-                                </small>
-
-                            </div>
-
-                        </div>
-
-                    {% endfor %}
-
-                {% else %}
-
-                    <div class="empty-state">
-
-                        <i class="bi bi-check-circle"></i>
-
-                        <p>
-                            All products are sufficiently stocked.
-                        </p>
-
-                    </div>
-
-                {% endif %}
-
             </div>
 
         </div>
 
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     PURCHASES + PAYMENTS
-====================================================== -->
-
-<div class="row g-3">
-
-    <!-- RECENT PURCHASES -->
-
-    {% if current_user.has_permission("view_purchases") %}
-
-    <div class="col-12 col-xl-6">
-
-        <div class="dashboard-panel">
-
-            <div class="panel-header">
-
-                <div>
-
-                    <h3 class="panel-title">
-                        Recent Purchases
-                    </h3>
-
-                    <p class="panel-subtitle">
-                        Latest supplier purchases
-                    </p>
-
-                </div>
-
-                <a
-                    href="{{ url_for('purchases.purchases') }}"
-                    class="btn btn-sm btn-outline-secondary rounded-pill px-4"
-                >
-                    View all
-                </a>
-
-            </div>
-
-
-            <div class="panel-body">
-
-                {% if recent_purchases %}
-
-                    {% for purchase in recent_purchases %}
-
-                        <div class="activity-row">
-
-                            <div class="activity-icon">
-                                <i class="bi bi-bag-check"></i>
-                            </div>
-
-                            <div class="activity-content">
-
-                                <div class="activity-title">
-                                    {{ purchase.purchase_number }}
-                                </div>
-
-                                <div class="activity-meta">
-
-                                    {% if purchase.supplier %}
-                                        {{ purchase.supplier.name }}
-                                    {% else %}
-                                        Supplier
-                                    {% endif %}
-
-                                    ·
-
-                                    {{ format_company_date(purchase.purchase_date) }}
-
-                                </div>
-
-                            </div>
-
-                            <div class="activity-amount">
-                                {{ format_currency(purchase.total) }}
-                            </div>
-
-                        </div>
-
-                    {% endfor %}
-
-                {% else %}
-
-                    <div class="empty-state">
-
-                        <i class="bi bi-bag-x"></i>
-
-                        <p>
-                            No purchases recorded yet.
-                        </p>
-
-                    </div>
-
-                {% endif %}
-
-            </div>
-
-        </div>
-
-    </div>
     {% endif %}
 
 
-    <!-- RECENT PAYMENTS -->
+    <!-- =====================================================
+         QUICK ACTIONS
+    ====================================================== -->
 
-    {% if current_user.has_permission("view_payments") %}
+    <div class="row g-3 mb-4">
 
-    <div class="col-12 col-xl-6">
+        <div class="col-12">
 
-        <div class="dashboard-panel">
+            <div class="dashboard-panel">
 
-            <div class="panel-header">
+                <div class="panel-header">
 
-                <div>
+                    <div>
 
-                    <h3 class="panel-title">
-                        Recent Payments
-                    </h3>
+                        <h3 class="panel-title">
+                            Quick Actions
+                        </h3>
 
-                    <p class="panel-subtitle">
-                        Latest payment activity
-                    </p>
-
-                </div>
-
-                <a
-                    href="{{ url_for('payments.payments') }}"
-                    class="btn btn-sm btn-outline-secondary rounded-pill px-4"
-                >
-                    View all
-                </a>
-
-            </div>
-
-
-            <div class="panel-body">
-
-                {% if recent_payments %}
-
-                    {% for payment in recent_payments %}
-
-                        <div class="activity-row">
-
-                            <div class="activity-icon">
-                                <i class="bi bi-credit-card"></i>
-                            </div>
-
-                            <div class="activity-content">
-
-                                <div class="activity-title">
-                                    {{ payment.method or "Payment" }}
-                                </div>
-
-                                <div class="activity-meta">
-
-                                    {{ format_company_date(payment.payment_date) }}
-
-                                    {% if payment.reference %}
-
-                                        · {{ payment.reference }}
-
-                                    {% endif %}
-
-                                </div>
-
-                            </div>
-
-                            <div class="activity-amount">
-                                {{ format_currency(payment.amount) }}
-                            </div>
-
-                        </div>
-
-                    {% endfor %}
-
-                {% else %}
-
-                    <div class="empty-state">
-
-                        <i class="bi bi-credit-card-2-front"></i>
-
-                        <p>
-                            No payments recorded yet.
+                        <p class="panel-subtitle">
+                            Common business tasks
                         </p>
 
                     </div>
 
-                {% endif %}
+                </div>
+
+
+                <div class="panel-body">
+
+                    <div class="row g-2">
+
+                        <!-- NEW SALE -->
+                        {% if current_user.has_permission("view_sales") %}
+
+                        <div class="col-12 col-md-6 col-xl-3">
+
+                            <a
+                                href="{{ url_for('sales.new_sale') }}"
+                                class="quick-action"
+                            >
+
+                                <div class="quick-action-icon">
+                                    <i class="bi bi-plus-lg"></i>
+                                </div>
+
+                                <div>
+
+                                    <div class="quick-action-title">
+                                        New Sale
+                                    </div>
+
+                                    <div class="quick-action-subtitle">
+                                        Create a customer sale
+                                    </div>
+
+                                </div>
+
+                            </a>
+
+                        </div>
+                        {% endif %}
+
+
+                        <!-- NEW PURCHASE -->
+
+                        {% if current_user.has_permission("manage_purchases") %}
+
+                            <div class="col-12 col-md-6 col-xl-3">
+
+                                <a
+                                    href="{{ url_for('purchases.new_purchase') }}"
+                                    class="quick-action"
+                                >
+
+                                    <div class="quick-action-icon">
+                                        <i class="bi bi-bag-plus"></i>
+                                    </div>
+
+                                    <div>
+
+                                        <div class="quick-action-title">
+                                            New Purchase
+                                        </div>
+
+                                        <div class="quick-action-subtitle">
+                                            Record a supplier purchase
+                                        </div>
+
+                                    </div>
+
+                                </a>
+
+                            </div>
+
+                        {% endif %}
+
+
+                        <!-- ADD PRODUCT -->
+
+                        {% if current_user.has_permission("manage_products") %}
+
+                            <div class="col-12 col-md-6 col-xl-3">
+
+                                <a
+                                    href="{{ url_for('products.new_product') }}"
+                                    class="quick-action"
+                                >
+
+                                    <div class="quick-action-icon">
+                                        <i class="bi bi-box-seam"></i>
+                                    </div>
+
+                                    <div>
+
+                                        <div class="quick-action-title">
+                                            Add Product
+                                        </div>
+
+                                        <div class="quick-action-subtitle">
+                                            Add a product to inventory
+                                        </div>
+
+                                    </div>
+
+                                </a>
+
+                            </div>
+
+                        {% endif %}
+
+
+                        <!-- RECORD EXPENSE -->
+
+                        {% if current_user.has_permission("manage_expenses") %}
+
+                            <div class="col-12 col-md-6 col-xl-3">
+
+                                <a
+                                    href="{{ url_for('expenses.new_expense') }}"
+                                    class="quick-action"
+                                >
+
+                                    <div class="quick-action-icon">
+                                        <i class="bi bi-receipt"></i>
+                                    </div>
+
+                                    <div>
+
+                                        <div class="quick-action-title">
+                                            Record Expense
+                                        </div>
+
+                                        <div class="quick-action-subtitle">
+                                            Record a business expense
+                                        </div>
+
+                                    </div>
+
+                                </a>
+
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
 
             </div>
 
         </div>
 
     </div>
-    {% endif %}
 
-</div>
 
+    <!-- =====================================================
+         BUSINESS SUMMARY
+    ====================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- PRODUCTS -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Active Products
+                            </div>
+
+                            <div class="stats-card-value">
+                                {{ product_count }}
+                            </div>
+
+                            <div class="stats-card-meta">
+
+                                <span class="text-danger">
+                                    {{ low_stock_count }}
+                                </span>
+
+                                currently low on stock
+
+                            </div>
+
+                        </div>
+
+                        <div class="stats-card-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-box-seam-fill"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- PAYMENTS -->
+
+        {% if current_user.has_permission("manage_payments") %}
+
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+
+                    <div class="stats-card-body">
+
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Payments Received
+                                </div>
+
+                                <div class="stats-card-value responsive-money">
+                                    {{ format_currency(monthly_payments) }}
+                                </div>
+
+                                <div class="stats-card-meta">
+                                    Payments recorded this month
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-success-subtle text-success">
+                                <i class="bi bi-credit-card-fill"></i>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+
+        <!-- EXPENSES -->
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Monthly Expenses
+                            </div>
+
+                            <div class="stats-card-value responsive-money">
+                                {{ format_currency(total_expenses) }}
+                            </div>
+
+                            <div class="stats-card-meta text-danger">
+
+                                {{ format_currency(today_expenses) }}
+
+                                <span class="text-muted">
+                                    today
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                        <div class="stats-card-icon bg-danger-subtle text-danger">
+                            <i class="bi bi-wallet2"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- INVENTORY -->
+
+        {% if current_user.has_permission("view_users") %}
+
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+
+                    <div class="stats-card-body">
+
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Inventory Value
+                                </div>
+
+                                <div class="stats-card-value responsive-money">
+                                    {{ format_currency(inventory_value) }}
+                                </div>
+
+                                <div class="stats-card-meta">
+
+                                    Retail value:
+
+                                    <span class="text-success responsive-money">
+                                        {{ format_currency(inventory_retail_value) }}
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-secondary-subtle text-secondary">
+                                <i class="bi bi-boxes"></i>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- =====================================================
+         RECENT ACTIVITY + LOW STOCK
+    ====================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- RECENT SALES -->
+
+        <div class="col-12 col-xl-7">
+
+            <div class="dashboard-panel">
+
+                <div class="panel-header">
+
+                    <div>
+
+                        <h3 class="panel-title">
+                            Recent Sales
+                        </h3>
+
+                        <p class="panel-subtitle">
+                            Latest sales transactions
+                        </p>
+
+                    </div>
+
+                    <a
+                        href="{{ url_for('sales.sales') }}"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                    >
+                        View all
+                    </a>
+
+                </div>
+
+
+                <div class="panel-body">
+
+                    {% if recent_sales %}
+
+                        {% for sale in recent_sales %}
+
+                            <div class="activity-row">
+
+                                <div class="activity-icon">
+                                    <i class="bi bi-cart-check"></i>
+                                </div>
+
+                                <div class="activity-content">
+
+                                    <div class="activity-title">
+                                        {{ sale.invoice_number }}
+                                    </div>
+
+                                    <div class="activity-meta">
+
+                                        {% if sale.customer %}
+                                            {{ sale.customer.name }}
+                                        {% else %}
+                                            Walk-in customer
+                                        {% endif %}
+
+                                        ·
+
+                                        {{ format_company_date(sale.sale_date) }}
+
+                                    </div>
+
+                                </div>
+
+                                <div class="activity-amount">
+                                    {{ format_currency(sale.total) }}
+                                </div>
+
+                            </div>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <div class="empty-state">
+
+                            <i class="bi bi-cart-x"></i>
+
+                            <p>
+                                No sales recorded yet.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- LOW STOCK -->
+
+        <div class="col-12 col-xl-5">
+
+            <div class="dashboard-panel">
+
+                <div class="panel-header">
+
+                    <div>
+
+                        <h3 class="panel-title">
+                            Low Stock
+                        </h3>
+
+                        <p class="panel-subtitle">
+                            Products requiring attention
+                        </p>
+
+                    </div>
+
+                    <a
+                        href="{{ url_for('inventory.inventory') }}"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                    >
+                        Inventory
+                    </a>
+
+                </div>
+
+
+                <div class="panel-body">
+
+                    {% if low_stock_products %}
+
+                        {% for product in low_stock_products %}
+
+                            <div class="stock-item">
+
+                                <div>
+
+                                    <div class="stock-name">
+                                        {{ product.name }}
+                                    </div>
+
+                                    <div class="stock-sku">
+
+                                        SKU:
+
+                                        <code>
+                                            {{ product.sku }}
+                                        </code>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="stock-quantity">
+
+                                    {{ product.quantity|float|round(3) }}
+                                    {{ product.unit }}
+
+                                    <small>
+                                        Minimum:
+                                        {{ product.minimum_stock|float|round(3) }}
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <div class="empty-state">
+
+                            <i class="bi bi-check-circle"></i>
+
+                            <p>
+                                All products are sufficiently stocked.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         PURCHASES + PAYMENTS
+    ====================================================== -->
+
+    <div class="row g-3">
+
+        <!-- RECENT PURCHASES -->
+
+        {% if current_user.has_permission("view_purchases") %}
+
+            <div class="col-12 col-xl-6">
+
+                <div class="dashboard-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <h3 class="panel-title">
+                                Recent Purchases
+                            </h3>
+
+                            <p class="panel-subtitle">
+                                Latest supplier purchases
+                            </p>
+
+                        </div>
+
+                        <a
+                            href="{{ url_for('purchases.purchases') }}"
+                            class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                        >
+                            View all
+                        </a>
+
+                    </div>
+
+
+                    <div class="panel-body">
+
+                        {% if recent_purchases %}
+
+                            {% for purchase in recent_purchases %}
+
+                                <div class="activity-row">
+
+                                    <div class="activity-icon">
+                                        <i class="bi bi-bag-check"></i>
+                                    </div>
+
+                                    <div class="activity-content">
+
+                                        <div class="activity-title">
+                                            {{ purchase.purchase_number }}
+                                        </div>
+
+                                        <div class="activity-meta">
+
+                                            {% if purchase.supplier %}
+                                                {{ purchase.supplier.name }}
+                                            {% else %}
+                                                Supplier
+                                            {% endif %}
+
+                                            ·
+
+                                            {{ format_company_date(purchase.purchase_date) }}
+
+                                        </div>
+
+                                    </div>
+
+                                    <div class="activity-amount">
+                                        {{ format_currency(purchase.total) }}
+                                    </div>
+
+                                </div>
+
+                            {% endfor %}
+
+                        {% else %}
+
+                            <div class="empty-state">
+
+                                <i class="bi bi-bag-x"></i>
+
+                                <p>
+                                    No purchases recorded yet.
+                                </p>
+
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+
+        <!-- RECENT PAYMENTS -->
+
+        {% if current_user.has_permission("view_payments") %}
+
+            <div class="col-12 col-xl-6">
+
+                <div class="dashboard-panel">
+
+                    <div class="panel-header">
+
+                        <div>
+
+                            <h3 class="panel-title">
+                                Recent Payments
+                            </h3>
+
+                            <p class="panel-subtitle">
+                                Latest payment activity
+                            </p>
+
+                        </div>
+
+                        <a
+                            href="{{ url_for('payments.payments') }}"
+                            class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                        >
+                            View all
+                        </a>
+
+                    </div>
+
+
+                    <div class="panel-body">
+
+                        {% if recent_payments %}
+
+                            {% for payment in recent_payments %}
+
+                                <div class="activity-row">
+
+                                    <div class="activity-icon">
+                                        <i class="bi bi-credit-card"></i>
+                                    </div>
+
+                                    <div class="activity-content">
+
+                                        <div class="activity-title">
+                                            {{ payment.method or "Payment" }}
+                                        </div>
+
+                                        <div class="activity-meta">
+
+                                            {{ format_company_date(payment.payment_date) }}
+
+                                            {% if payment.reference %}
+                                                · {{ payment.reference }}
+                                            {% endif %}
+
+                                        </div>
+
+                                    </div>
+
+                                    <div class="activity-amount">
+                                        {{ format_currency(payment.amount) }}
+                                    </div>
+
+                                </div>
+
+                            {% endfor %}
+
+                        {% else %}
+
+                            <div class="empty-state">
+
+                                <i class="bi bi-credit-card-2-front"></i>
+
+                                <p>
+                                    No payments recorded yet.
+                                </p>
+
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+    </div>
 
 </div>
 
 {% endblock %}
+
 
 {% block scripts %}
 
@@ -1663,6 +1709,7 @@ document.addEventListener("DOMContentLoaded", function () {
             {
                 minimumFractionDigits:
                     suffix ? 0 : getCurrencyDecimals(),
+
                 maximumFractionDigits:
                     suffix ? 1 : getCurrencyDecimals()
             }
@@ -1931,7 +1978,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 {
 
                     type: "line",
-
 
                     /* DATA */
 
@@ -2314,7 +2360,6 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
 });
-
 </script>
 
 {% endblock %}
