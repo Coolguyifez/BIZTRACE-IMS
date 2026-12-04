@@ -355,6 +355,120 @@ Subscription #{{ subscription.id }} | System Admin
     </div>
 
 
+    
+    <!-- ============================================================
+         BRANCH PRICING INFORMATION
+    ============================================================ -->
+
+    <div class="card shadow-sm border-0 mb-4">
+
+        <div class="card-header bg-transparent">
+
+            <strong>
+                <i class="bi bi-diagram-3 me-2"></i>
+                Branch Pricing Information
+            </strong>
+
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-4">
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small">
+                        Current Branches
+                    </div>
+
+                    <div class="fw-semibold fs-5">
+                        {{ branch_count }}
+                        {{ "branch" if branch_count == 1 else "branches" }}
+                    </div>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small">
+                        Current Pricing Tier
+                    </div>
+
+                    <div class="fw-semibold">
+
+                        {% if price_multiplier == 2 %}
+
+                            <span class="badge bg-warning text-dark">
+                                Doubled Pricing
+                            </span>
+
+                        {% else %}
+
+                            <span class="badge bg-success">
+                                Standard Pricing
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small">
+                        Pricing Rule
+                    </div>
+
+                    <div class="fw-semibold">
+                        {% if branch_count > 2 %}
+                            More than 2 branches
+                        {% else %}
+                            1–2 branches
+                        {% endif %}
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="text-muted small">
+                        Current Monthly Subscription
+                    </div>
+
+                    <div class="fw-semibold fs-5">
+                        ₦{{ "{:,.2f}".format(current_monthly_price|float) }}
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="text-muted small">
+                        Current Annual Subscription
+                    </div>
+
+                    <div class="fw-semibold fs-5">
+                        ₦{{ "{:,.2f}".format(current_annual_price|float) }}
+                    </div>
+
+                </div>
+
+            </div>
+
+            <hr>
+
+            <div class="small text-muted">
+                Current pricing is based on the company's present branch count.
+                It may differ from the historical amount recorded for this subscription
+                if the company has added or removed branches since payment.
+            </div>
+
+        </div>
+
+    </div>
+
+
     <!-- ============================================================
          PAYMENT BREAKDOWN
     ============================================================ -->
@@ -364,32 +478,26 @@ Subscription #{{ subscription.id }} | System Admin
         <div class="card-header bg-transparent">
 
             <strong>
-
                 <i class="bi bi-cash-stack me-2"></i>
-
                 Payment Breakdown
-
             </strong>
 
         </div>
-
 
         <div class="card-body">
 
             <div class="row g-4">
 
-                <!-- BASE -->
+                <!-- HISTORICAL SUBSCRIPTION AMOUNT -->
 
                 <div class="col-md-4">
 
                     <div class="text-muted small">
-                        Subscription Amount
+                        Subscription Amount at Payment
                     </div>
 
                     <div class="fs-5 fw-bold">
-
                         ₦{{ "{:,.2f}".format(base_amount|float) }}
-
                     </div>
 
                 </div>
@@ -404,18 +512,14 @@ Subscription #{{ subscription.id }} | System Admin
                     </div>
 
                     <div class="fs-5 fw-bold text-warning">
-
                         ₦{{ "{:,.2f}".format(maintenance_fee|float) }}
-
                     </div>
 
                     {% if subscription.maintenance_days %}
 
                         <div class="small text-muted">
-
                             {{ subscription.maintenance_days }}
                             maintenance day(s)
-
                         </div>
 
                     {% endif %}
@@ -432,9 +536,7 @@ Subscription #{{ subscription.id }} | System Admin
                     </div>
 
                     <div class="fs-5 fw-bold text-primary">
-
                         ₦{{ "{:,.2f}".format(expected_total|float) }}
-
                     </div>
 
                 </div>
@@ -446,7 +548,7 @@ Subscription #{{ subscription.id }} | System Admin
 
                     <hr>
 
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
 
                         <div>
 
@@ -455,22 +557,16 @@ Subscription #{{ subscription.id }} | System Admin
                             </div>
 
                             <div class="fs-4 fw-bold">
-
-                                ₦{{ "{:,.2f}".format(subscription.amount|float) }}
-
+                                ₦{{ "{:,.2f}".format(recorded_total|float) }}
                             </div>
 
                         </div>
 
-
                         {% if subscription.payment_status == "paid" %}
 
-                            <span class="badge bg-success fs-">
-
+                            <span class="badge bg-success">
                                 <i class="bi bi-check-circle me-1"></i>
-
                                 Payment Successful
-
                             </span>
 
                         {% endif %}

@@ -419,67 +419,72 @@ Subscription Records | System Admin
                 <table class="table table-hover align-middle mb-0">
 
                     <thead class="table-light">
-
                         <tr>
-
-                            <th>
-                                Company
-                            </th>
-
-                            <th>
-                                Plan
-                            </th>
-
-                            <th>
-                                Amount
-                            </th>
-
-                            <th>
-                                Maintenance
-                            </th>
-
-                            <th>
-                                Status
-                            </th>
-
-                            <th>
-                                Payment
-                            </th>
-
-                            <th>
-                                End Date
-                            </th>
-
-                            <th>
-                                Action
-                            </th>
-
+                            <th>Company</th>
+                            <th>Branches</th>
+                            <th>Pricing Tier</th>
+                            <th>Plan</th>
+                            <th>Subscription</th>
+                            <th>Maintenance</th>
+                            <th>Total Paid / Recorded</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th>End Date</th>
+                            <th>Action</th>
                         </tr>
-
                     </thead>
-
 
                     <tbody>
 
                         {% for subscription in subscriptions %}
+
+                        {% set pricing = subscription_pricing.get(subscription.id, {}) %}
 
                         <tr>
 
                             <!-- COMPANY -->
 
                             <td>
-
                                 <div class="fw-semibold">
-
-                                    {{ subscription.company.name }}
-
+                                    {{ subscription.company.name if subscription.company else "—" }}
                                 </div>
 
                                 <div class="small text-muted">
-
-                                    {{ subscription.company.email }}
-
+                                    {{ subscription.company.email if subscription.company else "—" }}
                                 </div>
+                            </td>
+
+
+                            <!-- BRANCH COUNT -->
+
+                            <td>
+                                <span class="fw-semibold">
+                                    {{ pricing.get("branch_count", 0) }}
+                                </span>
+
+                                <div class="small text-muted">
+                                    {{ "branch" if pricing.get("branch_count", 0) == 1 else "branches" }}
+                                </div>
+                            </td>
+
+
+                            <!-- PRICING TIER -->
+
+                            <td>
+
+                                {% if pricing.get("branch_count", 0) > 2 %}
+
+                                    <span class="badge bg-warning text-dark">
+                                        Doubled
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge bg-success">
+                                        Standard
+                                    </span>
+
+                                {% endif %}
 
                             </td>
 
@@ -523,20 +528,16 @@ Subscription Records | System Admin
                             </td>
 
 
-                            <!-- AMOUNT -->
+                            <!-- HISTORICAL SUBSCRIPTION AMOUNT -->
 
                             <td>
+                                <div class="fw-semibold">
+                                    ₦{{ "{:,.2f}".format(pricing.get("base_amount", 0)|float) }}
+                                </div>
 
-                                {% if subscription.amount %}
-
-                                    ₦{{ "{:,.2f}".format(subscription.amount|float) }}
-
-                                {% else %}
-
-                                    ₦0.00
-
-                                {% endif %}
-
+                                <div class="small text-muted">
+                                    Subscription
+                                </div>
                             </td>
 
 
@@ -544,19 +545,14 @@ Subscription Records | System Admin
 
                             <td>
 
-                                {% if subscription.maintenance_fee and subscription.maintenance_fee > 0 %}
+                                {% if pricing.get("maintenance_fee", 0) > 0 %}
 
                                     <div class="fw-semibold text-warning">
-
-                                        ₦{{ "{:,.2f}".format(subscription.maintenance_fee|float) }}
-
+                                        ₦{{ "{:,.2f}".format(pricing.get("maintenance_fee", 0)|float) }}
                                     </div>
 
                                     <div class="small text-muted">
-
-                                        {{ subscription.maintenance_days }}
-                                        day(s)
-
+                                        {{ subscription.maintenance_days or 0 }} day(s)
                                     </div>
 
                                 {% else %}
@@ -569,52 +565,47 @@ Subscription Records | System Admin
 
                             </td>
 
-                            
+
+                            <!-- TOTAL RECORDED -->
+
+                            <td>
+                                <div class="fw-bold">
+                                    ₦{{ "{:,.2f}".format(pricing.get("total_amount", 0)|float) }}
+                                </div>
+                            </td>
+
+
                             <!-- STATUS -->
 
                             <td>
 
                                 {% if subscription.status == "active" %}
 
-                                    <span class="badge bg-success">
-                                        Active
-                                    </span>
+                                    <span class="badge bg-success">Active</span>
 
                                 {% elif subscription.status == "trial" %}
 
-                                    <span class="badge bg-info">
-                                        Trial
-                                    </span>
+                                    <span class="badge bg-info">Trial</span>
 
                                 {% elif subscription.status == "pending" %}
 
-                                    <span class="badge bg-warning text-dark">
-                                        Pending
-                                    </span>
+                                    <span class="badge bg-warning text-dark">Pending</span>
 
                                 {% elif subscription.status == "expired" %}
 
-                                    <span class="badge bg-danger">
-                                        Expired
-                                    </span>
+                                    <span class="badge bg-danger">Expired</span>
 
                                 {% elif subscription.status == "maintenance" %}
 
-                                    <span class="badge bg-warning text-dark">
-                                        Maintenance
-                                    </span>
+                                    <span class="badge bg-warning text-dark">Maintenance</span>
 
                                 {% elif subscription.status == "failed" %}
 
-                                    <span class="badge bg-danger">
-                                        Failed
-                                    </span>
+                                    <span class="badge bg-danger">Failed</span>
 
                                 {% elif subscription.status == "manually_active" %}
 
-                                    <span class="badge bg-success">
-                                        Manually Active
-                                    </span>
+                                    <span class="badge bg-success">Manually Active</span>
 
                                 {% else %}
 
@@ -633,27 +624,19 @@ Subscription Records | System Admin
 
                                 {% if subscription.payment_status == "paid" %}
 
-                                    <span class="badge bg-success">
-                                        Paid
-                                    </span>
+                                    <span class="badge bg-success">Paid</span>
 
                                 {% elif subscription.payment_status == "pending" %}
 
-                                    <span class="badge bg-warning text-dark">
-                                        Pending
-                                    </span>
+                                    <span class="badge bg-warning text-dark">Pending</span>
 
                                 {% elif subscription.payment_status == "failed" %}
 
-                                    <span class="badge bg-danger">
-                                        Failed
-                                    </span>
+                                    <span class="badge bg-danger">Failed</span>
 
                                 {% elif subscription.payment_status == "not_required" %}
 
-                                    <span class="badge bg-secondary">
-                                        Not Required
-                                    </span>
+                                    <span class="badge bg-secondary">Not Required</span>
 
                                 {% else %}
 
@@ -696,7 +679,6 @@ Subscription Records | System Admin
                                 >
 
                                     <i class="bi bi-eye me-1"></i>
-
                                     View
 
                                 </a>
@@ -708,30 +690,19 @@ Subscription Records | System Admin
                         {% else %}
 
                         <tr>
-
-                            <td
-                                colspan="8"
-                                class="text-center py-5"
-                            >
+                            <td colspan="11" class="text-center py-5">
 
                                 <div class="text-muted">
-
-                                    <i
-                                        class="bi bi-credit-card fs-2 d-block mb-2"
-                                    ></i>
-
+                                    <i class="bi bi-credit-card fs-2 d-block mb-2"></i>
                                     No subscription records found.
-
                                 </div>
 
                             </td>
-
                         </tr>
 
                         {% endfor %}
 
                     </tbody>
-
                 </table>
 
             </div>
