@@ -1,0 +1,791 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Stock Transfer Details
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    {% set status = transfer.status or 'requested' %}
+
+    {% set status_labels = {
+        'draft': 'Draft',
+        'requested': 'Requested',
+        'approved': 'Approved',
+        'in_transit': 'In Transit',
+        'received': 'Received',
+        'rejected': 'Rejected',
+        'cancelled': 'Cancelled'
+    } %}
+
+    {% set status_classes = {
+        'draft': 'bg-secondary-subtle text-secondary',
+        'requested': 'bg-warning-subtle text-warning',
+        'approved': 'bg-primary-subtle text-primary',
+        'in_transit': 'bg-info-subtle text-info',
+        'received': 'bg-success-subtle text-success',
+        'rejected': 'bg-danger-subtle text-danger',
+        'cancelled': 'bg-secondary-subtle text-secondary'
+    } %}
+
+    {% set status_label = status_labels.get(status, status|replace('_', ' ')|title) %}
+    {% set status_class = status_classes.get(status, 'bg-secondary-subtle text-secondary') %}
+
+    {% set is_company_view = company_wide|default(false) %}
+    {% set is_source_branch = current_branch and transfer.source_branch_id == current_branch.id %}
+    {% set is_destination_branch = current_branch and transfer.destination_branch_id == current_branch.id %}
+
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+
+    <div class="page-header mb-4">
+
+        <div>
+
+            <div class="page-eyebrow">
+                INVENTORY MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                Stock Transfer Details
+            </h1>
+
+            <p class="page-subtitle">
+                Track stock movement between branches and manage transfer activities.
+            </p>
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+                    <i class="bi bi-arrow-left-right me-1"></i>
+                    {{ transfer.transfer_number }}
+                </span>
+
+                <span class="badge rounded-pill px-3 py-2 {{ status_class }}">
+                    <i class="bi bi-circle-fill me-1" style="font-size: 7px;"></i>
+                    {{ status_label }}
+                </span>
+
+                {% if is_company_view %}
+                    <span class="badge bg-dark-subtle text-dark rounded-pill px-3 py-2">
+                        Company-Wide View
+                    </span>
+                {% elif current_branch %}
+                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                        {{ current_branch.name }}
+                    </span>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        <div>
+
+            <a
+                href="{{ url_for('inventory.transfers') }}"
+                class="btn btn-light border rounded-pill px-4"
+            >
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Transfers
+            </a>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         TRANSFER STATUS
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                <div>
+
+                    <h5 class="fw-semibold mb-1">
+                        Transfer Progress
+                    </h5>
+
+                    <p class="text-muted small mb-0">
+                        Current status of this stock transfer.
+                    </p>
+
+                </div>
+
+                <span class="badge rounded-pill px-4 py-2 {{ status_class }}">
+                    {{ status_label }}
+                </span>
+
+            </div>
+
+
+            {% if status in ['requested', 'approved', 'in_transit', 'received'] %}
+
+                {% set progress_steps = [
+                    ('requested', 'Requested', 'bi-file-earmark-text'),
+                    ('approved', 'Approved', 'bi-check-circle'),
+                    ('in_transit', 'In Transit', 'bi-truck'),
+                    ('received', 'Received', 'bi-box-seam')
+                ] %}
+
+                {% set progress_index = {
+                    'requested': 0,
+                    'approved': 1,
+                    'in_transit': 2,
+                    'received': 3
+                }.get(status, 0) %}
+
+                <div class="row g-3">
+
+                    {% for step, label, icon_name in progress_steps %}
+
+                        <div class="col-6 col-lg-3">
+
+                            <div class="d-flex align-items-center gap-2">
+
+                                <div
+                                    class="rounded-circle d-flex align-items-center justify-content-center
+                                    {% if loop.index0 <= progress_index %}
+                                        bg-success text-white
+                                    {% else %}
+                                        bg-light text-muted border
+                                    {% endif %}"
+                                    style="width: 42px; height: 42px; min-width: 42px;"
+                                >
+                                    <i class="bi {{ icon_name }}"></i>
+                                </div>
+
+                                <div>
+
+                                    <div class="small fw-semibold">
+                                        {{ label }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        {% if loop.index0 < progress_index %}
+                                            Completed
+                                        {% elif loop.index0 == progress_index %}
+                                            Current stage
+                                        {% else %}
+                                            Pending
+                                        {% endif %}
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% elif status == 'rejected' %}
+
+                <div class="alert alert-danger border-0 mb-0">
+                    <i class="bi bi-x-circle me-2"></i>
+                    This transfer has been rejected.
+                </div>
+
+            {% elif status == 'cancelled' %}
+
+                <div class="alert alert-secondary border-0 mb-0">
+                    <i class="bi bi-slash-circle me-2"></i>
+                    This transfer has been cancelled.
+                </div>
+
+            {% else %}
+
+                <div class="alert alert-warning border-0 mb-0">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Transfer status: {{ status_label }}
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         SOURCE AND DESTINATION
+    ====================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-lg-6">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex align-items-center gap-3 mb-3">
+
+                        <div
+                            class="rounded-3 bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+                            style="width: 48px; height: 48px;"
+                        >
+                            <i class="bi bi-box-arrow-up-right fs-5"></i>
+                        </div>
+
+                        <div>
+
+                            <div class="text-muted small">
+                                Source Branch
+                            </div>
+
+                            <div class="fw-semibold fs-5">
+                                {{ transfer.source_branch.name }}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div class="text-muted small">
+                        Branch releasing the inventory.
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-lg-6">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex align-items-center gap-3 mb-3">
+
+                        <div
+                            class="rounded-3 bg-success-subtle text-success d-flex align-items-center justify-content-center"
+                            style="width: 48px; height: 48px;"
+                        >
+                            <i class="bi bi-box-arrow-in-down-left fs-5"></i>
+                        </div>
+
+                        <div>
+
+                            <div class="text-muted small">
+                                Destination Branch
+                            </div>
+
+                            <div class="fw-semibold fs-5">
+                                {{ transfer.destination_branch.name }}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div class="text-muted small">
+                        Branch receiving the inventory.
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         TRANSFER INFORMATION
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="fw-semibold mb-4">
+                <i class="bi bi-info-circle me-2 text-primary"></i>
+                Transfer Information
+            </h5>
+
+            <div class="row g-4">
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Transfer Reference
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ transfer.transfer_number }}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Transfer Status
+                    </div>
+
+                    <div>
+                        <span class="badge rounded-pill px-3 py-2 {{ status_class }}">
+                            {{ status_label }}
+                        </span>
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Date Created
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ format_company_datetime(transfer.created_at) if transfer.created_at else '—' }}
+                    </div>
+
+                </div>
+
+
+                {% if transfer_creator %}
+
+                    <div class="col-md-4">
+
+                        <div class="text-muted small mb-1">
+                            Created By
+                        </div>
+
+                        <div class="fw-semibold">
+                            {{ transfer_creator.username }}
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+
+                {% if transfer.notes %}
+
+                    <div class="col-12">
+
+                        <div class="text-muted small mb-1">
+                            Transfer Notes
+                        </div>
+
+                        <div class="p-3 bg-secondary text-dark rounded-3">
+                            {{ transfer.notes }}
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         TRANSFER ITEMS
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header  border-0 p-4">
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+                <div>
+
+                    <h5 class="fw-semibold mb-1">
+                        Transfer Items
+                    </h5>
+
+                    <p class="text-muted small mb-0">
+                        Products and quantities included in this transfer.
+                    </p>
+
+                </div>
+
+                <span class="badge bg-secondary text-dark border rounded-pill px-3 py-2">
+                    {{ transfer.items|length }} Items
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead class="table">
+
+                    <tr>
+
+                        <th class="ps-4">Product</th>
+
+                        <th>SKU</th>
+
+                        <th class="text-end">Requested</th>
+
+                        <th class="text-end">Received</th>
+
+                        <th class="text-end pe-4">Remaining</th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for item in transfer.items %}
+
+                        {% set requested = item.quantity or 0 %}
+                        {% set received = item.received_quantity or 0 %}
+                        {% set remaining = requested - received %}
+
+                        <tr>
+
+                            <td class="ps-4">
+
+                                <div class="fw-semibold text-dark">
+                                    {{ item.product.name }}
+                                </div>
+
+                                {% if item.notes %}
+                                    <small class="text-muted">
+                                        {{ item.notes }}
+                                    </small>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+                                <code>
+                                    {{ item.product.sku or '—' }}
+                                </code>
+                            </td>
+
+
+                            <td class="text-end text-muted">
+                                {{ "{:,.2f}".format(requested) }}
+                            </td>
+
+
+                            <td class="text-end">
+
+                                <span class="text-primary fw-semibold">
+                                    {{ "{:,.2f}".format(received) }}
+                                </span>
+
+                            </td>
+
+
+                            <td class="text-end pe-4">
+
+                                <span class="fw-semibold
+                                    {% if remaining > 0 %}
+                                        text-warning
+                                    {% else %}
+                                        text-primary
+                                    {% endif %}
+                                ">
+                                    {{ "{:,.2f}".format(remaining) }}
+                                </span>
+
+                            </td>
+
+                        </tr>
+
+                    {% else %}
+
+                        <tr>
+
+                            <td colspan="5" class="text-center py-5">
+
+                                <i class="bi bi-box-seam fs-2 text-muted"></i>
+
+                                <div class="fw-semibold mt-2">
+                                    No transfer items found
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- =====================================================
+         TRANSFER ACTIONS
+    ====================================================== -->
+
+    {% if not is_company_view %}
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body p-4">
+
+                <h5 class="fw-semibold mb-3">
+                    <i class="bi bi-gear me-2 text-primary"></i>
+                    Transfer Actions
+                </h5>
+
+
+                {% if not current_branch %}
+
+                    <div class="alert alert-warning border-0 mb-0">
+                        Please select a branch to manage this transfer.
+                    </div>
+
+                {% else %}
+
+                    <div class="d-flex flex-wrap gap-2">
+
+
+                        <!-- APPROVE AND REJECT -->
+
+                        {% if status == 'requested' and is_source_branch %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('inventory.approve_transfer', transfer_id=transfer.id) }}"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-success rounded-pill px-4"
+                                    onclick="return confirm('Approve this stock transfer?');"
+                                >
+                                    <i class="bi bi-check-circle me-2"></i>
+                                    Approve Transfer
+                                </button>
+
+                            </form>
+
+                        {% endif %}
+
+
+                        {% if status == 'requested' and is_destination_branch %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('inventory.reject_transfer', transfer_id=transfer.id) }}"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-outline-danger rounded-pill px-4"
+                                    onclick="return confirm('Reject this stock transfer?');"
+                                >
+                                    <i class="bi bi-x-circle me-2"></i>
+                                    Reject Transfer
+                                </button>
+
+                            </form>
+
+                        {% endif %}
+
+
+                        <!-- DISPATCH -->
+
+                        {% if status == 'approved' and is_source_branch %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('inventory.dispatch_transfer', transfer_id=transfer.id) }}"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-primary rounded-pill px-4"
+                                    onclick="return confirm('Dispatch this transfer and deduct stock from the source branch?');"
+                                >
+                                    <i class="bi bi-truck me-2"></i>
+                                    Dispatch Transfer
+                                </button>
+
+                            </form>
+
+                        {% endif %}
+
+
+                        <!-- RECEIVE STOCK -->
+
+                        {% if status == 'in_transit' and is_destination_branch %}
+
+                            <a
+                                href="{{ url_for('inventory.receive_transfer', transfer_id=transfer.id) }}"
+                                class="btn btn-success rounded-pill px-4"
+                            >
+                                <i class="bi bi-box-arrow-in-down me-2"></i>
+                                Receive Stock
+                            </a>
+
+                        {% endif %}
+
+
+                        <!-- CANCEL -->
+
+                        {% if status in ['requested', 'approved'] and is_source_branch %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('inventory.cancel_transfer', transfer_id=transfer.id) }}"
+                            >
+
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-outline-danger rounded-pill px-4"
+                                    onclick="return confirm('Cancel this stock transfer?');"
+                                >
+                                    <i class="bi bi-x-octagon me-2"></i>
+                                    Cancel Transfer
+                                </button>
+
+                            </form>
+
+                        {% endif %}
+
+                    </div>
+
+
+                    <!-- ACTION GUIDANCE -->
+
+                    {% if status == 'requested' and is_source_branch %}
+
+                        <div class="alert alert-info border-0 mt-3 mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Review this request and approve it before dispatching the stock.
+                        </div>
+
+                    {% elif status == 'requested' and is_destination_branch %}
+
+                        <div class="alert alert-warning border-0 mt-3 mb-0">
+                            <i class="bi bi-hourglass-split me-2"></i>
+                            This transfer is awaiting approval from the source branch.
+                        </div>
+
+                    {% elif status == 'approved' and is_source_branch %}
+
+                        <div class="alert alert-info border-0 mt-3 mb-0">
+                            <i class="bi bi-truck me-2"></i>
+                            This transfer has been approved. Dispatch the stock when it is ready to leave this branch.
+                        </div>
+
+                    {% elif status == 'approved' and is_destination_branch %}
+
+                        <div class="alert alert-info border-0 mt-3 mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            The source branch is preparing to dispatch this transfer.
+                        </div>
+
+                    {% elif status == 'in_transit' and is_destination_branch %}
+
+                        <div class="alert alert-success border-0 mt-3 mb-0">
+                            <i class="bi bi-box-arrow-in-down me-2"></i>
+                            Stock is in transit. Confirm the quantities received using the Receive Stock button above.
+                        </div>
+
+                    {% elif status == 'in_transit' and is_source_branch %}
+
+                        <div class="alert alert-info border-0 mt-3 mb-0">
+                            <i class="bi bi-truck me-2"></i>
+                            This transfer has been dispatched and is awaiting receipt by the destination branch.
+                        </div>
+
+                    {% elif status == 'received' %}
+
+                        <div class="alert alert-success border-0 mt-3 mb-0">
+                            <i class="bi bi-check-circle me-2"></i>
+                            This transfer has been fully received.
+                        </div>
+
+                    {% elif status == 'rejected' %}
+
+                        <div class="alert alert-danger border-0 mt-3 mb-0">
+                            <i class="bi bi-x-circle me-2"></i>
+                            This transfer was rejected.
+                        </div>
+
+                    {% elif status == 'cancelled' %}
+
+                        <div class="alert alert-secondary border-0 mt-3 mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            This transfer has been cancelled.
+                        </div>
+
+                    {% endif %}
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    {% else %}
+
+        <div class="alert alert-info border-0 rounded-3">
+            <i class="bi bi-eye me-2"></i>
+            You are viewing this transfer in Company-Wide View. Select the source or destination branch to perform transfer actions.
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

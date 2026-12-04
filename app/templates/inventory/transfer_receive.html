@@ -1,0 +1,256 @@
+
+{% extends "base.html" %}
+
+{% block title %}Receive Stock Transfer | BizTrace IMS{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- PAGE HEADER -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+            <h3 class="fw-bold mb-1">
+                <i class="bi bi-box-arrow-in-down me-2"></i>
+                Receive Stock Transfer
+            </h3>
+
+            <p class="text-muted mb-0">
+                Confirm the quantities delivered to your branch.
+            </p>
+        </div>
+
+        <a href="{{ url_for(
+            'inventory.transfer_detail',
+            transfer_id=transfer.id
+        ) }}"
+           class="btn btn-light border rounded-pill">
+
+            <i class="bi bi-arrow-left me-2"></i>
+            Back to Transfer
+
+        </a>
+
+    </div>
+
+
+    <!-- TRANSFER INFORMATION -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <small class="text-muted d-block">
+                        Transfer Number
+                    </small>
+
+                    <strong>
+                        {{ transfer.transfer_number }}
+                    </strong>
+                </div>
+
+                <div class="col-md-4">
+                    <small class="text-muted d-block">
+                        Source Branch
+                    </small>
+
+                    <strong>
+                        {{ transfer.source_branch.name }}
+                    </strong>
+                </div>
+
+                <div class="col-md-4">
+                    <small class="text-muted d-block">
+                        Destination Branch
+                    </small>
+
+                    <strong>
+                        {{ transfer.destination_branch.name }}
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- RECEIVING FORM -->
+    <form method="POST"
+          action="{{ url_for(
+              'inventory.receive_transfer',
+              transfer_id=transfer.id
+          ) }}">
+
+        {{ form.hidden_tag() }}
+
+        <div class="card border-0 shadow-sm rounded-4">
+
+            <div class="card-header bg-white border-0 py-3">
+
+                <h5 class="fw-bold mb-0">
+                    Delivered Products
+                </h5>
+
+                <small class="text-muted">
+                    Enter the actual quantity received for each product.
+                    Enter zero for products not delivered yet.
+                </small>
+
+            </div>
+
+
+            <div class="card-body p-0">
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th class="ps-4">Product</th>
+                                <th>Expected Quantity</th>
+                                <th>Previously Received</th>
+                                <th>Remaining</th>
+                                <th style="min-width: 170px;">
+                                    Receive Now
+                                </th>
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            {% for entry in form.items %}
+
+                                {% set transfer_item = namespace(item=None) %}
+
+                                {% for item in transfer.items %}
+                                    {% if item.id == entry.form.item_id.data %}
+                                        {% set transfer_item.item = item %}
+                                    {% endif %}
+                                {% endfor %}
+
+                                {% if transfer_item.item %}
+
+                                    {% set expected = transfer_item.item.quantity or 0 %}
+                                    {% set received = transfer_item.item.received_quantity or 0 %}
+                                    {% set remaining = expected - received %}
+
+                                    <tr>
+
+                                        <td class="ps-4">
+
+                                            <div class="fw-semibold">
+                                                {{ transfer_item.item.product.name }}
+                                            </div>
+
+                                            <small class="text-muted">
+                                                {{ transfer_item.item.product.unit or 'Unit' }}
+                                            </small>
+
+                                            {{ entry.form.item_id(
+                                                type="hidden"
+                                            ) }}
+
+                                        </td>
+
+
+                                        <td>
+                                            {{ "%.3f"|format(expected|float) }}
+                                        </td>
+
+
+                                        <td>
+                                            {{ "%.3f"|format(received|float) }}
+                                        </td>
+
+
+                                        <td>
+                                            <span class="fw-semibold text-primary">
+                                                {{ "%.3f"|format(remaining|float) }}
+                                            </span>
+                                        </td>
+
+
+                                        <td>
+
+                                            {{ entry.form.quantity(
+                                                class="form-control receive-quantity",
+                                                min="0",
+                                                max=remaining,
+                                                step="0.001",
+                                                required="required"
+                                            ) }}
+
+                                            {% for error in entry.form.quantity.errors %}
+                                                <small class="text-danger">
+                                                    {{ error }}
+                                                </small>
+                                            {% endfor %}
+
+                                        </td>
+
+                                    </tr>
+
+                                {% endif %}
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+
+            <!-- RECEIVING NOTES -->
+            <div class="card-body border-top">
+
+                <label class="form-label fw-semibold">
+                    Receiving Notes
+                </label>
+
+                {{ form.notes(
+                    class="form-control",
+                    rows="3",
+                    placeholder="Optional: damaged items, shortages, delivery observations..."
+                ) }}
+
+            </div>
+
+
+            <!-- FOOTER -->
+            <div class="card-footer bg-white border-0 p-3">
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+
+                    <div class="text-muted small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Only the quantities entered will be added to destination stock.
+                    </div>
+
+                    {{ form.submit(
+                        class="btn btn-primary rounded-pill px-4",
+                        value="Confirm Received Stock"
+                    ) }}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

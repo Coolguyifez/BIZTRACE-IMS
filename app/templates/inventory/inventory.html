@@ -25,10 +25,28 @@ Inventory
             <p class="page-subtitle">
                 Monitor stock levels, reserved quantities, inventory value
                 and stock movements.
+
+                {% if company_wide %}
+                    <span class="badge text-bg-info ms-2">
+                        Company-Wide View
+                    </span>
+                {% elif current_branch %}
+                    <span class="badge text-bg-primary ms-2">
+                        {{ current_branch.name }}
+                    </span>
+                {% endif %}
             </p>
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+
+            <a
+                href="{{ url_for('inventory.transfers') }}"
+                class="btn btn-light border rounded-pill"
+            >
+                <i class="bi bi-arrow-left-right me-2"></i>
+                Stock Transfers
+            </a>
 
             <a
                 href="{{ url_for('inventory.history') }}"
@@ -38,25 +56,40 @@ Inventory
                 History
             </a>
 
-            <a
-                href="{{ url_for('inventory.reserve_stock') }}"
-                class="btn btn-light border rounded-pill"
-            >
-                <i class="bi bi-bookmark-check me-2"></i>
-                Reserve Stock
-            </a>
+            {% if not company_wide %}
 
-            <a
-                href="{{ url_for('inventory.adjust_stock') }}"
-                class="btn btn-primary rounded-pill px-4"
-            >
-                <i class="bi bi-sliders me-1"></i>
-                Adjust Stock
-            </a>
+                <a
+                    href="{{ url_for('inventory.reserve_stock') }}"
+                    class="btn btn-light border rounded-pill"
+                >
+                    <i class="bi bi-bookmark-check me-2"></i>
+                    Reserve Stock
+                </a>
+
+                <a
+                    href="{{ url_for('inventory.adjust_stock') }}"
+                    class="btn btn-primary rounded-pill px-4"
+                >
+                    <i class="bi bi-sliders me-1"></i>
+                    Adjust Stock
+                </a>
+
+            {% endif %}
 
         </div>
 
     </div>
+
+
+    {% if company_wide %}
+
+        <div class="alert alert-info border-0 shadow-sm mb-4">
+            <i class="bi bi-info-circle me-2"></i>
+            You are viewing aggregated inventory across all branches.
+            Select a specific branch to adjust stock or manage reservations.
+        </div>
+
+    {% endif %}
 
 
     <!-- =====================================================
@@ -68,9 +101,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -90,9 +121,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -102,9 +131,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -124,9 +151,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -136,9 +161,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -163,9 +186,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -175,9 +196,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -197,9 +216,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -209,9 +226,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-4">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -238,9 +253,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -250,9 +263,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-4">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -276,9 +287,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -288,9 +297,7 @@ Inventory
         <div class="col-12 col-sm-6 col-xl-4">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
@@ -314,9 +321,7 @@ Inventory
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -503,6 +508,12 @@ Inventory
                                 Product
                             </th>
 
+                            {% if company_wide %}
+                                <th>
+                                    Branch
+                                </th>
+                            {% endif %}
+
                             <th>
                                 SKU
                             </th>
@@ -548,10 +559,11 @@ Inventory
 
                     {% for product in products %}
 
-                        {% set physical = product.quantity or 0 %}
-                        {% set reserved = product.reserved_quantity or 0 %}
-                        {% set available = product.available_quantity or 0 %}
-                        {% set stock_value = physical * (product.purchase_price or 0) %}
+                        {% set physical = product.display_quantity %}
+                        {% set reserved = product.display_reserved_quantity %}
+                        {% set available = product.display_available_quantity %}
+                        {% set minimum_stock = product.display_minimum_stock %}
+                        {% set stock_value = product.display_stock_value %}
 
                         <tr>
 
@@ -562,10 +574,10 @@ Inventory
                                     {{ product.name }}
                                 </div>
 
-                                {% if product.barcode %}
+                                {% if product.display_barcode and product.display_barcode != "—" %}
 
                                     <small class="text-muted">
-                                        {{ product.barcode }}
+                                        {{ product.display_barcode }}
                                     </small>
 
                                 {% endif %}
@@ -573,11 +585,35 @@ Inventory
                             </td>
 
 
+                            {% if company_wide %}
+
+                                <!-- BRANCH -->
+                                <td>
+
+                                    {% if product.display_branch_name %}
+
+                                        <span class="badge text-bg-light border">
+                                            {{ product.display_branch_name }}
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Unassigned
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            {% endif %}
+
+
                             <!-- SKU -->
                             <td>
 
                                 <code>
-                                    {{ product.sku }}
+                                    {{ product.display_sku }}
                                 </code>
 
                             </td>
@@ -673,7 +709,7 @@ Inventory
                             <td>
 
                                 <span class="text-dark">
-                                    {{ "{:,.1f}".format(product.minimum_stock or 0) }}
+                                    {{ "{:,.1f}".format(minimum_stock) }}
                                 </span>
 
                             </td>
@@ -701,7 +737,7 @@ Inventory
                                         Out of Stock
                                     </span>
 
-                                {% elif product.is_low_stock %}
+                                {% elif product.display_is_low_stock %}
 
                                     <span class="badge text-bg-warning">
                                         Low Stock
@@ -757,36 +793,40 @@ Inventory
                                         </li>
 
 
-                                        <!-- ADJUST -->
-                                        <li>
+                                        {% if not company_wide %}
 
-                                            <a
-                                                href="{{ url_for(
-                                                    'inventory.adjust_stock'
-                                                ) }}?product={{ product.id }}"
-                                                class="dropdown-item"
-                                            >
-                                                <i class="bi bi-sliders me-2"></i>
-                                                Adjust Stock
-                                            </a>
+                                            <!-- ADJUST -->
+                                            <li>
 
-                                        </li>
+                                                <a
+                                                    href="{{ url_for(
+                                                        'inventory.adjust_stock'
+                                                    ) }}?product={{ product.id }}"
+                                                    class="dropdown-item"
+                                                >
+                                                    <i class="bi bi-sliders me-2"></i>
+                                                    Adjust Stock
+                                                </a>
+
+                                            </li>
 
 
-                                        <!-- RESERVE -->
-                                        <li>
+                                            <!-- RESERVE -->
+                                            <li>
 
-                                            <a
-                                                href="{{ url_for(
-                                                    'inventory.reserve_stock'
-                                                ) }}?product={{ product.id }}"
-                                                class="dropdown-item"
-                                            >
-                                                <i class="bi bi-bookmark-check me-2"></i>
-                                                Reserve Stock
-                                            </a>
+                                                <a
+                                                    href="{{ url_for(
+                                                        'inventory.reserve_stock'
+                                                    ) }}?product={{ product.id }}"
+                                                    class="dropdown-item"
+                                                >
+                                                    <i class="bi bi-bookmark-check me-2"></i>
+                                                    Reserve Stock
+                                                </a>
 
-                                        </li>
+                                            </li>
+
+                                        {% endif %}
 
                                     </ul>
 
@@ -801,7 +841,7 @@ Inventory
                         <tr>
 
                             <td
-                                colspan="10"
+                                colspan="{{ 11 if company_wide else 10 }}"
                                 class="text-center"
                             >
 
@@ -816,8 +856,7 @@ Inventory
                                     </h5>
 
                                     <p class="text-muted mb-0">
-                                        No products match your current
-                                        filters.
+                                        No products match your current filters.
                                     </p>
 
                                 </div>

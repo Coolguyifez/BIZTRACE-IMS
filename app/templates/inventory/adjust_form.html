@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -8,242 +9,228 @@
 
 <div class="container-fluid px-0">
 
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
 
-<!-- =====================================================
-     PAGE HEADER
-====================================================== -->
+    <div class="page-header mb-4">
 
-<div class="page-header mb-4">
+        <div>
 
-    <div>
+            <div class="page-eyebrow">
+                INVENTORY MANAGEMENT
+            </div>
 
-        <div class="page-eyebrow">
-            INVENTORY MANAGEMENT
+            <h1 class="page-title">
+                {{ title }}
+            </h1>
+
+            <p class="page-subtitle">
+                Adjust physical stock for the selected branch while
+                maintaining an accurate inventory movement history.
+            </p>
+
+            {% if current_branch %}
+                <div class="mt-3">
+                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+                        <i class="bi bi-shop me-1"></i>
+                        {{ current_branch.name }}
+                    </span>
+                </div>
+            {% endif %}
+
         </div>
 
-        <h1 class="page-title">
-            {{ title }}
-        </h1>
+        <div>
 
-        <p class="page-subtitle">
-            Update physical stock while keeping a complete inventory
-            movement history.
-        </p>
+            <a
+                href="{{ url_for('inventory.inventory') }}"
+                class="btn btn-light border rounded-pill px-4"
+            >
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Inventory
+            </a>
 
-    </div>
-
-    <div>
-
-        <a
-            href="{{ url_for('inventory.inventory') }}"
-            class="btn btn-light border rounded-pill px-4"
-        >
-            <i class="bi bi-arrow-left me-2"></i>
-            Back to Inventory
-        </a>
+        </div>
 
     </div>
 
-</div>
+
+    <!-- =====================================================
+         FORM
+    ====================================================== -->
+
+    <div class="row justify-content-center">
+
+        <div class="col-xl-8 col-lg-10">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-4 p-lg-5">
+
+                    <form method="POST" novalidate>
+
+                        {{ form.hidden_tag() }}
+
+                        <!-- PRODUCT -->
+
+                        <div class="mb-4">
+
+                            {{ form.product_id.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ form.product_id(
+                                class="form-select"
+                            ) }}
+
+                            {% for error in form.product_id.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+
+                        </div>
 
 
-<!-- =====================================================
-     FORM
-====================================================== -->
+                        <!-- ADJUSTMENT TYPE -->
 
-<div class="row justify-content-center">
+                        <div class="mb-4">
 
-    <div class="col-xl-8 col-lg-10">
+                            {{ form.adjustment_type.label(
+                                class="form-label fw-semibold"
+                            ) }}
 
-        <div class="card border-0 shadow-sm">
+                            {{ form.adjustment_type(
+                                class="form-select",
+                                id="adjustmentType"
+                            ) }}
 
-            <div class="card-body p-4 p-lg-5">
-
-                <form
-                    method="POST"
-                    novalidate
-                >
-
-                    {{ form.hidden_tag() }}
-
-
-                    <!-- =================================================
-                         PRODUCT
-                    ================================================== -->
-
-                    <div class="mb-4">
-
-                        {{ form.product_id.label(
-                            class="form-label fw-semibold"
-                        ) }}
-
-                        {{ form.product_id(
-                            class="form-select"
-                        ) }}
-
-                        {% for error in form.product_id.errors %}
-
-                            <div class="text-danger small mt-1">
-                                <i class="bi bi-exclamation-circle me-1"></i>
-                                {{ error }}
+                            <div
+                                id="adjustmentHelp"
+                                class="form-text text-muted mt-2"
+                            >
+                                Select how you want to change the physical stock quantity.
                             </div>
 
-                        {% endfor %}
+                            {% for error in form.adjustment_type.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
 
-                    </div>
+                        </div>
 
 
-                    <!-- =================================================
-                         ADJUSTMENT TYPE
-                    ================================================== -->
+                        <!-- QUANTITY -->
 
-                    <div class="mb-4">
+                        <div class="mb-4">
 
-                        {{ form.adjustment_type.label(
-                            class="form-label fw-semibold"
-                        ) }}
+                            {{ form.quantity.label(
+                                class="form-label fw-semibold"
+                            ) }}
 
-                        {{ form.adjustment_type(
-                            class="form-select",
-                            id="adjustmentType"
-                        ) }}
+                            {{ form.quantity(
+                                class="form-control",
+                                min="0.001",
+                                step="0.001",
+                                placeholder="Enter quantity",
+                                inputmode="decimal"
+                            ) }}
+
+                            <div class="form-text text-muted">
+                                Enter a quantity greater than zero.
+                                Up to three decimal places are supported.
+                            </div>
+
+                            {% for error in form.quantity.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+
+                        <!-- NOTES -->
+
+                        <div class="mb-4">
+
+                            {{ form.notes.label(
+                                class="form-label fw-semibold"
+                            ) }}
+
+                            {{ form.notes(
+                                class="form-control",
+                                rows="4",
+                                placeholder="Why is this stock being adjusted?"
+                            ) }}
+
+                            <div class="form-text text-muted">
+                                Provide a reason such as stock count correction,
+                                damaged goods, missing stock, or opening balance correction.
+                            </div>
+
+                            {% for error in form.notes.errors %}
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+
+                        <!-- STOCK PROTECTION NOTICE -->
 
                         <div
-                            id="adjustmentHelp"
-                            class="form-text text-muted mt-2"
+                            class="alert alert-info border-0 rounded-4 d-flex gap-3 align-items-start mb-4"
+                            role="alert"
                         >
-                            Select how you want to change the physical
-                            stock quantity.
-                        </div>
 
-                        {% for error in form.adjustment_type.errors %}
+                            <i class="bi bi-shield-check fs-5"></i>
 
-                            <div class="text-danger small mt-1">
-                                <i class="bi bi-exclamation-circle me-1"></i>
-                                {{ error }}
-                            </div>
+                            <div>
 
-                        {% endfor %}
+                                <div class="fw-semibold mb-1">
+                                    Reserved stock protection
+                                </div>
 
-                    </div>
+                                <div class="small">
+                                    Reserved quantities are protected.
+                                    You cannot decrease physical stock below
+                                    the quantity already reserved for customers
+                                    or other business operations.
+                                </div>
 
-
-                    <!-- =================================================
-                         QUANTITY
-                    ================================================== -->
-
-                    <div class="mb-4">
-
-                        {{ form.quantity.label(
-                            class="form-label fw-semibold"
-                        ) }}
-
-                        {{ form.quantity(
-                            class="form-control",
-                            min="0.001",
-                            step="0.001",
-                            placeholder="Enter quantity"
-                        ) }}
-
-                        <div class="form-text text-muted">
-                            Quantity must be greater than zero.
-                        </div>
-
-                        {% for error in form.quantity.errors %}
-
-                            <div class="text-danger small mt-1">
-                                <i class="bi bi-exclamation-circle me-1"></i>
-                                {{ error }}
-                            </div>
-
-                        {% endfor %}
-
-                    </div>
-
-
-                    <!-- =================================================
-                         NOTES
-                    ================================================== -->
-
-                    <div class="mb-4">
-
-                        {{ form.notes.label(
-                            class="form-label fw-semibold"
-                        ) }}
-
-                        {{ form.notes(
-                            class="form-control",
-                            rows="4",
-                            placeholder="Why is this stock being adjusted?"
-                        ) }}
-
-                        <div class="form-text text-muted">
-                            Adding a reason makes future inventory
-                            history easier to audit.
-                        </div>
-
-                        {% for error in form.notes.errors %}
-
-                            <div class="text-danger small mt-1">
-                                <i class="bi bi-exclamation-circle me-1"></i>
-                                {{ error }}
-                            </div>
-
-                        {% endfor %}
-
-                    </div>
-
-
-                    <!-- =================================================
-                         STOCK RULE NOTICE
-                    ================================================== -->
-
-                    <div
-                        class="alert alert-info border-0 rounded-4 d-flex gap-3 align-items-start mb-4"
-                        role="alert"
-                    >
-
-                        <i class="bi bi-info-circle fs-5"></i>
-
-                        <div>
-
-                            <div class="fw-semibold mb-1">
-                                Inventory protection
-                            </div>
-
-                            <div class="small">
-                                Stock that has already been reserved
-                                cannot be removed or overwritten below
-                                the reserved quantity.
                             </div>
 
                         </div>
 
-                    </div>
 
+                        <!-- ACTIONS -->
 
-                    <!-- =================================================
-                         ACTIONS
-                    ================================================== -->
+                        <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
 
-                    <div
-                        class="d-flex flex-column flex-sm-row justify-content-end gap-2"
-                    >
+                            <a
+                                href="{{ url_for('inventory.inventory') }}"
+                                class="btn btn-light rounded-pill px-4 border"
+                            >
+                                Cancel
+                            </a>
 
-                        <a
-                            href="{{ url_for('inventory.inventory') }}"
-                            class="btn btn-light rounded-pill px-4 border"
-                        >
-                            Cancel
-                        </a>
+                            {{ form.submit(
+                                class="btn btn-primary rounded-pill px-4"
+                            ) }}
 
-                        {{ form.submit(
-                            class="btn btn-primary rounded-pill px-4"
-                        ) }}
+                        </div>
 
-                    </div>
+                    </form>
 
-                </form>
+                </div>
 
             </div>
 
@@ -253,8 +240,6 @@
 
 </div>
 
-
-</div>
 
 <!-- =====================================================
      ADJUSTMENT TYPE HELPER
@@ -281,7 +266,7 @@ document.addEventListener("DOMContentLoaded", function () {
             case "increase":
 
                 adjustmentHelp.innerHTML =
-                    '<i class="bi bi-plus-circle me-1"></i>' +
+                    '<i class="bi bi-plus-circle me-1 text-success"></i>' +
                     'The quantity entered will be added to the current physical stock.';
 
                 break;
@@ -289,7 +274,7 @@ document.addEventListener("DOMContentLoaded", function () {
             case "decrease":
 
                 adjustmentHelp.innerHTML =
-                    '<i class="bi bi-dash-circle me-1"></i>' +
+                    '<i class="bi bi-dash-circle me-1 text-danger"></i>' +
                     'The quantity entered will be removed from physical stock. ' +
                     'Reserved stock cannot be removed.';
 
@@ -298,7 +283,7 @@ document.addEventListener("DOMContentLoaded", function () {
             case "set":
 
                 adjustmentHelp.innerHTML =
-                    '<i class="bi bi-arrow-repeat me-1"></i>' +
+                    '<i class="bi bi-arrow-repeat me-1 text-primary"></i>' +
                     'The quantity entered will become the new physical stock level. ' +
                     'It cannot be lower than the reserved quantity.';
 
@@ -306,7 +291,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             default:
 
-                adjustmentHelp.innerHTML =
+                adjustmentHelp.textContent =
                     'Select how you want to change the physical stock quantity.';
 
         }

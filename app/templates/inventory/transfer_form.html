@@ -1,0 +1,426 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Create Stock Transfer
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <!-- =====================================================
+         PAGE HEADER
+    ====================================================== -->
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">
+                INVENTORY MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                Create Stock Transfer
+            </h1>
+
+            <p class="page-subtitle">
+                Transfer products from your current branch to another branch.
+            </p>
+        </div>
+
+        <a
+            href="{{ url_for('inventory.transfers') }}"
+            class="btn btn-light border rounded-pill"
+        >
+            <i class="bi bi-arrow-left me-2"></i>
+            Back to Transfers
+        </a>
+
+    </div>
+
+
+    <!-- =====================================================
+         TRANSFER INFORMATION
+    ====================================================== -->
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header py-3">
+            <h5 class="mb-0">
+                <i class="bi bi-arrow-left-right me-2"></i>
+                Transfer Information
+            </h5>
+        </div>
+
+        <div class="card-body">
+
+            <form
+                method="POST"
+                action="{{ url_for('inventory.create_transfer') }}"
+            >
+
+                {{ form.hidden_tag() }}
+
+                <div class="row g-4">
+
+                    <!-- SOURCE BRANCH -->
+                    <div class="col-md-6">
+
+                        <label class="form-label">
+                            Source Branch
+                        </label>
+
+                        <input
+                            type="text"
+                            class="form-control"
+                            value="{{ current_branch.name if current_branch else 'Current Branch' }}"
+                            readonly
+                        >
+
+                        <small class="text-muted">
+                            Stock will be deducted from this branch when dispatched.
+                        </small>
+
+                    </div>
+
+
+                    <!-- DESTINATION BRANCH -->
+                    <div class="col-md-6">
+
+                        <label class="form-label">
+                            Destination Branch
+                        </label>
+
+                        {{ form.destination_branch_id(
+                            class="form-select"
+                        ) }}
+
+                        {% for error in form.destination_branch_id.errors %}
+
+                            <div class="text-danger small mt-1">
+                                {{ error }}
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <hr class="my-4">
+
+
+                <!-- =================================================
+                     TRANSFER ITEMS
+                ================================================== -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+
+                    <div>
+                        <h5 class="mb-1">
+                            Transfer Items
+                        </h5>
+
+                        <small class="text-muted">
+                            Select products and specify transfer quantities.
+                        </small>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary rounded-pill"
+                        id="addTransferItem"
+                    >
+                        <i class="bi bi-plus-lg me-1"></i>
+                        Add Item
+                    </button>
+
+                </div>
+
+
+                <div id="transferItemsContainer">
+
+                    {% for item_form in form.items %}
+
+                        <div class="transfer-item border rounded-3 p-3 mb-3">
+
+                            <div class="row g-3 align-items-end">
+
+                                <!-- PRODUCT -->
+                                <div class="col-md-7">
+
+                                    <label class="form-label">
+                                        Product
+                                    </label>
+
+                                    {{ item_form.form.product_id(
+                                        class="form-select",
+                                        required=True
+                                    ) }}
+
+                                    {% for error in item_form.form.product_id.errors %}
+
+                                        <div class="text-danger small mt-1">
+                                            {{ error }}
+                                        </div>
+
+                                    {% endfor %}
+
+                                </div>
+
+
+                                <!-- QUANTITY -->
+                                <div class="col-md-4">
+
+                                    <label class="form-label">
+                                        Transfer Quantity
+                                    </label>
+
+                                    {{ item_form.form.quantity(
+                                        class="form-control",
+                                        min="0.001",
+                                        step="0.001",
+                                        placeholder="0.000",
+                                        required=True
+                                    ) }}
+
+                                    {% for error in item_form.form.quantity.errors %}
+
+                                        <div class="text-danger small mt-1">
+                                            {{ error }}
+                                        </div>
+
+                                    {% endfor %}
+
+                                </div>
+
+
+                                <!-- REMOVE -->
+                                <div class="col-md-1">
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-danger remove-transfer-item w-100"
+                                        title="Remove item"
+                                    >
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- =================================================
+                     TRANSFER NOTES
+                ================================================== -->
+                <div class="mt-4">
+
+                    <label class="form-label">
+                        Transfer Notes
+                    </label>
+
+                    {{ form.notes(
+                        class="form-control",
+                        rows="3",
+                        placeholder="Optional notes or reason for this transfer..."
+                    ) }}
+
+                    {% for error in form.notes.errors %}
+
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- =================================================
+                     ACTIONS
+                ================================================== -->
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+
+                    <a
+                        href="{{ url_for('inventory.transfers') }}"
+                        class="btn btn-light border rounded-pill px-4"
+                    >
+                        Cancel
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary rounded-pill px-4"
+                    >
+                        <i class="bi bi-check2-circle me-2"></i>
+                        Create Transfer
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- =========================================================
+     DYNAMIC TRANSFER ITEMS
+========================================================= -->
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const container = document.getElementById(
+        "transferItemsContainer"
+    );
+
+    const addButton = document.getElementById(
+        "addTransferItem"
+    );
+
+    if (!container || !addButton) {
+        return;
+    }
+
+    function updateIndexes() {
+
+        const rows = container.querySelectorAll(
+            ".transfer-item"
+        );
+
+        rows.forEach(function (row, index) {
+
+            row.querySelectorAll(
+                "select, input"
+            ).forEach(function (field) {
+
+                if (field.name) {
+
+                    field.name = field.name.replace(
+                        /items-\d+-/,
+                        "items-" + index + "-"
+                    );
+
+                }
+
+                if (field.id) {
+
+                    field.id = field.id.replace(
+                        /items-\d+-/,
+                        "items-" + index + "-"
+                    );
+
+                }
+
+            });
+
+        });
+
+    }
+
+
+    function addItem() {
+
+        const rows = container.querySelectorAll(
+            ".transfer-item"
+        );
+
+        if (rows.length >= 100) {
+
+            alert(
+                "You cannot add more than 100 transfer items."
+            );
+
+            return;
+        }
+
+        const firstRow = rows[0];
+
+        if (!firstRow) {
+            return;
+        }
+
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.querySelectorAll(
+            "select, input"
+        ).forEach(function (field) {
+
+            field.value = "";
+
+            field.classList.remove(
+                "is-invalid"
+            );
+
+        });
+
+        newRow.querySelectorAll(
+            ".text-danger"
+        ).forEach(function (error) {
+
+            error.remove();
+
+        });
+
+        container.appendChild(newRow);
+
+        updateIndexes();
+
+    }
+
+
+    addButton.addEventListener(
+        "click",
+        addItem
+    );
+
+
+    container.addEventListener(
+        "click",
+        function (event) {
+
+            const removeButton = event.target.closest(
+                ".remove-transfer-item"
+            );
+
+            if (!removeButton) {
+                return;
+            }
+
+            const rows = container.querySelectorAll(
+                ".transfer-item"
+            );
+
+            if (rows.length <= 1) {
+
+                alert(
+                    "At least one transfer item is required."
+                );
+
+                return;
+            }
+
+            removeButton.closest(
+                ".transfer-item"
+            ).remove();
+
+            updateIndexes();
+
+        }
+    );
+
+});
+
+</script>
+
+{% endblock %}

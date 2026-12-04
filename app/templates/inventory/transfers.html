@@ -1,0 +1,358 @@
+
+{% extends "base.html" %}
+
+{% block title %}Stock Transfers | BizTrace IMS{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- PAGE HEADER -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+            <h3 class="fw-bold mb-1">
+                <i class="bi bi-arrow-left-right me-2"></i>
+                Stock Transfers
+            </h3>
+
+            <p class="text-muted mb-0">
+                Monitor and manage stock movements between branches.
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a href="{{ url_for('inventory.inventory') }}"
+               class="btn btn-light border rounded-pill">
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Inventory
+            </a>
+
+            {% if session.get('active_view', 'branch') != 'company' %}
+                <a href="{{ url_for('inventory.create_transfer') }}"
+                   class="btn btn-primary rounded-pill">
+                    <i class="bi bi-plus-circle me-2"></i>
+                    New Transfer
+                </a>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- STATUS FILTER -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body">
+
+            <form method="GET"
+                  action="{{ url_for('inventory.transfers') }}"
+                  class="row g-3 align-items-end">
+
+                <div class="col-md-5 col-lg-4">
+
+                    <label class="form-label fw-semibold">
+                        Filter by Status
+                    </label>
+
+                    <select name="status" class="form-select">
+
+                        <option value="">All Transfers</option>
+
+                        <option value="draft"
+                            {% if selected_status == 'draft' %}selected{% endif %}>
+                            Draft
+                        </option>
+
+                        <option value="requested"
+                            {% if selected_status == 'requested' %}selected{% endif %}>
+                            Requested
+                        </option>
+
+                        <option value="approved"
+                            {% if selected_status == 'approved' %}selected{% endif %}>
+                            Approved
+                        </option>
+
+                        <option value="in_transit"
+                            {% if selected_status == 'in_transit' %}selected{% endif %}>
+                            In Transit
+                        </option>
+
+                        <option value="received"
+                            {% if selected_status == 'received' %}selected{% endif %}>
+                            Received
+                        </option>
+
+                        <option value="rejected"
+                            {% if selected_status == 'rejected' %}selected{% endif %}>
+                            Rejected
+                        </option>
+
+                        <option value="cancelled"
+                            {% if selected_status == 'cancelled' %}selected{% endif %}>
+                            Cancelled
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-md-auto">
+
+                    <button type="submit"
+                            class="btn btn-primary rounded-pill px-4">
+                        <i class="bi bi-funnel me-2"></i>
+                        Apply Filter
+                    </button>
+
+                    <a href="{{ url_for('inventory.transfers') }}"
+                       class="btn btn-light border rounded-pill px-4">
+                        Reset
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- TRANSFERS TABLE -->
+    <div class="card border-0 shadow-sm rounded-4">
+
+        <div class="card-header border-0 py-3">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <h5 class="fw-bold mb-0">
+                    Transfer Records
+                </h5>
+
+                <span class="badge bg-secondary text-dark border">
+                    {{ transfers|length }} Records
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="card-body p-0">
+
+            {% if transfers %}
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table">
+
+                            <tr>
+                                <th class="ps-4">Transfer Number</th>
+                                <th>Source Branch</th>
+                                <th>Destination Branch</th>
+                                <th>Items</th>
+                                <th>Status</th>
+                                <th>Date Created</th>
+                                <th class="text-end pe-4">Action</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for transfer in transfers %}
+
+                                <tr>
+
+                                    <td class="ps-4">
+
+                                        <span class="fw-semibold text-dark">
+                                            {{ transfer.transfer_number }}
+                                        </span>
+
+                                    </td>
+
+
+                                    <td>
+                                        <div class="fw-semibold text-dark">
+                                            {{ transfer.source_branch.name
+                                               if transfer.source_branch
+                                               else 'Unavailable' }}
+                                        </div>
+                                    </td>
+
+
+                                    <td>
+                                        <div class="fw-semibold text-dark">
+                                            {{ transfer.destination_branch.name
+                                               if transfer.destination_branch
+                                               else 'Unavailable' }}
+                                        </div>
+                                    </td>
+
+
+                                    <td>
+                                        <span class="badge bg-primary text-dark border">
+                                            {{ transfer.items|length }}
+                                            Product(s)
+                                        </span>
+                                    </td>
+
+
+                                    <td>
+
+                                        {% if transfer.status == 'draft' %}
+
+                                            <span class="badge bg-secondary-subtle text-secondary">
+                                                Draft
+                                            </span>
+
+                                        {% elif transfer.status == 'requested' %}
+
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">
+                                                Requested
+                                            </span>
+
+                                        {% elif transfer.status == 'approved' %}
+
+                                            <span class="badge bg-info-subtle text-info-emphasis">
+                                                Approved
+                                            </span>
+
+                                        {% elif transfer.status == 'in_transit' %}
+
+                                            <span class="badge bg-primary-subtle text-primary">
+                                                In Transit
+                                            </span>
+
+                                        {% elif transfer.status == 'received' %}
+
+                                            <span class="badge bg-success-subtle text-success">
+                                                Received
+                                            </span>
+
+                                        {% elif transfer.status == 'rejected' %}
+
+                                            <span class="badge bg-danger-subtle text-danger">
+                                                Rejected
+                                            </span>
+
+                                        {% elif transfer.status == 'cancelled' %}
+
+                                            <span class="badge bg-dark-subtle text-dark">
+                                                Cancelled
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-secondary">
+                                                {{ transfer.status|replace('_', ' ')|title }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <td>
+                                        <span class="text-muted">
+                                            {{ format_company_datetime(transfer.created_at)
+                                            if transfer.created_at
+                                            else '—' }}
+                                        </span>
+                                    </td>
+
+
+                                    <td class="text-end pe-4">
+
+                                        <div class="dropdown">
+
+                                            <button
+                                                class="btn btn-sm btn-light rounded-circle"
+                                                type="button"
+                                                data-bs-toggle="dropdown"
+                                                aria-expanded="false"
+                                                title="Transfer actions"
+                                            >
+                                                <i class="bi bi-three-dots"></i>
+                                            </button>
+
+                                            <ul class="dropdown-menu dropdown-menu-end">
+
+
+                                                <li>   
+                                                    <a href="{{ url_for(
+                                                        'inventory.transfer_detail',
+                                                        transfer_id=transfer.id
+                                                    ) }}"
+                                                    class="dropdown-item">
+
+                                                        <i class="bi bi-eye me-1"></i>
+                                                        View Transfer
+
+                                                    </a>
+
+                                                </li>
+
+                                            </ul>
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="text-center py-5 px-3">
+
+                    <div class="mb-3">
+                        <i class="bi bi-arrow-left-right text-muted"
+                           style="font-size: 3rem;"></i>
+                    </div>
+
+                    <h5 class="fw-bold">
+                        No Stock Transfers Found
+                    </h5>
+
+                    <p class="text-muted mb-4">
+                        There are currently no stock transfers matching your selection.
+                    </p>
+
+                    {% if session.get('active_view', 'branch') != 'company' %}
+
+                        <a href="{{ url_for('inventory.create_transfer') }}"
+                           class="btn btn-primary rounded-pill px-4">
+
+                            <i class="bi bi-plus-circle me-2"></i>
+                            Create First Transfer
+
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -5,6 +6,10 @@
 {% endblock %}
 
 {% block content %}
+
+{% set minimum_stock = branch_stocks | sum(attribute='minimum_stock') %}
+{% set purchase_prices = branch_stocks | map(attribute='branch_purchase_price') | unique | list %}
+{% set selling_prices = branch_stocks | map(attribute='branch_selling_price') | unique | list %}
 
 <div class="container-fluid px-0">
 
@@ -29,6 +34,26 @@
                 for this product.
             </p>
 
+            <div class="mt-2">
+
+                {% if company_wide %}
+
+                    <span class="badge text-bg-primary px-3 py-2">
+                        <i class="bi bi-buildings me-1"></i>
+                        Company-Wide View
+                    </span>
+
+                {% else %}
+
+                    <span class="badge bg-light text-secondary border px-3 py-2">
+                        <i class="bi bi-shop me-1"></i>
+                        {{ current_branch.name }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
         </div>
 
         <div class="d-flex flex-wrap gap-2">
@@ -41,31 +66,49 @@
                 Inventory
             </a>
 
-            <a
-                href="{{ url_for(
-                    'inventory.adjust_stock',
-                    product=product.id
-                ) }}"
-                class="btn btn-light border rounded-pill"
-            >
-                <i class="bi bi-sliders me-1"></i>
-                Adjust Stock
-            </a>
+            {% if not company_wide %}
 
-            <a
-                href="{{ url_for(
-                    'inventory.reserve_stock',
-                    product=product.id
-                ) }}"
-                class="btn btn-primary rounded-pill px-4"
-            >
-                <i class="bi bi-bookmark-check me-1"></i>
-                Reserve / Release
-            </a>
+                <a
+                    href="{{ url_for(
+                        'inventory.adjust_stock',
+                        product=product.id
+                    ) }}"
+                    class="btn btn-light border rounded-pill"
+                >
+                    <i class="bi bi-sliders me-1"></i>
+                    Adjust Stock
+                </a>
+
+                <a
+                    href="{{ url_for(
+                        'inventory.reserve_stock',
+                        product=product.id
+                    ) }}"
+                    class="btn btn-primary rounded-pill px-4"
+                >
+                    <i class="bi bi-bookmark-check me-1"></i>
+                    Reserve / Release
+                </a>
+
+            {% endif %}
 
         </div>
 
     </div>
+
+
+    {% if company_wide %}
+
+        <div class="alert alert-info border-0 shadow-sm mb-4">
+
+            <i class="bi bi-info-circle me-2"></i>
+
+            You are viewing aggregated stock across all branches.
+            Select a specific branch to adjust stock or manage reservations.
+
+        </div>
+
+    {% endif %}
 
 
     <!-- =====================================================
@@ -98,13 +141,14 @@
                             <div class="d-flex flex-wrap gap-2">
 
                                 <span class="badge bg-light text-secondary border">
-                                    SKU: <code>{{ product.sku }}</code>
+                                    SKU:
+                                    <code>{{ product.display_sku or '—' }}</code>
                                 </span>
 
-                                {% if product.barcode %}
+                                {% if product.display_barcode %}
 
                                     <span class="badge bg-light text-muted border">
-                                        Barcode: {{ product.barcode }}
+                                        Barcode: {{ product.display_barcode }}
                                     </span>
 
                                 {% endif %}
@@ -154,7 +198,23 @@
                             </div>
 
                             <div class="fw-semibold responsive-money">
-                                {{ format_currency(product.purchase_price or 0) }}
+
+                                {% if branch_stocks|length == 1 %}
+
+                                    {{ format_currency(
+                                        branch_stocks[0].branch_purchase_price or 0
+                                    ) }}
+
+                                {% elif company_wide and branch_stocks|length > 1 %}
+
+                                    Varies
+
+                                {% else %}
+
+                                    —
+
+                                {% endif %}
+
                             </div>
 
                         </div>
@@ -169,7 +229,23 @@
                             </div>
 
                             <div class="fw-semibold responsive-money">
-                                {{ format_currency(product.selling_price or 0) }}
+
+                                {% if branch_stocks|length == 1 %}
+
+                                    {{ format_currency(
+                                        branch_stocks[0].branch_selling_price or 0
+                                    ) }}
+
+                                {% elif company_wide and branch_stocks|length > 1 %}
+
+                                    Varies
+
+                                {% else %}
+
+                                    —
+
+                                {% endif %}
+
                             </div>
 
                         </div>
@@ -208,7 +284,7 @@
                             </div>
 
                             <div class="stats-card-value">
-                                {{ "{:,.1f}".format(quantity) }}
+                                {{ "{:,.3f}".format(quantity) }}
                             </div>
 
                             <div class="stats-card-meta">
@@ -247,7 +323,7 @@
                             </div>
 
                             <div class="stats-card-value">
-                                {{ "{:,.1f}".format(reserved_quantity) }}
+                                {{ "{:,.3f}".format(reserved_quantity) }}
                             </div>
 
                             <div class="stats-card-meta">
@@ -286,7 +362,7 @@
                             </div>
 
                             <div class="stats-card-value">
-                                {{ "{:,.1f}".format(available_quantity) }}
+                                {{ "{:,.3f}".format(available_quantity) }}
                             </div>
 
                             <div class="stats-card-meta">
@@ -329,7 +405,7 @@
                             </div>
 
                             <div class="stats-card-meta">
-                                Based on purchase cost
+                                Based on branch purchase costs
                             </div>
 
                         </div>
@@ -367,12 +443,10 @@
                     </div>
 
                     <div class="text-muted small">
-                        Minimum stock level:
+                        Combined minimum stock level:
 
                         <strong>
-                            {{ "{:,.1f}".format(
-                                product.minimum_stock or 0
-                            ) }}
+                            {{ "{:,.3f}".format(minimum_stock) }}
                         </strong>
 
                         {{ product.unit }}
@@ -390,7 +464,7 @@
                             Out of Stock
                         </span>
 
-                    {% elif product.is_low_stock %}
+                    {% elif quantity <= minimum_stock %}
 
                         <span class="badge text-bg-warning px-3 py-2">
                             <i class="bi bi-exclamation-triangle me-1"></i>
@@ -423,6 +497,154 @@
 
 
     <!-- =====================================================
+         BRANCH STOCK BREAKDOWN
+    ====================================================== -->
+
+    {% if company_wide %}
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-transparent border-0 p-4 pb-2">
+
+                <h5 class="fw-semibold mb-1">
+                    Branch Stock Breakdown
+                </h5>
+
+                <p class="text-muted small mb-0">
+                    Stock quantities and pricing for each branch where
+                    this product is assigned.
+                </p>
+
+            </div>
+
+            <div class="card-body p-0">
+
+                <div class="table-responsive">
+
+                    <table class="table align-middle mb-0">
+
+                        <thead>
+
+                            <tr>
+
+                                <th class="ps-4">
+                                    Branch
+                                </th>
+
+                                <th>
+                                    SKU
+                                </th>
+
+                                <th>
+                                    Physical
+                                </th>
+
+                                <th>
+                                    Reserved
+                                </th>
+
+                                <th>
+                                    Available
+                                </th>
+
+                                <th>
+                                    Minimum
+                                </th>
+
+                                <th>
+                                    Purchase Price
+                                </th>
+
+                                <th class="text-end pe-4">
+                                    Stock Value
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for stock in branch_stocks %}
+
+                                <tr>
+
+                                    <td class="ps-4">
+
+                                        <div class="fw-semibold">
+                                            {{ stock.branch.name }}
+                                        </div>
+
+                                        <small class="text-muted">
+                                            {{ stock.branch.branch_code or '' }}
+                                        </small>
+
+                                    </td>
+
+                                    <td>
+                                        <code>{{ stock.branch_sku or '—' }}</code>
+                                    </td>
+
+                                    <td>
+                                        {{ "{:,.3f}".format(stock.quantity or 0) }}
+                                    </td>
+
+                                    <td>
+                                        {{ "{:,.3f}".format(stock.reserved_quantity or 0) }}
+                                    </td>
+
+                                    <td class="fw-semibold text-success">
+                                        {{ "{:,.3f}".format(stock.available_quantity) }}
+                                    </td>
+
+                                    <td>
+                                        {{ "{:,.3f}".format(stock.minimum_stock or 0) }}
+                                    </td>
+
+                                    <td>
+                                        {{ format_currency(stock.branch_purchase_price or 0) }}
+                                    </td>
+
+                                    <td class="text-end pe-4 fw-semibold">
+                                        {{ format_currency(
+                                            (stock.quantity or 0) *
+                                            (stock.branch_purchase_price or 0)
+                                        ) }}
+                                    </td>
+
+                                </tr>
+
+                            {% else %}
+
+                                <tr>
+
+                                    <td colspan="8" class="text-center py-5">
+
+                                        <div class="text-muted">
+                                            This product has not been assigned
+                                            to any branch yet.
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- =====================================================
          INVENTORY MOVEMENT HISTORY
     ====================================================== -->
 
@@ -440,8 +662,17 @@
                     </h5>
 
                     <p class="text-muted small mb-0">
-                        Every stock adjustment and reservation movement
-                        recorded for this product.
+
+                        {% if company_wide %}
+
+                            Stock movements across all company branches.
+
+                        {% else %}
+
+                            Stock movements recorded for {{ current_branch.name }}.
+
+                        {% endif %}
+
                     </p>
 
                 </div>
@@ -472,6 +703,14 @@
                             <th class="ps-4">
                                 Date
                             </th>
+
+                            {% if company_wide %}
+
+                                <th>
+                                    Branch
+                                </th>
+
+                            {% endif %}
 
                             <th>
                                 Movement
@@ -537,6 +776,29 @@
                                 </small>
 
                             </td>
+
+
+                            {% if company_wide %}
+
+                                <td>
+
+                                    {% if transaction.branch %}
+
+                                        <span class="fw-semibold small">
+                                            {{ transaction.branch.name }}
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Legacy / Unassigned
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            {% endif %}
 
 
                             <!-- MOVEMENT -->
@@ -718,7 +980,7 @@
                         <tr>
 
                             <td
-                                colspan="6"
+                                colspan="{{ 7 if company_wide else 6 }}"
                                 class="text-center"
                             >
 
