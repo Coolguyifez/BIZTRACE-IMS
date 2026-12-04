@@ -1,10 +1,12 @@
+
 {% extends "base.html" %}
 
-{% block title %}
-    Receivables
-{% endblock %}
+{% block title %}Receivables{% endblock %}
 
 {% block content %}
+
+{% set company_wide = company_wide|default(false) %}
+{% set current_branch = current_branch|default(none) %}
 
 <div class="container-fluid px-0">
 
@@ -48,6 +50,41 @@
     </div>
 
 
+    <!-- VIEW CONTEXT -->
+    <div class="alert {% if company_wide %}alert-info{% else %}alert-primary{% endif %} d-flex align-items-start gap-3 mb-4">
+
+        <i class="bi {% if company_wide %}bi-building{% else %}bi-shop{% endif %} fs-5"></i>
+
+        <div>
+
+            {% if company_wide %}
+
+                <div class="fw-semibold">
+                    Company-Wide View
+                </div>
+
+                <small>
+                    You are viewing outstanding receivables across all branches of this company.
+                </small>
+
+            {% else %}
+
+                <div class="fw-semibold">
+                    Branch View
+                </div>
+
+                <small>
+                    Showing outstanding receivables for
+                    <strong>{{ current_branch.name if current_branch else "the selected branch" }}</strong>.
+                </small>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
     <!-- SUMMARY CARDS -->
     <div class="row g-3 mb-4">
 
@@ -55,13 +92,10 @@
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
-
                             <div class="stats-card-label">
                                 Outstanding Invoices
                             </div>
@@ -69,7 +103,6 @@
                             <h3 class="stats-card-value">
                                 {{ sales|length }}
                             </h3>
-
                         </div>
 
                         <div class="stats-card-icon bg-secondary-subtle text-secondary">
@@ -77,9 +110,7 @@
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -89,13 +120,10 @@
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
-
                             <div class="stats-card-label">
                                 Total Receivables
                             </div>
@@ -106,7 +134,6 @@
                             >
                                 {{ format_currency(total_receivables or 0) }}
                             </h3>
-
                         </div>
 
                         <div class="stats-card-icon bg-danger-subtle text-danger">
@@ -114,9 +141,7 @@
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -126,13 +151,10 @@
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
-
                             <div class="stats-card-label">
                                 Unpaid
                             </div>
@@ -143,7 +165,6 @@
                             >
                                 {{ format_currency(unpaid_total or 0) }}
                             </h3>
-
                         </div>
 
                         <div class="stats-card-icon bg-danger-subtle text-danger">
@@ -151,9 +172,7 @@
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -163,13 +182,10 @@
         <div class="col-12 col-sm-6 col-xl-3">
 
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
 
                         <div class="stats-card-info">
-
                             <div class="stats-card-label">
                                 Partially Paid
                             </div>
@@ -180,7 +196,6 @@
                             >
                                 {{ format_currency(partial_total or 0) }}
                             </h3>
-
                         </div>
 
                         <div class="stats-card-icon bg-warning-subtle text-warning">
@@ -188,9 +203,7 @@
                         </div>
 
                     </div>
-
                 </div>
-
             </div>
 
         </div>
@@ -313,89 +326,29 @@
                                 Select month
                             </option>
 
-                            <option
-                                value="1"
-                                {% if month|string == "1" %}selected{% endif %}
-                            >
-                                January
-                            </option>
+                            {% for month_number, month_name in [
+                                (1, "January"),
+                                (2, "February"),
+                                (3, "March"),
+                                (4, "April"),
+                                (5, "May"),
+                                (6, "June"),
+                                (7, "July"),
+                                (8, "August"),
+                                (9, "September"),
+                                (10, "October"),
+                                (11, "November"),
+                                (12, "December")
+                            ] %}
 
-                            <option
-                                value="2"
-                                {% if month|string == "2" %}selected{% endif %}
-                            >
-                                February
-                            </option>
+                                <option
+                                    value="{{ month_number }}"
+                                    {% if month|string == month_number|string %}selected{% endif %}
+                                >
+                                    {{ month_name }}
+                                </option>
 
-                            <option
-                                value="3"
-                                {% if month|string == "3" %}selected{% endif %}
-                            >
-                                March
-                            </option>
-
-                            <option
-                                value="4"
-                                {% if month|string == "4" %}selected{% endif %}
-                            >
-                                April
-                            </option>
-
-                            <option
-                                value="5"
-                                {% if month|string == "5" %}selected{% endif %}
-                            >
-                                May
-                            </option>
-
-                            <option
-                                value="6"
-                                {% if month|string == "6" %}selected{% endif %}
-                            >
-                                June
-                            </option>
-
-                            <option
-                                value="7"
-                                {% if month|string == "7" %}selected{% endif %}
-                            >
-                                July
-                            </option>
-
-                            <option
-                                value="8"
-                                {% if month|string == "8" %}selected{% endif %}
-                            >
-                                August
-                            </option>
-
-                            <option
-                                value="9"
-                                {% if month|string == "9" %}selected{% endif %}
-                            >
-                                September
-                            </option>
-
-                            <option
-                                value="10"
-                                {% if month|string == "10" %}selected{% endif %}
-                            >
-                                October
-                            </option>
-
-                            <option
-                                value="11"
-                                {% if month|string == "11" %}selected{% endif %}
-                            >
-                                November
-                            </option>
-
-                            <option
-                                value="12"
-                                {% if month|string == "12" %}selected{% endif %}
-                            >
-                                December
-                            </option>
+                            {% endfor %}
 
                         </select>
 
@@ -448,11 +401,8 @@
                             type="submit"
                             class="btn btn-light border w-100"
                         >
-
                             <i class="bi bi-funnel me-2"></i>
-
                             Filter
-
                         </button>
 
                     </div>
@@ -512,6 +462,12 @@
                                     Invoice
                                 </th>
 
+                                {% if company_wide %}
+                                    <th>
+                                        Branch
+                                    </th>
+                                {% endif %}
+
                                 <th>
                                     Customer
                                 </th>
@@ -558,6 +514,30 @@
                                         </a>
 
                                     </td>
+
+
+                                    <!-- BRANCH -->
+                                    {% if company_wide %}
+
+                                        <td>
+
+                                            {% if sale.branch %}
+
+                                                <span class="fw-medium">
+                                                    {{ sale.branch.name }}
+                                                </span>
+
+                                            {% else %}
+
+                                                <span class="text-muted">
+                                                    Unassigned
+                                                </span>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                    {% endif %}
 
 
                                     <!-- CUSTOMER -->
@@ -701,7 +681,15 @@
 
                         {% else %}
 
-                            All customer invoices are currently settled.
+                            {% if company_wide %}
+
+                                All company customer invoices are currently settled.
+
+                            {% else %}
+
+                                All customer invoices for this branch are currently settled.
+
+                            {% endif %}
 
                         {% endif %}
 
@@ -713,11 +701,8 @@
                             href="{{ url_for('receivables.receivables') }}"
                             class="btn btn-outline-secondary rounded-pill"
                         >
-
                             <i class="bi bi-x-lg me-2"></i>
-
                             Clear Filters
-
                         </a>
 
                     {% endif %}
@@ -742,12 +727,14 @@
 document.addEventListener("DOMContentLoaded", function () {
 
     const period = document.getElementById("period");
+
     const monthContainer =
         document.getElementById("month-container");
+
     const yearContainer =
         document.getElementById("year-container");
 
-    if (!period) {
+    if (!period || !monthContainer || !yearContainer) {
         return;
     }
 
@@ -755,17 +742,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const value = period.value;
 
-        /*
-         * Month is only needed for Monthly.
-         */
         monthContainer.style.display =
             value === "monthly"
                 ? ""
                 : "none";
 
-        /*
-         * Year is needed for Monthly and Yearly.
-         */
         yearContainer.style.display =
             value === "monthly" ||
             value === "yearly"
