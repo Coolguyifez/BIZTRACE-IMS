@@ -44,6 +44,7 @@ class CategoryForm(FlaskForm):
     )
 
 
+
 # =========================================================
 # PRODUCT FORM
 # =========================================================
@@ -79,6 +80,20 @@ class ProductForm(FlaskForm):
         coerce=int,
         validators=[
             Optional()
+        ]
+    )
+
+    classification = SelectField(
+        "Product Classification",
+        choices=[
+            ("standard", "Standard Product"),
+            ("raw_material", "Raw Material"),
+            ("finished_good", "Finished Good"),
+
+        ],
+        default="standard",
+        validators=[
+            DataRequired()
         ]
     )
 
@@ -141,6 +156,83 @@ class ProductForm(FlaskForm):
     submit = SubmitField(
         "Save Product"
     )
+
+
+
+# =========================================================
+# ASSIGN EXISTING PRODUCT TO BRANCH
+# =========================================================
+
+class AssignProductToBranchForm(FlaskForm):
+
+    product_id = SelectField(
+        "Select Existing Product",
+        coerce=int,
+        validators=[
+            DataRequired()
+        ]
+    )
+
+    sku = StringField(
+        "Branch SKU",
+        validators=[
+            DataRequired(),
+            Length(min=1, max=80)
+        ]
+    )
+
+    barcode = StringField(
+        "Branch Barcode",
+        validators=[
+            Optional(),
+            Length(max=100)
+        ]
+    )
+
+    purchase_price = DecimalField(
+        "Purchase Price",
+        places=2,
+        default=0,
+        validators=[
+            Optional(),
+            NumberRange(min=0)
+        ]
+    )
+
+    selling_price = DecimalField(
+        "Selling Price",
+        places=2,
+        default=0,
+        validators=[
+            Optional(),
+            NumberRange(min=0)
+        ]
+    )
+
+    quantity = DecimalField(
+        "Opening Stock",
+        places=1,
+        default=0,
+        validators=[
+            Optional(),
+            NumberRange(min=0)
+        ]
+    )
+
+    minimum_stock = DecimalField(
+        "Minimum Stock Level",
+        places=1,
+        default=0,
+        validators=[
+            Optional(),
+            NumberRange(min=0)
+        ]
+    )
+
+    submit = SubmitField(
+        "Assign Product to Branch"
+    )
+
 
 
 # =========================================================
