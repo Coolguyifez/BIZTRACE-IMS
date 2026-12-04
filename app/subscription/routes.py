@@ -34,6 +34,7 @@ from app.models import (
     Company,
     Subscription,
     User,
+    Branch,
 )
 
 from . import subscription_bp
@@ -168,6 +169,61 @@ def get_plan(plan):
     return SUBSCRIPTION_PLANS.get(
         plan
     )
+
+# ============================================================
+# COMPANY BRANCH-BASED SUBSCRIPTION PRICING
+# ============================================================
+
+def get_company_branch_count(company_id):
+    return Branch.query.filter_by(
+        company_id=company_id,
+        is_active=True,
+    ).count()
+
+def get_company_subscription_amount(
+    company_id,
+    plan_code,
+):
+    """
+    Calculate the subscription price based on branch count.
+
+    1-2 branches:
+        Normal subscription price.
+
+    More than 2 branches:
+        Double subscription price.
+
+    Maintenance fees are not included here.
+    """
+
+    plan = get_plan(plan_code)
+
+    if plan is None:
+        raise ValueError(
+            "Invalid subscription plan."
+        )
+
+    branch_count = get_company_branch_count(
+        company_id
+    )
+
+    multiplier = (
+        2 if branch_count > 2 else 1
+    )
+
+    base_amount = (
+        Decimal(str(plan["amount"]))
+        * Decimal(multiplier)
+    ).quantize(
+        Decimal("0.01")
+    )
+
+    return {
+        "branch_count": branch_count,
+        "multiplier": multiplier,
+        "base_amount": base_amount,
+    }
+
 
 
 # ============================================================
@@ -1708,35 +1764,36 @@ def initialize_payment():
 
     try:
 
-        base_amount = Decimal(
-            str(
-                plan["amount"]
-            )
-        ).quantize(
-            Decimal("0.01")
+        pricing = get_company_subscription_amount(
+            company_id=company.id,
+            plan_code=plan_code,
         )
 
+        base_amount = pricing["base_amount"]
+
+        branch_count = pricing["branch_count"]
+
+        price_multiplier = pricing["multiplier"]
+
     except (
-        InvalidOperation,
-        TypeError,
-        ValueError,
-    ):
+            InvalidOperation,
+            TypeError,
+            ValueError,
+    ) as exc:
 
         current_app.logger.exception(
-            "INVALID SUBSCRIPTION PLAN AMOUNT"
+            "SUBSCRIPTION PRICING CALCULATION ERROR"
         )
 
         flash(
-            "The selected subscription plan has an invalid amount.",
+            "We could not calculate your subscription price. "
+            "Please try again.",
             "danger",
         )
 
         return redirect(
-            url_for(
-                "auth.login"
-            )
+            url_for("auth.login")
         )
-
     # ========================================================
     # TOTAL PAYMENT
     # ========================================================
@@ -1968,6 +2025,10 @@ def initialize_payment():
             "base_amount": str(
                 base_amount
             ),
+
+            "branch_count": branch_count,
+
+            "price_multiplier": price_multiplier,
 
             "maintenance_fee": str(
                 maintenance_fee
