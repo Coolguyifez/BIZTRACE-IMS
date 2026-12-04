@@ -3,19 +3,17 @@
 from functools import wraps
 import json
 
-from flask import redirect, url_for
+from flask import redirect, url_for, g
 from flask_login import current_user, login_required
+
 
 
 def company_permission_required(permission):
     """
-    Require the logged-in company user to have a specific permission.
+    Require the logged-in user to have a specific permission
+    within the currently selected company.
 
-    System Administrators automatically pass the permission check.
-
-    If the user does not have the required permission,
-    display a modern BizTrace IMS access-denied page
-    with a dark mode / red warning design.
+    System Administrators bypass company permission checks.
     """
 
     def decorator(view):
@@ -24,40 +22,53 @@ def company_permission_required(permission):
         @login_required
         def wrapped_view(*args, **kwargs):
 
-            # ==========================================================
-            # SYSTEM ADMINISTRATOR
-            # ==========================================================
-
-            if current_user.is_system_admin:
-                return view(*args, **kwargs)
-
-            # ==========================================================
-            # COMPANY CHECK
-            # ==========================================================
-
-            if current_user.company_id is None:
-                return _access_denied_page(
-                    message="You are not assigned to a company.",
-                    redirect_endpoint="auth.login",
-                    button_text="Return to Login"
-                )
-
-            # ==========================================================
-            # USER ACTIVE CHECK
-            # ==========================================================
+            # --------------------------------------------------
+            # USER ACCOUNT STATUS
+            # --------------------------------------------------
 
             if not current_user.is_active:
+
                 return _access_denied_page(
                     message="Your account is currently inactive.",
                     redirect_endpoint="auth.login",
                     button_text="Return to Login"
                 )
 
-            # ==========================================================
-            # PERMISSION CHECK
-            # ==========================================================
+            # --------------------------------------------------
+            # SYSTEM ADMINISTRATOR
+            # --------------------------------------------------
 
-            if not current_user.has_permission(permission):
+            if current_user.is_system_admin:
+
+                return view(*args, **kwargs)
+
+            # --------------------------------------------------
+            # ACTIVE COMPANY CONTEXT
+            # --------------------------------------------------
+
+            company = getattr(
+                g,
+                "current_company",
+                None
+            )
+
+            if company is None:
+
+                return _access_denied_page(
+                    message="No active company has been selected.",
+                    redirect_endpoint="auth.select_company",
+                    button_text="Select Company"
+                )
+
+            # --------------------------------------------------
+            # COMPANY PERMISSION
+            # --------------------------------------------------
+
+            if not current_user.has_permission(
+                permission,
+                company=company
+            ):
+
                 return _access_denied_page(
                     message="You do not have permission to access this page.",
                     redirect_endpoint="dashboard.dashboard",

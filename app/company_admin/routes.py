@@ -4,7 +4,9 @@ from flask import (
     url_for,
     flash,
     request,
-    abort
+    abort,
+    g,
+    current_app,
 )
 
 from flask_login import (
@@ -19,12 +21,16 @@ from app.models import (
     Role,
     Permission,
     RolePermission,
-    UserRole
+    UserRole,
+    CompanyMembership,
+    Branch,
+    BranchMembership,
 )
 
 from app.company_admin import company_admin_bp
 from app.company_admin.decorators import company_permission_required
 from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timezone
 
 # ============================================================
 # HELPERS
@@ -69,6 +75,130 @@ def get_company_user(user_id):
         abort(404)
 
     return user
+
+# ============================================================
+# BRANCH MANAGEMENT HELPERS
+# ============================================================
+
+def get_active_company():
+    """
+    Return the company selected for the current session.
+    """
+
+    company = getattr(g, "current_company", None)
+
+    if company is None or not company.is_active:
+        abort(403)
+
+    return company
+
+
+def get_company_branch(branch_id):
+    """
+    Return an active or inactive branch belonging to
+    the currently selected company.
+    """
+
+    company = get_active_company()
+
+    branch = Branch.query.filter_by(
+        id=branch_id,
+        company_id=company.id,
+    ).first()
+
+    if branch is None:
+        abort(404)
+
+    return branch
+
+
+def get_company_employee(user_id):
+    """
+    Return a user with an active membership in the
+    currently selected company.
+
+    This supports users who belong to multiple companies
+    and does not depend on User.company_id.
+    """
+
+    company = get_active_company()
+
+    employee = (
+        User.query
+        .join(
+            CompanyMembership,
+            CompanyMembership.user_id == User.id,
+        )
+        .filter(
+            User.id == user_id,
+            CompanyMembership.company_id == company.id,
+            CompanyMembership.status == "active",
+        )
+        .first()
+    )
+
+    if employee is None:
+        abort(404)
+
+    return employee
+
+
+def get_branch_membership(branch_id, user_id):
+    """
+    Return an employee's membership in a company branch.
+    """
+
+    membership = (
+        BranchMembership.query
+        .join(
+            Branch,
+            Branch.id == BranchMembership.branch_id,
+        )
+        .filter(
+            BranchMembership.branch_id == branch_id,
+            BranchMembership.user_id == user_id,
+            Branch.company_id == get_active_company().id,
+        )
+        .first()
+    )
+
+    return membership
+
+
+def branch_code_exists(company_id, branch_code, exclude_id=None):
+    """
+    Check whether a branch code already exists in a company.
+    """
+
+    query = Branch.query.filter(
+        Branch.company_id == company_id,
+        func.lower(Branch.branch_code) == branch_code.lower(),
+    )
+
+    if exclude_id is not None:
+        query = query.filter(
+            Branch.id != exclude_id
+        )
+
+    return query.first() is not None
+
+
+def branch_name_exists(company_id, branch_name, exclude_id=None):
+    """
+    Check whether a branch name already exists in a company.
+    """
+
+    query = Branch.query.filter(
+        Branch.company_id == company_id,
+        func.lower(Branch.name) == branch_name.lower(),
+    )
+
+    if exclude_id is not None:
+        query = query.filter(
+            Branch.id != exclude_id
+        )
+
+    return query.first() is not None
 
 # ============================================================
 # ROLES
@@ -690,6 +820,7 @@ def users():
         status=status
     )
 
+
 # ============================================================
 # CREATE USER
 # ============================================================
@@ -744,13 +875,11 @@ def user_create():
         # ----------------------------------------------------
 
         if not username:
-
             errors.append(
                 "Username is required."
             )
 
         elif len(username) > 80:
-
             errors.append(
                 "Username cannot exceed 80 characters."
             )
@@ -760,13 +889,11 @@ def user_create():
         # ----------------------------------------------------
 
         if not email:
-
             errors.append(
                 "Email address is required."
             )
 
         elif len(email) > 150:
-
             errors.append(
                 "Email address cannot exceed 150 characters."
             )
@@ -778,7 +905,6 @@ def user_create():
             ).first()
 
             if existing_email:
-
                 errors.append(
                     "An account with this email address already exists."
                 )
@@ -788,19 +914,16 @@ def user_create():
         # ----------------------------------------------------
 
         if not password:
-
             errors.append(
                 "Password is required."
             )
 
         elif len(password) < 8:
-
             errors.append(
                 "Password must be at least 8 characters."
             )
 
         if password != confirm_password:
-
             errors.append(
                 "Passwords do not match."
             )
@@ -810,28 +933,22 @@ def user_create():
         # ----------------------------------------------------
 
         if not selected_role_ids:
-
             errors.append(
                 "Please select at least one role."
             )
 
-        # Convert submitted IDs safely.
         role_ids = set()
 
         for role_id in selected_role_ids:
 
             try:
-
                 role_ids.add(
                     int(role_id)
                 )
 
             except (TypeError, ValueError):
-
                 continue
 
-        # Only roles belonging to this company
-        # and currently active may be assigned.
         selected_roles = Role.query.filter(
             Role.id.in_(role_ids),
             Role.company_id == current_user.company_id,
@@ -844,7 +961,6 @@ def user_create():
         }
 
         if role_ids != valid_role_ids:
-
             errors.append(
                 "One or more selected roles are invalid."
             )
@@ -856,7 +972,6 @@ def user_create():
         if errors:
 
             for error in errors:
-
                 flash(
                     error,
                     "danger"
@@ -876,26 +991,39 @@ def user_create():
         # CREATE USER
         # ----------------------------------------------------
 
+        company_id = current_user.company_id
+
         user = User(
-            company_id=current_user.company_id,
+            company_id=company_id,
             username=username,
             email=email,
             role="Staff",
             is_active=True
         )
 
-        user.set_password(
-            password
-        )
+        user.set_password(password)
 
-        db.session.add(
-            user
-        )
+        db.session.add(user)
 
         try:
 
-            # Get user.id before creating UserRole records.
+            # Generate the user ID first.
             db.session.flush()
+
+            # ------------------------------------------------
+            # CREATE COMPANY MEMBERSHIP
+            # ------------------------------------------------
+
+            company_membership = CompanyMembership(
+                user_id=user.id,
+                company_id=company_id,
+                is_owner=False,
+                status="active"
+            )
+
+            db.session.add(
+                company_membership
+            )
 
             # ------------------------------------------------
             # ASSIGN SELECTED ROLES
@@ -911,11 +1039,16 @@ def user_create():
                     )
                 )
 
+            # Save everything in one transaction.
             db.session.commit()
 
         except Exception:
 
             db.session.rollback()
+
+            current_app.logger.exception(
+                "Error creating company user."
+            )
 
             flash(
                 "The user could not be created. "
@@ -950,7 +1083,7 @@ def user_create():
         )
 
     # --------------------------------------------------------
-    # GET REQUEST
+    # GET REQUEST: DISPLAY EMPTY USER CREATION FORM
     # --------------------------------------------------------
 
     return render_template(
@@ -1596,4 +1729,1027 @@ def remove_user_role(
             "company_admin.user_view",
             user_id=user.id
         )
+    )
+
+# ============================================================
+# BRANCH MANAGEMENT
+# ============================================================
+
+@company_admin_bp.route("/branches")
+@company_permission_required("view_company")
+def branches():
+
+    company = get_active_company()
+
+    search = request.args.get(
+        "search",
+        "",
+        type=str,
+    ).strip()
+
+    status = request.args.get(
+        "status",
+        "all",
+        type=str,
+    )
+
+    query = Branch.query.filter(
+        Branch.company_id == company.id,
+    )
+
+    if search:
+        query = query.filter(
+            or_(
+                Branch.name.ilike(f"%{search}%"),
+                Branch.branch_code.ilike(f"%{search}%"),
+                Branch.city.ilike(f"%{search}%"),
+            )
+        )
+
+    if status == "active":
+        query = query.filter(
+            Branch.is_active.is_(True)
+        )
+
+    elif status == "inactive":
+        query = query.filter(
+            Branch.is_active.is_(False)
+        )
+
+    branch_list = query.order_by(
+        Branch.is_default.desc(),
+        Branch.name.asc(),
+    ).all()
+
+    return render_template(
+        "company_admin/branches.html",
+        branches=branch_list,
+        search=search,
+        status=status,
+        company=company,
+    )
+
+
+# ============================================================
+# VIEW BRANCH
+# ============================================================
+
+@company_admin_bp.route("/branches/<int:branch_id>")
+@company_permission_required("view_company")
+def branch_view(branch_id):
+
+    branch = get_company_branch(branch_id)
+
+    memberships = (
+        BranchMembership.query
+        .filter_by(
+            branch_id=branch.id,
+            status="active",
+        )
+        .all()
+    )
+
+    employees = [
+        membership.user
+        for membership in memberships
+        if membership.user is not None
+    ]
+
+    return render_template(
+        "company_admin/branch_view.html",
+        branch=branch,
+        employees=employees,
+        memberships=memberships,
+    )
+
+
+# ============================================================
+# CREATE BRANCH
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/new",
+    methods=["GET", "POST"],
+)
+@company_permission_required("manage_company")
+def branch_create():
+
+    company = get_active_company()
+
+    if request.method == "POST":
+
+        name = request.form.get(
+            "name",
+            "",
+        ).strip()
+
+        branch_code = request.form.get(
+            "branch_code",
+            "",
+        ).strip().upper()
+
+        email = request.form.get(
+            "email",
+            "",
+        ).strip().lower()
+
+        phone = request.form.get(
+            "phone",
+            "",
+        ).strip()
+
+        address = request.form.get(
+            "address",
+            "",
+        ).strip()
+
+        city = request.form.get(
+            "city",
+            "",
+        ).strip()
+
+        state = request.form.get(
+            "state",
+            "",
+        ).strip()
+
+        country = request.form.get(
+            "country",
+            "",
+        ).strip()
+
+        errors = []
+
+        if not name:
+            errors.append("Branch name is required.")
+
+        elif len(name) > 150:
+            errors.append(
+                "Branch name cannot exceed 150 characters."
+            )
+
+        if not branch_code:
+            errors.append("Branch code is required.")
+
+        elif len(branch_code) > 50:
+            errors.append(
+                "Branch code cannot exceed 50 characters."
+            )
+
+        if email and len(email) > 150:
+            errors.append(
+                "Email cannot exceed 150 characters."
+            )
+
+        if phone and len(phone) > 50:
+            errors.append(
+                "Phone number cannot exceed 50 characters."
+            )
+
+        if address and len(address) > 250:
+            errors.append(
+                "Address cannot exceed 250 characters."
+            )
+
+        if city and len(city) > 100:
+            errors.append(
+                "City cannot exceed 100 characters."
+            )
+
+        if state and len(state) > 100:
+            errors.append(
+                "State cannot exceed 100 characters."
+            )
+
+        if country and len(country) > 100:
+            errors.append(
+                "Country cannot exceed 100 characters."
+            )
+
+        if name and branch_name_exists(
+            company.id,
+            name,
+        ):
+            errors.append(
+                "A branch with this name already exists."
+            )
+
+        if branch_code and branch_code_exists(
+            company.id,
+            branch_code,
+        ):
+            errors.append(
+                "This branch code is already in use."
+            )
+
+        if errors:
+
+            for error in errors:
+                flash(error, "danger")
+
+            return render_template(
+                "company_admin/branch_form.html",
+                branch=None,
+            )
+
+        branch = Branch(
+            company_id=company.id,
+            name=name,
+            branch_code=branch_code,
+            email=email or None,
+            phone=phone or None,
+            address=address or None,
+            city=city or None,
+            state=state or None,
+            country=country or None,
+            is_default=False,
+            is_active=True,
+        )
+
+        db.session.add(branch)
+
+        try:
+
+            db.session.commit()
+
+        except IntegrityError:
+
+            db.session.rollback()
+
+            flash(
+                "The branch could not be created. "
+                "The branch name or code may already exist.",
+                "danger",
+            )
+
+            return render_template(
+                "company_admin/branch_form.html",
+                branch=None,
+            )
+
+        except Exception:
+
+            db.session.rollback()
+
+            flash(
+                "An unexpected error occurred while creating the branch.",
+                "danger",
+            )
+
+            return render_template(
+                "company_admin/branch_form.html",
+                branch=None,
+            )
+
+        flash(
+            f'Branch "{branch.name}" was created successfully.',
+            "success",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_view",
+                branch_id=branch.id,
+            )
+        )
+
+    return render_template(
+        "company_admin/branch_form.html",
+        branch=None,
+    )
+
+
+# ============================================================
+# EDIT BRANCH
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/edit",
+    methods=["GET", "POST"],
+)
+@company_permission_required("manage_company")
+def branch_edit(branch_id):
+
+    branch = get_company_branch(branch_id)
+
+    if request.method == "POST":
+
+        name = request.form.get(
+            "name",
+            "",
+        ).strip()
+
+        branch_code = request.form.get(
+            "branch_code",
+            "",
+        ).strip().upper()
+
+        email = request.form.get(
+            "email",
+            "",
+        ).strip().lower()
+
+        phone = request.form.get(
+            "phone",
+            "",
+        ).strip()
+
+        address = request.form.get(
+            "address",
+            "",
+        ).strip()
+
+        city = request.form.get(
+            "city",
+            "",
+        ).strip()
+
+        state = request.form.get(
+            "state",
+            "",
+        ).strip()
+
+        country = request.form.get(
+            "country",
+            "",
+        ).strip()
+
+        errors = []
+
+        if not name:
+            errors.append("Branch name is required.")
+
+        elif len(name) > 150:
+            errors.append(
+                "Branch name cannot exceed 150 characters."
+            )
+
+        if not branch_code:
+            errors.append("Branch code is required.")
+
+        elif len(branch_code) > 50:
+            errors.append(
+                "Branch code cannot exceed 50 characters."
+            )
+
+        if email and len(email) > 150:
+            errors.append(
+                "Email cannot exceed 150 characters."
+            )
+
+        if phone and len(phone) > 50:
+            errors.append(
+                "Phone number cannot exceed 50 characters."
+            )
+
+        if address and len(address) > 250:
+            errors.append(
+                "Address cannot exceed 250 characters."
+            )
+
+        if city and len(city) > 100:
+            errors.append(
+                "City cannot exceed 100 characters."
+            )
+
+        if state and len(state) > 100:
+            errors.append(
+                "State cannot exceed 100 characters."
+            )
+
+        if country and len(country) > 100:
+            errors.append(
+                "Country cannot exceed 100 characters."
+            )
+
+        if name and branch_name_exists(
+            branch.company_id,
+            name,
+            exclude_id=branch.id,
+        ):
+            errors.append(
+                "Another branch already uses this name."
+            )
+
+        if branch_code and branch_code_exists(
+            branch.company_id,
+            branch_code,
+            exclude_id=branch.id,
+        ):
+            errors.append(
+                "Another branch already uses this code."
+            )
+
+        if errors:
+
+            for error in errors:
+                flash(error, "danger")
+
+            return render_template(
+                "company_admin/branch_form.html",
+                branch=branch,
+            )
+
+        branch.name = name
+        branch.branch_code = branch_code
+        branch.email = email or None
+        branch.phone = phone or None
+        branch.address = address or None
+        branch.city = city or None
+        branch.state = state or None
+        branch.country = country or None
+
+        try:
+
+            db.session.commit()
+
+        except IntegrityError:
+
+            db.session.rollback()
+
+            flash(
+                "The branch could not be updated. "
+                "The name or code may already be in use.",
+                "danger",
+            )
+
+            return redirect(
+                url_for(
+                    "company_admin.branch_edit",
+                    branch_id=branch.id,
+                )
+            )
+
+        except Exception:
+
+            db.session.rollback()
+
+            flash(
+                "The branch could not be updated.",
+                "danger",
+            )
+
+            return redirect(
+                url_for(
+                    "company_admin.branch_edit",
+                    branch_id=branch.id,
+                )
+            )
+
+        flash(
+            f'Branch "{branch.name}" was updated successfully.',
+            "success",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_view",
+                branch_id=branch.id,
+            )
+        )
+
+    return render_template(
+        "company_admin/branch_form.html",
+        branch=branch,
+    )
+
+
+# ============================================================
+# ACTIVATE / DEACTIVATE BRANCH
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/toggle",
+    methods=["POST"],
+)
+@company_permission_required("manage_company")
+def branch_toggle(branch_id):
+
+    branch = get_company_branch(branch_id)
+
+    company = get_active_company()
+
+    if branch.is_active:
+
+        active_branch_count = Branch.query.filter(
+            Branch.company_id == company.id,
+            Branch.is_active.is_(True),
+        ).count()
+
+        if active_branch_count <= 1:
+
+            flash(
+                "The company's last active branch cannot be deactivated.",
+                "danger",
+            )
+
+            return redirect(
+                url_for(
+                    "company_admin.branch_view",
+                    branch_id=branch.id,
+                )
+            )
+
+        if branch.is_default:
+
+            replacement = Branch.query.filter(
+                Branch.company_id == company.id,
+                Branch.id != branch.id,
+                Branch.is_active.is_(True),
+            ).order_by(
+                Branch.created_at.asc(),
+                Branch.id.asc(),
+            ).first()
+
+            if replacement is None:
+
+                flash(
+                    "Another active branch is required before "
+                    "deactivating the default branch.",
+                    "danger",
+                )
+
+                return redirect(
+                    url_for(
+                        "company_admin.branch_view",
+                        branch_id=branch.id,
+                    )
+                )
+
+            replacement.is_default = True
+
+            branch.is_default = False
+
+        branch.is_active = False
+
+        success_message = (
+            f'Branch "{branch.name}" has been deactivated.'
+        )
+
+        success_category = "warning"
+
+    else:
+
+        branch.is_active = True
+
+        success_message = (
+            f'Branch "{branch.name}" has been activated.'
+        )
+
+        success_category = "success"
+
+    try:
+
+        db.session.commit()
+
+    except Exception:
+
+        db.session.rollback()
+
+        flash(
+            "The branch status could not be changed.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_view",
+                branch_id=branch.id,
+            )
+        )
+
+    flash(
+        success_message,
+        success_category,
+    )
+
+    return redirect(
+        url_for(
+            "company_admin.branch_view",
+            branch_id=branch.id,
+        )
+    )
+
+
+# ============================================================
+# SET DEFAULT BRANCH
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/set-default",
+    methods=["POST"],
+)
+@company_permission_required("manage_company")
+def branch_set_default(branch_id):
+
+    branch = get_company_branch(branch_id)
+
+    if not branch.is_active:
+
+        flash(
+            "An inactive branch cannot be set as the default branch.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_view",
+                branch_id=branch.id,
+            )
+        )
+
+    company = get_active_company()
+
+    try:
+
+        Branch.query.filter_by(
+            company_id=company.id,
+            is_default=True,
+        ).update(
+            {"is_default": False},
+            synchronize_session=False,
+        )
+
+        branch.is_default = True
+
+        db.session.commit()
+
+    except Exception:
+
+        db.session.rollback()
+
+        flash(
+            "The default branch could not be changed.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_view",
+                branch_id=branch.id,
+            )
+        )
+
+    flash(
+        f'"{branch.name}" is now the default branch.',
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "company_admin.branch_view",
+            branch_id=branch.id,
+        )
+    )
+
+
+# ============================================================
+# VIEW BRANCH EMPLOYEES
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/employees",
+)
+@company_permission_required("view_users")
+def branch_employees(branch_id):
+
+    branch = get_company_branch(branch_id)
+    company = get_active_company()
+
+    memberships = (
+        BranchMembership.query
+        .filter_by(
+            branch_id=branch.id,
+        )
+        .order_by(
+            BranchMembership.assigned_at.desc(),
+        )
+        .all()
+    )
+
+
+    active_branch_employee_ids = (
+        db.session.query(
+            BranchMembership.user_id
+        )
+        .filter(
+            BranchMembership.branch_id == branch.id,
+            BranchMembership.status == "active",
+        )
+    )
+
+    eligible_employees = (
+        User.query
+        .join(
+            CompanyMembership,
+            CompanyMembership.user_id == User.id,
+        )
+        .filter(
+            CompanyMembership.company_id == company.id,
+            CompanyMembership.status == "active",
+            User.is_active.is_(True),
+            ~User.id.in_(active_branch_employee_ids),
+        )
+        .order_by(
+            User.username.asc(),
+        )
+        .all()
+    )
+    return render_template(
+        "company_admin/branch_employees.html",
+        branch=branch,
+        memberships=memberships,
+        eligible_employees=eligible_employees,
+    )
+
+
+# ============================================================
+# ASSIGN EMPLOYEE TO BRANCH
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/employees/assign",
+    methods=["POST"],
+)
+@company_permission_required("manage_users")
+def branch_employee_assign(branch_id):
+
+    branch = get_company_branch(branch_id)
+
+    if not branch.is_active:
+
+        flash(
+            "Employees cannot be assigned to an inactive branch.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    user_id = request.form.get(
+        "user_id",
+        type=int,
+    )
+
+    if not user_id:
+
+        flash(
+            "Please select an employee.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    employee = get_company_employee(user_id)
+
+    if not employee.is_active:
+
+        flash(
+            "An inactive employee cannot be assigned to a branch.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    existing = get_branch_membership(
+        branch.id,
+        employee.id,
+    )
+
+    if existing is not None:
+
+        if existing.status == "active":
+
+            flash(
+                "This employee is already assigned to this branch.",
+                "info",
+            )
+
+            return redirect(
+                url_for(
+                    "company_admin.branch_employees",
+                    branch_id=branch.id,
+                )
+            )
+
+        existing.status = "active"
+        existing.assigned_at = datetime.now(timezone.utc)
+        existing.assigned_by = current_user.id
+
+    else:
+
+        membership = BranchMembership(
+            branch_id=branch.id,
+            user_id=employee.id,
+            status="active",
+            assigned_by=current_user.id,
+        )
+
+        db.session.add(membership)
+
+    try:
+
+        db.session.commit()
+
+    except IntegrityError:
+
+        db.session.rollback()
+
+        flash(
+            "The employee could not be assigned. "
+            "The assignment may already exist.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    except Exception:
+
+        db.session.rollback()
+
+        flash(
+            "The employee could not be assigned to this branch.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    flash(
+        f'"{employee.username}" was assigned to "{branch.name}".',
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "company_admin.branch_employees",
+            branch_id=branch.id,
+        )
+    )
+
+
+# ============================================================
+# REMOVE / SUSPEND EMPLOYEE BRANCH ASSIGNMENT
+# ============================================================
+
+@company_admin_bp.route(
+    "/branches/<int:branch_id>/employees/<int:user_id>/remove",
+    methods=["POST"],
+)
+@company_permission_required("manage_users")
+def branch_employee_remove(branch_id, user_id):
+
+    branch = get_company_branch(branch_id)
+
+    membership = get_branch_membership(
+        branch.id,
+        user_id,
+    )
+
+    if membership is None:
+
+        flash(
+            "This employee does not have an assignment in this branch.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    if membership.status != "active":
+
+        flash(
+            "This employee's branch assignment is already inactive.",
+            "info",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    membership.status = "suspended"
+
+    try:
+
+        db.session.commit()
+
+    except Exception:
+
+        db.session.rollback()
+
+        flash(
+            "The employee's branch assignment could not be updated.",
+            "danger",
+        )
+
+        return redirect(
+            url_for(
+                "company_admin.branch_employees",
+                branch_id=branch.id,
+            )
+        )
+
+    flash(
+        "The employee's branch assignment has been suspended.",
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            "company_admin.branch_employees",
+            branch_id=branch.id,
+        )
+    )
+
+
+# ============================================================
+# COMPANY MODULE SETTINGS
+# ============================================================
+
+@company_admin_bp.route(
+    "/modules",
+    methods=["GET", "POST"],
+)
+@company_permission_required("manage_company")
+def company_modules():
+
+    company = get_active_company()
+
+    if request.method == "POST":
+
+        production_enabled = (
+            request.form.get("production_enabled") == "1"
+        )
+
+        company.production_enabled = production_enabled
+
+        try:
+
+            db.session.commit()
+
+        except Exception:
+
+            db.session.rollback()
+
+            flash(
+                "The company module settings could not be updated.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("company_admin.company_modules")
+            )
+
+        if production_enabled:
+
+            flash(
+                "Production & Recipes has been enabled for this company.",
+                "success",
+            )
+
+        else:
+
+            flash(
+                "Production & Recipes has been disabled for this company. "
+                "Existing recipes and production records have been retained.",
+                "warning",
+            )
+
+        return redirect(
+            url_for("company_admin.company_modules")
+        )
+
+    return render_template(
+        "company_admin/modules.html",
+        company=company,
     )
