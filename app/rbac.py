@@ -64,12 +64,12 @@ PERMISSIONS = [
     # SALES
     {
         "name": "view_sales",
-        "description": "View & create sales records.",
+        "description": "View & create sales records. Also view services",
         "group": "Sales",
     },
     {
         "name": "manage_sales",
-        "description": "Edit and manage sales.",
+        "description": "Edit and manage sales. Also manage services, & view sales report.",
         "group": "Sales",
     },
 
