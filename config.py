@@ -136,6 +136,21 @@ class Config:
     VAPID_SUBJECT = os.getenv(
         "VAPID_SUBJECT"
     )
+    # ========================================================
+    # WEBAUTHN / DEVICE AUTHENTICATION
+    # ========================================================
+
+    WEBAUTHN_RP_ID = os.getenv(
+        "WEBAUTHN_RP_ID",
+        "biztraceimsapp.online"
+    )
+
+    WEBAUTHN_ORIGIN = os.getenv(
+        "WEBAUTHN_ORIGIN",
+        "https://biztraceimsapp.online"
+    )
+
+    WEBAUTHN_RP_NAME = "BizTrace IMS"
 
     # ========================================================
     # RESEND EMAIL
@@ -173,3 +188,25 @@ class Config:
     PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY")
 
     PAYSTACK_BASE_URL = "https://api.paystack.co"
+
+    SUPABASE_URL = os.getenv(
+        "SUPABASE_URL"
+    )
+
+    SUPABASE_SECRET_KEY = os.getenv(
+        "SUPABASE_SECRET_KEY"
+    )
+
+    SUPABASE_STOREFRONT_BUCKET = os.getenv(
+        "SUPABASE_STOREFRONT_BUCKET",
+
+    )
+
+    SUPABASE_PAYMENT_EVIDENCE_BUCKET = os.getenv(
+        "SUPABASE_STOREFRONT_BUCKET",
+
+    )
+
+    STOREFRONT_ENCRYPTION_KEY = os.environ.get(
+        "STOREFRONT_ENCRYPTION_KEY"
+    )
