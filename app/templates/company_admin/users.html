@@ -6,16 +6,18 @@
 
 {% block content %}
 
-<div class="container-fluid py-4">
+<div class="container-fluid py-4 users-page">
 
     <!-- =====================================================
          PAGE HEADER
     ====================================================== -->
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    
+    <div class="page-header mb-4">
 
         <div>
-            <div class="page-eyebrow">
+
+            <div class="page-eyebrow text-dark">
                 Company Administration
             </div>
 
@@ -23,16 +25,22 @@
                 Users
             </h1>
 
-            <p class="page-subtitle">
+            <p class="page-subtitle text-muted mb-0">
                 Manage users, account status, and role assignments.
+                {% if g.current_company is defined and g.current_company %}
+                    <span class="text-secondary">
+                        {{ g.current_company.name }}
+                    </span>
+                {% endif %}
             </p>
+
         </div>
 
         {% if current_user.has_permission("manage_users") %}
 
             <a
                 href="{{ url_for('company_admin.user_create') }}"
-                class="btn btn-primary rounded-pill px-4"
+                class="btn btn-primary rounded-pill px-4 users-create-btn"
             >
                 <i class="bi bi-person-plus me-2"></i>
                 Create User
@@ -53,7 +61,7 @@
 
     <div class="row g-3 mb-4">
 
-        <!-- TOTAL -->
+        <!-- TOTAL USERS -->
 
         <div class="col-12 col-sm-6 col-xl-4">
 
@@ -66,7 +74,6 @@
                         <div class="stats-card-info">
 
                             <div class="stats-card-label">
-
                                 Total Users
                             </div>
 
@@ -74,17 +81,13 @@
                                 {{ total_users }}
                             </h3>
 
-                             <div class="stats-card-meta">
+                            <div class="stats-card-meta">
                                 Company accounts
                             </div>
 
                         </div>
 
-                
-
-                        <div
-                            class="stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-people"></i>
                         </div>
 
@@ -97,7 +100,7 @@
         </div>
 
 
-        <!-- ACTIVE -->
+        <!-- ACTIVE USERS -->
 
         <div class="col-12 col-sm-6 col-xl-4">
 
@@ -123,9 +126,7 @@
 
                         </div>
 
-                        <div
-                            class="stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-person-check"></i>
                         </div>
 
@@ -138,7 +139,7 @@
         </div>
 
 
-        <!-- INACTIVE -->
+        <!-- INACTIVE USERS -->
 
         <div class="col-12 col-sm-6 col-xl-4">
 
@@ -164,9 +165,7 @@
 
                         </div>
 
-                        <div
-                            class="stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-person-x"></i>
                         </div>
 
@@ -185,7 +184,7 @@
          SEARCH & FILTERS
     ====================================================== -->
 
-    <div class="card border-0 shadow-sm mb-4">
+    <div class="card border-0 shadow-sm mb-4 users-filter-card">
 
         <div class="card-body">
 
@@ -200,13 +199,12 @@
 
                     <div class="col-lg-5">
 
-                        <label class="form-label small fw-semibold mb-2">
+                        <label class="form-label small fw-semibold text-dark mb-2">
                             Search Users
                         </label>
 
-
                         <div class="search-field">
-                        
+
                             <i class="bi bi-search"></i>
 
                             <input
@@ -227,11 +225,9 @@
 
                     <div class="col-lg-3">
 
-
-                        <label class="form-label small fw-semibold mb-2">
-                            Users Status
+                        <label class="form-label small text-dark fw-semibold mb-2">
+                            User Status
                         </label>
-
 
                         <select
                             name="status"
@@ -272,9 +268,7 @@
                             type="submit"
                             class="btn btn-primary w-100"
                         >
-
                             <i class="bi bi-funnel me-2"></i>
-
                             Filter
                         </button>
 
@@ -312,7 +306,7 @@
          DESKTOP TABLE
     ====================================================== -->
 
-    <div class="card border-0 shadow-sm d-none d-md-block">
+    <div class="card border-0 shadow-sm d-none d-md-block users-table-card">
 
         <div class="card-header bg-transparent border-0 p-4">
 
@@ -357,8 +351,7 @@
             <div class="table-responsive">
 
                 <table class="table table-hover align-middle mb-0">
-
-                    <thead>
+                    <thead class="table">
 
                         <tr>
 
@@ -386,10 +379,19 @@
 
                     </thead>
 
-
                     <tbody>
 
                         {% for user in users %}
+
+                            {% set active_roles = [] %}
+
+                            {% for user_role in user.user_roles %}
+
+                                {% if user_role.role and user_role.role.is_active %}
+                                    {% set _ = active_roles.append(user_role.role) %}
+                                {% endif %}
+
+                            {% endfor %}
 
                             <tr>
 
@@ -399,16 +401,13 @@
 
                                     <div class="d-flex align-items-center gap-3">
 
-                                        <div
-                                            class="rounded-3 bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                                            style="width:42px;height:42px;"
-                                        >
+                                        <div class="user-avatar">
                                             {{ user.username[:1]|upper }}
                                         </div>
 
                                         <div class="min-w-0">
 
-                                            <div class="fw-semibold text-truncate text-dark">
+                                            <div class="fw-semibold text-truncate text-dark user-name">
                                                 {{ user.username }}
                                             </div>
 
@@ -427,61 +426,34 @@
 
                                 <td>
 
-                                    {% if user.user_roles %}
+                                    {% if active_roles %}
 
                                         <div class="d-flex flex-wrap gap-1">
 
-                                            {% set active_roles = [] %}
+                                            {% for role in active_roles[:3] %}
 
-                                            {% for user_role in user.user_roles %}
+                                                <span class="badge text-bg-light border fw-normal user-role-badge">
 
-                                                {% if user_role.role and user_role.role.is_active %}
+                                                    {% if role.is_system_role %}
 
-                                                    {% if active_roles.append(user_role.role) %}
+                                                        <i class="bi bi-shield-check text-primary me-1"></i>
+
+                                                    {% else %}
+
+                                                        <i class="bi bi-person-badge text-primary me-1"></i>
+
                                                     {% endif %}
 
-                                                {% endif %}
+                                                    {{ role.name }}
+
+                                                </span>
 
                                             {% endfor %}
 
+                                            {% if active_roles|length > 3 %}
 
-                                            {% if active_roles %}
-
-                                                {% for role in active_roles[:3] %}
-
-                                                    <span class="badge text-bg-light border fw-normal">
-
-                                                        {% if role.is_system_role %}
-
-                                                            <i class="bi bi-shield-check text-primary me-1"></i>
-
-                                                        {% else %}
-
-                                                            <i class="bi bi-person-badge text-primary me-1"></i>
-
-                                                        {% endif %}
-
-                                                        {{ role.name }}
-
-                                                    </span>
-
-                                                {% endfor %}
-
-
-                                                {% if active_roles|length > 3 %}
-
-                                                    <span class="badge text-bg-light border fw-normal">
-
-                                                        +{{ active_roles|length - 3 }}
-
-                                                    </span>
-
-                                                {% endif %}
-
-                                            {% else %}
-
-                                                <span class="text-secondary small">
-                                                    No active roles
+                                                <span class="badge text-bg-light border fw-normal">
+                                                    +{{ active_roles|length - 3 }}
                                                 </span>
 
                                             {% endif %}
@@ -491,7 +463,7 @@
                                     {% else %}
 
                                         <span class="text-secondary small">
-                                            No roles assigned
+                                            No active roles
                                         </span>
 
                                     {% endif %}
@@ -570,14 +542,13 @@
 
         {% else %}
 
-            <!-- EMPTY STATE -->
+            <!-- DESKTOP EMPTY STATE -->
 
             <div class="empty-state text-center">
 
                 <div class="empty-state-icon mb-3">
                     <i class="bi bi-person-x-fill"></i>
                 </div>
-
 
                 {% if search or status != "all" %}
 
@@ -632,13 +603,23 @@
          MOBILE USER CARDS
     ====================================================== -->
 
-    <div class="d-md-none">
+    <div class="d-md-none users-mobile-list">
 
         {% if users %}
 
             {% for user in users %}
 
-                <div class="card border-0 shadow-sm mb-3">
+                {% set mobile_active_roles = [] %}
+
+                {% for user_role in user.user_roles %}
+
+                    {% if user_role.role and user_role.role.is_active %}
+                        {% set _ = mobile_active_roles.append(user_role.role) %}
+                    {% endif %}
+
+                {% endfor %}
+
+                <div class="card border-0 shadow-sm mb-3 user-mobile-card">
 
                     <div class="card-body">
 
@@ -648,16 +629,13 @@
 
                             <div class="d-flex align-items-center gap-3 min-w-0">
 
-                                <div
-                                    class="rounded-3 bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                                    style="width:42px;height:42px;"
-                                >
+                                <div class="user-avatar">
                                     {{ user.username[:1]|upper }}
                                 </div>
 
                                 <div class="min-w-0">
 
-                                    <div class="fw-semibold text-truncate">
+                                    <div class="fw-semibold text-truncate text-dark user-name">
                                         {{ user.username }}
                                     </div>
 
@@ -668,7 +646,6 @@
                                 </div>
 
                             </div>
-
 
                             {% if user.is_active %}
 
@@ -702,20 +679,6 @@
 
                                 <div class="d-flex flex-wrap gap-1 mt-1">
 
-                                    {% set mobile_active_roles = [] %}
-
-                                    {% for user_role in user.user_roles %}
-
-                                        {% if user_role.role and user_role.role.is_active %}
-
-                                            {% if mobile_active_roles.append(user_role.role) %}
-                                            {% endif %}
-
-                                        {% endif %}
-
-                                    {% endfor %}
-
-
                                     {% if mobile_active_roles %}
 
                                         {% for role in mobile_active_roles[:2] %}
@@ -725,7 +688,6 @@
                                             </span>
 
                                         {% endfor %}
-
 
                                         {% if mobile_active_roles|length > 2 %}
 
@@ -738,7 +700,7 @@
                                     {% else %}
 
                                         <span class="text-secondary small">
-                                            No roles assigned
+                                            No active roles
                                         </span>
 
                                     {% endif %}
@@ -795,9 +757,7 @@
             <div class="empty-state text-center">
 
                 <div class="empty-state-icon mb-3">
-                        
                     <i class="bi bi-person-x-fill"></i>
-
                 </div>
 
                 <h5>
@@ -816,8 +776,6 @@
                     Clear Filters
                 </a>
 
-                
-
             </div>
 
         {% else %}
@@ -826,7 +784,6 @@
 
                 <div class="empty-state-icon mb-3">
                     <i class="bi bi-person-badge"></i>
-
                 </div>
 
                 <h5>
@@ -849,8 +806,6 @@
 
                 {% endif %}
 
-                
-
             </div>
 
         {% endif %}
@@ -858,5 +813,392 @@
     </div>
 
 </div>
+
+
+<style>
+
+/* =========================================================
+   USERS PAGE
+========================================================= */
+
+.users-page {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.page-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--bs-secondary-color);
+    margin-bottom: 5px;
+}
+
+.page-title {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--bs-emphasis-color);
+    margin-bottom: 6px;
+}
+
+.page-subtitle {
+    font-size: 0.9rem;
+    color: var(--bs-secondary-color);
+    line-height: 1.5;
+}
+
+.users-create-btn {
+    white-space: nowrap;
+}
+
+/* =========================================================
+   SUMMARY CARDS
+========================================================= */
+
+.stats-card {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 16px;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.stats-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.stats-card-body {
+    padding: 20px;
+}
+
+.stats-card-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+}
+
+.stats-card-info {
+    min-width: 0;
+}
+
+.stats-card-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+}
+
+.stats-card-value {
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 7px 0;
+    color: var(--bs-emphasis-color);
+}
+
+.stats-card-meta {
+    font-size: 0.76rem;
+    color: var(--bs-secondary-color);
+}
+
+.stats-card-icon {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+
+/* =========================================================
+   FILTER CARD
+========================================================= */
+
+.users-filter-card {
+    border-radius: 16px;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+.users-filter-card .card-body {
+    padding: 22px;
+}
+
+.users-filter-card .form-label {
+    color: var(--bs-emphasis-color);
+}
+
+.users-filter-card .form-control,
+.users-filter-card .form-select {
+    min-height: 43px;
+    border-radius: 10px;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-color: var(--bs-border-color);
+}
+
+.users-filter-card .form-control:focus,
+.users-filter-card .form-select:focus {
+    border-color: #0a84ff;
+    box-shadow: 0 0 0 0.2rem rgba(10, 132, 255, 0.12);
+}
+
+.search-field {
+    position: relative;
+}
+
+.search-field > i {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--bs-secondary-color);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.search-field .form-control {
+    padding-left: 40px;
+}
+
+/* =========================================================
+   DESKTOP TABLE
+========================================================= */
+
+.users-table-card {
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+.users-table {
+    color: var(--bs-body-color);
+}
+
+.users-table thead th {
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.users-table tbody td {
+    padding-top: 14px;
+    padding-bottom: 14px;
+    border-bottom-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+.users-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.users-table tbody tr:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+.user-avatar {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.user-name {
+    color: var(--bs-emphasis-color);
+    max-width: 220px;
+}
+
+.user-role-badge {
+    font-size: 0.72rem;
+    padding: 6px 9px;
+    border-radius: 7px;
+}
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.empty-state {
+    padding: 55px 20px;
+    color: var(--bs-body-color);
+}
+
+.empty-state-icon {
+    width: 65px;
+    height: 65px;
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: 1.8rem;
+}
+
+.empty-state h5 {
+    font-weight: 700;
+    color: var(--bs-emphasis-color);
+}
+
+.empty-state p {
+    max-width: 420px;
+    margin-left: auto;
+    margin-right: auto;
+    font-size: 0.9rem;
+}
+
+/* =========================================================
+   MOBILE CARDS
+========================================================= */
+
+.user-mobile-card {
+    border-radius: 15px;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+.user-mobile-card .card-body {
+    padding: 18px;
+}
+
+.user-mobile-card hr {
+    border-color: var(--bs-border-color);
+    opacity: 1;
+    margin: 16px 0;
+}
+
+.user-mobile-card .small {
+    overflow-wrap: anywhere;
+}
+
+.user-mobile-card .btn {
+    min-height: 42px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 767.98px) {
+
+    .users-page {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+
+    .users-page > .d-flex:first-child {
+        align-items: stretch !important;
+        flex-direction: column;
+    }
+
+    .users-create-btn {
+        width: 100%;
+        min-height: 43px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .stats-card-body {
+        padding: 17px;
+    }
+
+    .users-filter-card .card-body {
+        padding: 17px;
+    }
+
+}
+
+@media (max-width: 420px) {
+
+    .users-page {
+        padding-left: 7px !important;
+        padding-right: 7px !important;
+    }
+
+    .page-title {
+        font-size: 1.45rem;
+    }
+
+    .page-subtitle {
+        font-size: 0.82rem;
+    }
+
+    .stats-card-body {
+        padding: 15px;
+    }
+
+    .stats-card-icon {
+        width: 43px;
+        height: 43px;
+        min-width: 43px;
+        font-size: 1.1rem;
+    }
+
+    .user-mobile-card .card-body {
+        padding: 15px;
+    }
+
+    .empty-state {
+        padding: 40px 15px;
+    }
+
+}
+
+/* =========================================================
+   DARK MODE
+========================================================= */
+
+[data-bs-theme="dark"] .users-page .card,
+[data-bs-theme="dark"] .users-page .stats-card {
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .users-table thead th {
+    background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme="dark"] .users-table tbody tr:hover {
+    background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme="dark"] .users-page .text-dark {
+    color: var(--bs-emphasis-color) !important;
+}
+
+[data-bs-theme="dark"] .users-page .text-bg-light {
+    background-color: var(--bs-tertiary-bg) !important;
+    color: var(--bs-body-color) !important;
+    border-color: var(--bs-border-color) !important;
+}
+
+</style>
 
 {% endblock %}

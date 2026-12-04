@@ -1,0 +1,690 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+    {{ branch.name }} | Branch Details
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- PAGE HEADER -->
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+
+            <div class="d-flex align-items-center gap-2 mb-2">
+
+                <a
+                    href="{{ url_for('company_admin.branches') }}"
+                    class="btn btn-sm btn-light border rounded-circle d-flex align-items-center justify-content-center"
+                    style="width: 36px; height: 36px;"
+                    title="Back to branches"
+                >
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+                <span class="text-muted small">
+                    Branch Management
+                </span>
+
+            </div>
+
+            <h1 class="h4 fw-semibold mb-1">
+                {{ branch.name }}
+            </h1>
+
+            <p class="text-muted small mb-0">
+                View branch information and manage its employees.
+            </p>
+
+        </div>
+
+
+        <div class="d-flex flex-wrap gap-2">
+
+            {% if current_user.has_permission("view_users") %}
+
+            <a
+                href="{{ url_for('company_admin.branch_employees', branch_id=branch.id) }}"
+                class="btn btn-outline-primary rounded-pill"
+            >
+                <i class="bi bi-people me-1"></i>
+                Employees
+            </a>
+
+            {% endif %}
+
+
+            {% if current_user.has_permission("manage_company") %}
+
+            <a
+                href="{{ url_for('company_admin.branch_edit', branch_id=branch.id) }}"
+                class="btn btn-primary rounded-pill"
+            >
+                <i class="bi bi-pencil me-1"></i>
+                Edit Branch
+            </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- SUMMARY -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Branch Status
+                            </div>
+
+                            <h3 class="stats-card-value fs-5">
+
+                                {% if branch.is_active %}
+                                    Active
+                                {% else %}
+                                    Inactive
+                                {% endif %}
+
+                            </h3>
+
+                        </div>
+
+                        <div class="stats-card-icon
+                            {{ 'bg-success-subtle text-success' if branch.is_active else 'bg-danger-subtle text-danger' }}"
+                        >
+                            <i class="bi {{ 'bi-check-circle' if branch.is_active else 'bi-pause-circle' }}"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Branch Type
+                            </div>
+
+                            <h3 class="stats-card-value fs-5">
+
+                                {% if branch.is_default %}
+                                    Default
+                                {% else %}
+                                    Regular
+                                {% endif %}
+
+                            </h3>
+
+                        </div>
+
+                        <div class="stats-card-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-star"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Assigned Employees
+                            </div>
+
+                            <h3 class="stats-card-value">
+                                {{ memberships|selectattr("status", "equalto", "active")|list|length }}
+                            </h3>
+
+                        </div>
+
+                        <div class="stats-card-icon bg-info-subtle text-info">
+                            <i class="bi bi-people"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-12 col-sm-6 col-xl-3">
+
+            <div class="stats-card h-100">
+
+                <div class="stats-card-body">
+
+                    <div class="stats-card-content">
+
+                        <div class="stats-card-info">
+
+                            <div class="stats-card-label">
+                                Branch Code
+                            </div>
+
+                            <h3 class="stats-card-value fs-5 text-truncate">
+                                {{ branch.branch_code }}
+                            </h3>
+
+                        </div>
+
+                        <div class="stats-card-icon bg-secondary-subtle text-secondary">
+                            <i class="bi bi-upc-scan"></i>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="row g-4">
+
+        <!-- BRANCH INFORMATION -->
+
+        <div class="col-12 col-xl-7">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-header bg-transparent border-0 py-3">
+
+                    <h2 class="h6 fw-semibold mb-1">
+                        Branch Information
+                    </h2>
+
+                    <div class="text-muted small">
+                        General information about this business location.
+                    </div>
+
+                </div>
+
+
+                <div class="card-body">
+
+                    <div class="row g-4">
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Branch Name
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.name }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Branch Code
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.branch_code }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12">
+
+                            <hr class="my-0">
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                City
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.city or 'Not provided' }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                State / Region
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.state or 'Not provided' }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Country
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.country or 'Not provided' }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12">
+
+                            <div class="text-muted small mb-1">
+                                Street Address
+                            </div>
+
+                            <div class="fw-semibold">
+                                {{ branch.address or 'Not provided' }}
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12">
+
+                            <hr class="my-0">
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Email Address
+                            </div>
+
+                            <div class="fw-semibold">
+
+                                {% if branch.email %}
+
+                                    <a href="mailto:{{ branch.email }}"
+                                       class="text-decoration-none">
+                                        {{ branch.email }}
+                                    </a>
+
+                                {% else %}
+
+                                    Not provided
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Phone Number
+                            </div>
+
+                            <div class="fw-semibold">
+
+                                {% if branch.phone %}
+
+                                    <a href="tel:{{ branch.phone }}"
+                                       class="text-decoration-none">
+                                        {{ branch.phone }}
+                                    </a>
+
+                                {% else %}
+
+                                    Not provided
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12">
+
+                            <hr class="my-0">
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Created
+                            </div>
+
+                            <div class="fw-semibold">
+
+                                {% if branch.created_at %}
+                                    {{ format_company_datetime(branch.created_at) }}
+                                {% else %}
+                                    Not available
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-12 col-md-6">
+
+                            <div class="text-muted small mb-1">
+                                Default Branch
+                            </div>
+
+                            <div>
+
+                                {% if branch.is_default %}
+
+                                    <span class="badge text-bg-primary">
+                                        <i class="bi bi-star-fill me-1"></i>
+                                        Yes
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge text-bg-light border text-dark">
+                                        No
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- BRANCH EMPLOYEES -->
+
+        <div class="col-12 col-xl-5">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-header bg-transparent border-0 py-3">
+
+                    <div class="d-flex justify-content-between align-items-center">
+
+                        <div>
+
+                            <h2 class="h6 fw-semibold mb-1">
+                                Branch Employees
+                            </h2>
+
+                            <div class="text-muted small">
+                                Employees assigned to this branch.
+                            </div>
+
+                        </div>
+
+                        {% if current_user.has_permission("view_users") %}
+
+                        <a
+                            href="{{ url_for('company_admin.branch_employees', branch_id=branch.id) }}"
+                            class="btn btn-sm btn-outline-primary rounded-pill"
+                        >
+                            Manage
+                        </a>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+
+                <div class="card-body pt-0">
+
+                    {% set active_memberships = memberships|selectattr("status", "equalto", "active")|list %}
+
+                    {% if active_memberships %}
+
+                        {% for membership in active_memberships[:6] %}
+
+                            <div class="d-flex align-items-center gap-3 py-3 border-bottom">
+
+                                <div
+                                    class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                                    style="
+                                        width: 42px;
+                                        height: 42px;
+                                        background: rgba(10,132,255,.10);
+                                        color: #0a84ff;
+                                    "
+                                >
+                                    <i class="bi bi-person"></i>
+                                </div>
+
+
+                                <div class="flex-grow-1 min-width-0">
+
+                                    <div class="fw-semibold small">
+
+                                        {{ membership.user.username if membership.user else 'Unknown user' }}
+
+                                    </div>
+
+                                    <div class="text-muted small text-truncate">
+
+                                        {{ membership.user.email if membership.user else '' }}
+
+                                    </div>
+
+                                </div>
+
+
+                                <span class="badge text-bg-success">
+                                    Active
+                                </span>
+
+                            </div>
+
+                        {% endfor %}
+
+
+                        {% if active_memberships|length > 6 %}
+
+                            <div class="text-center pt-3">
+
+                                <a
+                                    href="{{ url_for('company_admin.branch_employees', branch_id=branch.id) }}"
+                                    class="small text-decoration-none"
+                                >
+                                    View all {{ active_memberships|length }} employees
+                                    <i class="bi bi-arrow-right ms-1"></i>
+                                </a>
+
+                            </div>
+
+                        {% endif %}
+
+                    {% else %}
+
+                        <div class="empty-state text-center py-4">
+
+                            <div class="empty-state-icon mb-3">
+                                <i class="bi bi-people"></i>
+                            </div>
+
+                            <h3 class="h6">
+                                No employees assigned
+                            </h3>
+
+                            <p class="text-muted small mb-3">
+                                This branch does not have any active employee assignments yet.
+                            </p>
+
+                            {% if current_user.has_permission("manage_users") %}
+
+                            <a
+                                href="{{ url_for('company_admin.branch_employees', branch_id=branch.id) }}"
+                                class="btn btn-sm btn-primary rounded-pill px-3"
+                            >
+                                <i class="bi bi-person-plus me-1"></i>
+                                Assign Employees
+                            </a>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- BRANCH ACTIONS -->
+
+    {% if current_user.has_permission("manage_company") %}
+
+    <div class="card border-0 shadow-sm mt-4">
+
+        <div class="card-body p-4">
+
+            <h2 class="h6 fw-semibold mb-3">
+                Branch Actions
+            </h2>
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <a
+                    href="{{ url_for('company_admin.branch_edit', branch_id=branch.id) }}"
+                    class="btn btn-outline-primary rounded-pill"
+                >
+                    <i class="bi bi-pencil me-1"></i>
+                    Edit Branch
+                </a>
+
+
+                {% if branch.is_active and not branch.is_default %}
+
+                <form
+                    method="POST"
+                    action="{{ url_for('company_admin.branch_set_default', branch_id=branch.id) }}"
+                    onsubmit="return confirm('Set this branch as the default branch?');"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="btn btn-outline-primary rounded-pill"
+                    >
+                        <i class="bi bi-star me-1"></i>
+                        Set as Default
+                    </button>
+
+                </form>
+
+                {% endif %}
+
+
+                <form
+                    method="POST"
+                    action="{{ url_for('company_admin.branch_toggle', branch_id=branch.id) }}"
+                    onsubmit="return confirm('Are you sure you want to {{ 'deactivate' if branch.is_active else 'activate' }} this branch?');"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="btn {{ 'btn-outline-danger' if branch.is_active else 'btn-outline-success' }} rounded-pill"
+                    >
+
+                        <i class="bi {{ 'bi-pause-circle' if branch.is_active else 'bi-play-circle' }} me-1"></i>
+
+                        {{ 'Deactivate Branch' if branch.is_active else 'Activate Branch' }}
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

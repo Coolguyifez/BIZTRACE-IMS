@@ -1,0 +1,630 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+    {% if branch %}
+        Edit {{ branch.name }}
+    {% else %}
+        Create Branch
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- PAGE HEADER -->
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+
+        <div>
+
+            <div class="d-flex align-items-center gap-2 mb-2">
+
+                <a
+                    href="{{ url_for('company_admin.branches') }}"
+                    class="btn btn-sm btn-light border rounded-circle d-flex align-items-center justify-content-center"
+                    style="width: 36px; height: 36px;"
+                    title="Back to branches"
+                >
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+                <span class="text-muted small">
+                    Branch Management
+                </span>
+
+            </div>
+
+            <h1 class="h4 fw-semibold mb-1">
+
+                {% if branch %}
+                    Edit Branch
+                {% else %}
+                    Create Branch
+                {% endif %}
+
+            </h1>
+
+            <p class="text-muted small mb-0">
+
+                {% if branch %}
+                    Update your branch information and contact details.
+                {% else %}
+                    Add a new branch or business location to your company.
+                {% endif %}
+
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- FORM -->
+
+    <form
+        method="POST"
+        id="branchForm"
+        novalidate
+    >
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
+
+        <div class="row g-4">
+
+            <!-- BRANCH INFORMATION -->
+
+            <div class="col-12 col-xl-8">
+
+                <div class="card border-0 shadow-sm">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex align-items-center gap-3 mb-4">
+
+                            <div
+                                class="d-flex align-items-center justify-content-center rounded-3"
+                                style="
+                                    width: 44px;
+                                    height: 44px;
+                                    background: rgba(10,132,255,.12);
+                                    color: #0a84ff;
+                                "
+                            >
+                                <i class="bi bi-building-add fs-5"></i>
+                            </div>
+
+                            <div>
+
+                                <h2 class="h6 fw-semibold mb-1">
+                                    Branch Information
+                                </h2>
+
+                                <div class="text-muted small">
+                                    Enter the basic details of this branch.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- BRANCH NAME AND CODE -->
+
+                        <div class="row g-3 mb-4">
+
+                            <div class="col-12 col-md-7">
+
+                                <label
+                                    for="branchName"
+                                    class="form-label fw-semibold small"
+                                >
+                                    Branch Name
+                                    <span class="text-danger">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="branchName"
+                                    name="name"
+                                    class="form-control"
+                                    maxlength="150"
+                                    required
+                                    autocomplete="off"
+                                    value="{{ branch.name if branch else '' }}"
+                                    placeholder="e.g. Port Harcourt Branch"
+                                >
+
+                                <div class="form-text text-muted">
+                                    Enter a recognizable name for this location.
+                                </div>
+
+                            </div>
+
+
+                            <div class="col-12 col-md-5">
+
+                                <label
+                                    for="branchCode"
+                                    class="form-label fw-semibold small"
+                                >
+                                    Branch Code
+                                    <span class="text-danger">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="branchCode"
+                                    name="branch_code"
+                                    class="form-control text-uppercase"
+                                    maxlength="50"
+                                    required
+                                    autocomplete="off"
+                                    value="{{ branch.branch_code if branch else '' }}"
+                                    placeholder="e.g. PH001"
+                                >
+
+                                <div class="form-text text-muted">
+                                    Must be unique within your company.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <hr class="my-4">
+
+
+                        <!-- CONTACT INFORMATION -->
+
+                        <div class="d-flex align-items-center gap-2 mb-3">
+
+                            <i class="bi bi-telephone text-primary"></i>
+
+                            <h2 class="h6 fw-semibold mb-0">
+                                Contact Information
+                            </h2>
+
+                        </div>
+
+
+                        <div class="row g-3 mb-4">
+
+                            <div class="col-12 col-md-6">
+
+                                <label
+                                    for="branchEmail"
+                                    class="form-label fw-semibold small"
+                                >
+                                    Email Address
+                                </label>
+
+                                <input
+                                    type="email"
+                                    id="branchEmail"
+                                    name="email"
+                                    class="form-control"
+                                    maxlength="120"
+                                    value="{{ branch.email if branch and branch.email else '' }}"
+                                    placeholder="branch@example.com"
+                                >
+
+                            </div>
+
+
+                            <div class="col-12 col-md-6">
+
+                                <label
+                                    for="branchPhone"
+                                    class="form-label fw-semibold small"
+                                >
+                                    Phone Number
+                                </label>
+
+                                <input
+                                    type="tel"
+                                    id="branchPhone"
+                                    name="phone"
+                                    class="form-control"
+                                    maxlength="30"
+                                    value="{{ branch.phone if branch and branch.phone else '' }}"
+                                    placeholder="Enter branch phone number"
+                                >
+
+                            </div>
+
+                        </div>
+
+
+                        <hr class="my-4">
+
+
+                        <!-- LOCATION INFORMATION -->
+
+                        <div class="d-flex align-items-center gap-2 mb-3">
+
+                            <i class="bi bi-geo-alt text-primary"></i>
+
+                            <h2 class="h6 fw-semibold mb-0">
+                                Location Information
+                            </h2>
+
+                        </div>
+
+
+                        <div class="mb-3">
+
+                            <label
+                                for="branchAddress"
+                                class="form-label fw-semibold small"
+                            >
+                                Street Address
+                            </label>
+
+                            <textarea
+                                id="branchAddress"
+                                name="address"
+                                class="form-control"
+                                rows="3"
+                                maxlength="255"
+                                placeholder="Enter the complete branch address..."
+                            >{{ branch.address if branch and branch.address else '' }}</textarea>
+
+                        </div>
+
+
+                        <div class="row g-3">
+
+                            <div class="col-12 col-md-6">
+
+                                <label
+                                    for="branchCity"
+                                    class="form-label fw-semibold small"
+                                >
+                                    City
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="branchCity"
+                                    name="city"
+                                    class="form-control"
+                                    maxlength="100"
+                                    value="{{ branch.city if branch and branch.city else '' }}"
+                                    placeholder="e.g. Port Harcourt"
+                                >
+
+                            </div>
+
+
+                            <div class="col-12 col-md-6">
+
+                                <label
+                                    for="branchState"
+                                    class="form-label fw-semibold small"
+                                >
+                                    State / Region
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="branchState"
+                                    name="state"
+                                    class="form-control"
+                                    maxlength="100"
+                                    value="{{ branch.state if branch and branch.state else '' }}"
+                                    placeholder="e.g. Rivers State"
+                                >
+
+                            </div>
+
+
+                            <div class="col-12">
+
+                                <label
+                                    for="branchCountry"
+                                    class="form-label fw-semibold small"
+                                >
+                                    Country
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="branchCountry"
+                                    name="country"
+                                    class="form-control"
+                                    maxlength="100"
+                                    value="{{ branch.country if branch and branch.country else 'Nigeria' }}"
+                                    placeholder="e.g. Nigeria"
+                                >
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- SIDEBAR -->
+
+            <div class="col-12 col-xl-4">
+
+                <div class="card border-0 shadow-sm">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex align-items-center gap-3 mb-3">
+
+                            <div
+                                class="d-flex align-items-center justify-content-center rounded-3"
+                                style="
+                                    width: 42px;
+                                    height: 42px;
+                                    background: rgba(25,135,84,.12);
+                                    color: #198754;
+                                "
+                            >
+                                <i class="bi bi-info-circle fs-5"></i>
+                            </div>
+
+                            <h2 class="h6 fw-semibold mb-0">
+                                Important Information
+                            </h2>
+
+                        </div>
+
+
+                        <div class="small text-muted">
+
+                            <div class="d-flex gap-2 mb-3">
+
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+
+                                <div>
+                                    Every branch belongs to your currently selected company.
+                                </div>
+
+                            </div>
+
+
+                            <div class="d-flex gap-2 mb-3">
+
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+
+                                <div>
+                                    Each branch must have a unique name and branch code within the company.
+                                </div>
+
+                            </div>
+
+
+                            <div class="d-flex gap-2 mb-3">
+
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+
+                                <div>
+                                    Branch employees can be assigned after the branch has been created.
+                                </div>
+
+                            </div>
+
+
+                            <div class="d-flex gap-2">
+
+                                <i class="bi bi-shield-check text-primary mt-1"></i>
+
+                                <div>
+                                    Deactivating a branch preserves its historical business records.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- DEFAULT BRANCH NOTICE -->
+
+                <div class="card border-0 shadow-sm mt-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex align-items-start gap-3">
+
+                            <div
+                                class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+                                style="
+                                    width: 40px;
+                                    height: 40px;
+                                    background: rgba(255,193,7,.15);
+                                    color: #b58100;
+                                "
+                            >
+                                <i class="bi bi-star fs-5"></i>
+                            </div>
+
+                            <div>
+
+                                <div class="fw-semibold small mb-1">
+                                    Default Branch
+                                </div>
+
+                                <p class="text-muted small mb-0">
+                                    Your company has a default branch used when a branch has not been selected. You can change the default branch from the Branch Management page.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- FORM ACTIONS -->
+
+                <div class="card border-0 shadow-sm mt-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-grid gap-2">
+
+                            <button
+                                type="submit"
+                                class="btn btn-primary rounded-pill py-2"
+                                id="saveBranchButton"
+                            >
+
+                                <i class="bi bi-check-circle me-1"></i>
+
+                                {% if branch %}
+                                    Save Changes
+                                {% else %}
+                                    Create Branch
+                                {% endif %}
+
+                            </button>
+
+
+                            <a
+                                href="{{ url_for('company_admin.branches') }}"
+                                class="btn btn-light border rounded-pill py-2"
+                            >
+                                <i class="bi bi-x-lg me-1"></i>
+                                Cancel
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<!-- PAGE JAVASCRIPT -->
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("branchForm");
+
+    const nameInput = document.getElementById("branchName");
+
+    const codeInput = document.getElementById("branchCode");
+
+    const emailInput = document.getElementById("branchEmail");
+
+
+    // =====================================================
+    // NORMALIZE BRANCH CODE
+    // =====================================================
+
+    codeInput.addEventListener("input", function () {
+
+        this.value = this.value
+            .toUpperCase()
+            .replace(/\s+/g, "");
+
+    });
+
+
+    // =====================================================
+    // REMOVE VALIDATION ERRORS WHILE TYPING
+    // =====================================================
+
+    [nameInput, codeInput, emailInput].forEach(function (input) {
+
+        input.addEventListener("input", function () {
+
+            this.classList.remove("is-invalid");
+
+        });
+
+    });
+
+
+    // =====================================================
+    // FORM VALIDATION
+    // =====================================================
+
+    form.addEventListener("submit", function (event) {
+
+        let valid = true;
+
+        const name = nameInput.value.trim();
+
+        const code = codeInput.value.trim();
+
+        const email = emailInput.value.trim();
+
+
+        if (!name) {
+
+            nameInput.classList.add("is-invalid");
+
+            valid = false;
+
+        }
+
+
+        if (!code) {
+
+            codeInput.classList.add("is-invalid");
+
+            valid = false;
+
+        }
+
+
+        if (email && !emailInput.checkValidity()) {
+
+            emailInput.classList.add("is-invalid");
+
+            valid = false;
+
+        }
+
+
+        if (!valid) {
+
+            event.preventDefault();
+
+            const firstInvalid = form.querySelector(".is-invalid");
+
+            if (firstInvalid) {
+                firstInvalid.focus();
+            }
+
+        }
+
+    });
+
+});
+
+</script>
+
+{% endblock %}
