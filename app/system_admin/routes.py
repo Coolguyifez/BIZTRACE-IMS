@@ -6,6 +6,10 @@ from flask import (
     flash
 )
 
+from decimal import Decimal
+
+from sqlalchemy import func
+
 from flask_login import (
     login_user,
     logout_user,
@@ -21,6 +25,7 @@ from ..extensions import db
 from ..models import (
     User,
     Company,
+    Branch,
     SystemSetting,
     Subscription
 )
@@ -1469,13 +1474,12 @@ def company_deactivate(company_id):
     )
 
 
+
 # ============================================================
 # SUBSCRIPTIONS
 # ============================================================
 
-@system_admin_bp.route(
-    "/subscriptions"
-)
+@system_admin_bp.route("/subscriptions")
 @system_admin_required
 def subscriptions():
 
@@ -1516,26 +1520,17 @@ def subscriptions():
 
         query = query.filter(
             or_(
-                Company.name.ilike(
-                    search_pattern
-                ),
-
-                Company.email.ilike(
-                    search_pattern
-                ),
-
+                Company.name.ilike(search_pattern),
+                Company.email.ilike(search_pattern),
                 Subscription.transaction_reference.ilike(
                     search_pattern
                 ),
-
                 Subscription.order_id.ilike(
                     search_pattern
                 ),
-
                 Subscription.paystack_reference.ilike(
                     search_pattern
                 ),
-
                 Subscription.paystack_transaction_id.ilike(
                     search_pattern
                 )
@@ -1575,6 +1570,76 @@ def subscriptions():
     )
 
     # --------------------------------------------------------
+    # CURRENT COMPANY BRANCH COUNTS
+    # --------------------------------------------------------
+
+    company_ids = {
+        subscription.company_id
+        for subscription in subscriptions_list
+    }
+
+    branch_counts = {}
+
+    if company_ids:
+        branch_count_rows = (
+            db.session.query(
+                Branch.company_id,
+                func.count(Branch.id)
+            )
+            .filter(
+                Branch.company_id.in_(company_ids),
+                Branch.is_active.is_(True)
+            )
+            .group_by(
+                Branch.company_id
+            )
+            .all()
+        )
+        branch_counts = {
+            company_id: count
+            for company_id, count in branch_count_rows
+        }
+
+    # --------------------------------------------------------
+    # SUBSCRIPTION PRICING INFORMATION
+    #
+    # IMPORTANT:
+    # Use the actual historical subscription amount.
+    # Do not recalculate old payments from today's branch count.
+    # --------------------------------------------------------
+
+    subscription_pricing = {}
+
+    for subscription in subscriptions_list:
+
+        maintenance_fee = Decimal(
+            str(subscription.maintenance_fee or 0)
+        )
+
+        recorded_total = Decimal(
+            str(subscription.amount or 0)
+        )
+
+        recorded_base_amount = (
+            recorded_total - maintenance_fee
+        ).quantize(
+            Decimal("0.01")
+        )
+
+        subscription_pricing[subscription.id] = {
+            "branch_count": branch_counts.get(
+                subscription.company_id,
+                0
+            ),
+
+            "base_amount": recorded_base_amount,
+
+            "maintenance_fee": maintenance_fee,
+
+            "total_amount": recorded_total,
+        }
+
+    # --------------------------------------------------------
     # SUMMARY COUNTS
     # --------------------------------------------------------
 
@@ -1604,10 +1669,16 @@ def subscriptions():
         Subscription.status == "failed"
     ).count()
 
+    # --------------------------------------------------------
+    # RENDER
+    # --------------------------------------------------------
+
     return render_template(
         "system_admin/subscriptions.html",
 
         subscriptions=subscriptions_list,
+
+        subscription_pricing=subscription_pricing,
 
         search=search,
         status=status,
@@ -1656,43 +1727,92 @@ def subscription_view(subscription_id):
         subscription.company_id
     )
 
+    if company is None:
+
+        flash(
+            "The company associated with this subscription "
+            "could not be found.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "system_admin.subscriptions"
+            )
+        )
+
     # --------------------------------------------------------
-    # BASE SUBSCRIPTION AMOUNT
+    # CURRENT BRANCH COUNT
     # --------------------------------------------------------
 
-    if subscription.plan == "monthly":
-
-        base_amount = 8000
-
-    elif subscription.plan == "annual":
-
-        base_amount = 86400
-
-    else:
-
-        base_amount = 0
-
+    branch_count = (
+        Branch.query
+        .filter_by(
+            company_id=company.id,
+            is_active=True
+        )
+        .count()
+    )
     # --------------------------------------------------------
     # MAINTENANCE FEE
     # --------------------------------------------------------
 
-    maintenance_fee = (
-        subscription.maintenance_fee or 0
+    maintenance_fee = Decimal(
+        str(subscription.maintenance_fee or 0)
     )
 
     # --------------------------------------------------------
-    # TOTAL PAYMENT
+    # ACTUAL RECORDED SUBSCRIPTION AMOUNT
     #
-    # For paid subscriptions, subscription.amount already
-    # represents the amount initialized with Paystack.
-    #
-    # For clarity, we also calculate the expected total.
+    # subscription.amount contains the amount initialized
+    # with Paystack, including any maintenance fee.
     # --------------------------------------------------------
+
+    recorded_total = Decimal(
+        str(subscription.amount or 0)
+    )
+
+    # --------------------------------------------------------
+    # HISTORICAL BASE AMOUNT
+    #
+    # Do not use today's branch count to recalculate an
+    # existing subscription payment.
+    # --------------------------------------------------------
+
+    base_amount = (
+        recorded_total - maintenance_fee
+    ).quantize(
+        Decimal("0.01")
+    )
 
     expected_total = (
-        base_amount
-        + float(maintenance_fee)
+        base_amount + maintenance_fee
+    ).quantize(
+        Decimal("0.01")
     )
+
+    # --------------------------------------------------------
+    # CURRENT PRICING TIER
+    #
+    # This is informational only. It does not change
+    # the historical payment amount.
+    # --------------------------------------------------------
+
+    price_multiplier = 2 if branch_count > 2 else 1
+
+    current_monthly_price = (
+        Decimal("8000.00")
+        * Decimal(price_multiplier)
+    )
+
+    current_annual_price = (
+        Decimal("86400.00")
+        * Decimal(price_multiplier)
+    )
+
+    # --------------------------------------------------------
+    # RENDER
+    # --------------------------------------------------------
 
     return render_template(
         "system_admin/subscription_view.html",
@@ -1701,11 +1821,21 @@ def subscription_view(subscription_id):
 
         company=company,
 
+        branch_count=branch_count,
+
+        price_multiplier=price_multiplier,
+
         base_amount=base_amount,
 
         maintenance_fee=maintenance_fee,
 
-        expected_total=expected_total
+        expected_total=expected_total,
+
+        recorded_total=recorded_total,
+
+        current_monthly_price=current_monthly_price,
+
+        current_annual_price=current_annual_price
     )
 
 # ============================================================
