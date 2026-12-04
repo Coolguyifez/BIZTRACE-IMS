@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -5,6 +6,9 @@ Payables
 {% endblock %}
 
 {% block content %}
+
+{% set company_wide = company_wide|default(false) %}
+{% set current_branch = current_branch|default(none) %}
 
 <div class="container-fluid px-0">
 
@@ -40,6 +44,67 @@ Payables
         </div>
 
     </div>
+
+
+    <!-- =====================================================
+         ACTIVE VIEW INDICATOR
+         ===================================================== -->
+
+    {% if company_wide %}
+
+        <div class="alert alert-primary border-0 shadow-sm mb-4">
+
+            <div class="d-flex align-items-start gap-3">
+
+                <i class="bi bi-building fs-4"></i>
+
+                <div>
+
+                    <div class="fw-semibold">
+                        Company-Wide View
+                    </div>
+
+                    <div class="small">
+                        You are viewing outstanding purchases across all branches of this company.
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    {% else %}
+
+        <div class="alert alert-info border-0 shadow-sm mb-4">
+
+            <div class="d-flex align-items-start gap-3">
+
+                <i class="bi bi-shop fs-4"></i>
+
+                <div>
+
+                    <div class="fw-semibold">
+                        Branch View
+                    </div>
+
+                    <div class="small">
+
+                        Viewing outstanding purchases for
+
+                        <strong>
+                            {{ current_branch.name if current_branch else "Current Branch" }}
+                        </strong>.
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    {% endif %}
 
 
     <!-- =====================================================
@@ -306,87 +371,51 @@ Payables
                                 Select month
                             </option>
 
-                            <option
-                                value="1"
-                                {% if month|int == 1 %}selected{% endif %}
-                            >
+                            <option value="1" {% if month|int == 1 %}selected{% endif %}>
                                 January
                             </option>
 
-                            <option
-                                value="2"
-                                {% if month|int == 2 %}selected{% endif %}
-                            >
+                            <option value="2" {% if month|int == 2 %}selected{% endif %}>
                                 February
                             </option>
 
-                            <option
-                                value="3"
-                                {% if month|int == 3 %}selected{% endif %}
-                            >
+                            <option value="3" {% if month|int == 3 %}selected{% endif %}>
                                 March
                             </option>
 
-                            <option
-                                value="4"
-                                {% if month|int == 4 %}selected{% endif %}
-                            >
+                            <option value="4" {% if month|int == 4 %}selected{% endif %}>
                                 April
                             </option>
 
-                            <option
-                                value="5"
-                                {% if month|int == 5 %}selected{% endif %}
-                            >
+                            <option value="5" {% if month|int == 5 %}selected{% endif %}>
                                 May
                             </option>
 
-                            <option
-                                value="6"
-                                {% if month|int == 6 %}selected{% endif %}
-                            >
+                            <option value="6" {% if month|int == 6 %}selected{% endif %}>
                                 June
                             </option>
 
-                            <option
-                                value="7"
-                                {% if month|int == 7 %}selected{% endif %}
-                            >
+                            <option value="7" {% if month|int == 7 %}selected{% endif %}>
                                 July
                             </option>
 
-                            <option
-                                value="8"
-                                {% if month|int == 8 %}selected{% endif %}
-                            >
+                            <option value="8" {% if month|int == 8 %}selected{% endif %}>
                                 August
                             </option>
 
-                            <option
-                                value="9"
-                                {% if month|int == 9 %}selected{% endif %}
-                            >
+                            <option value="9" {% if month|int == 9 %}selected{% endif %}>
                                 September
                             </option>
 
-                            <option
-                                value="10"
-                                {% if month|int == 10 %}selected{% endif %}
-                            >
+                            <option value="10" {% if month|int == 10 %}selected{% endif %}>
                                 October
                             </option>
 
-                            <option
-                                value="11"
-                                {% if month|int == 11 %}selected{% endif %}
-                            >
+                            <option value="11" {% if month|int == 11 %}selected{% endif %}>
                                 November
                             </option>
 
-                            <option
-                                value="12"
-                                {% if month|int == 12 %}selected{% endif %}
-                            >
+                            <option value="12" {% if month|int == 12 %}selected{% endif %}>
                                 December
                             </option>
 
@@ -474,6 +503,7 @@ Payables
 
                     <span class="text-danger">
                         {{ purchases|length }}
+
                         <small class="text-muted">
                             outstanding
                         </small>
@@ -505,6 +535,14 @@ Payables
                                 <th>
                                     Supplier
                                 </th>
+
+                                {% if company_wide %}
+
+                                    <th>
+                                        Branch
+                                    </th>
+
+                                {% endif %}
 
                                 <th>
                                     Date
@@ -579,6 +617,30 @@ Payables
                                         {% endif %}
 
                                     </td>
+
+
+                                    <!-- BRANCH -->
+                                    {% if company_wide %}
+
+                                        <td>
+
+                                            {% if purchase.branch %}
+
+                                                <span class="badge bg-primary-subtle text-primary">
+                                                    {{ purchase.branch.name }}
+                                                </span>
+
+                                            {% else %}
+
+                                                <span class="text-muted">
+                                                    Unassigned
+                                                </span>
+
+                                            {% endif %}
+
+                                        </td>
+
+                                    {% endif %}
 
 
                                     <!-- DATE -->
@@ -684,9 +746,13 @@ Payables
 
                             No outstanding payables match your current filters.
 
+                        {% elif company_wide %}
+
+                            There are currently no outstanding supplier purchases across the company's branches.
+
                         {% else %}
 
-                            All supplier purchases are currently settled.
+                            There are currently no outstanding supplier purchases for this branch.
 
                         {% endif %}
 
