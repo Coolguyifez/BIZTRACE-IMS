@@ -1,15 +1,18 @@
+
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 
 from flask import (
     Blueprint,
     render_template,
-    request
+    request,
+    g,
+    session,
+    abort,
 )
 
 from flask_login import (
     login_required,
-    current_user
 )
 
 from sqlalchemy import or_
@@ -36,6 +39,38 @@ receivables_bp = Blueprint(
 
 
 # =========================================================
+# ACTIVE COMPANY AND BRANCH CONTEXT
+# =========================================================
+
+def get_receivables_company():
+
+    return getattr(
+        g,
+        "current_company",
+        None
+    )
+
+
+def get_receivables_branch():
+
+    return getattr(
+        g,
+        "current_branch",
+        None
+    )
+
+
+def is_company_wide_view():
+
+    return (
+        session.get(
+            "active_view",
+            "branch"
+        ) == "company"
+    )
+
+
+# =========================================================
 # DATETIME HELPERS
 # =========================================================
 
@@ -44,6 +79,7 @@ def now_company():
     Return the current datetime using the current company's
     configured timezone.
     """
+
     return datetime.now(
         get_company_timezone()
     )
@@ -98,11 +134,6 @@ def company_week_boundaries():
         company_tz
     )
 
-    # Python:
-    # Monday = 0
-    # Sunday = 6
-    #
-    # Convert to Sunday-based week.
     days_since_sunday = (
         current_company.weekday() + 1
     ) % 7
@@ -220,7 +251,27 @@ def company_year_boundaries(year):
 @company_permission_required("view_receivables")
 def receivables():
 
-    company_id = current_user.company_id
+    # =====================================================
+    # ACTIVE COMPANY
+    # =====================================================
+
+    company = get_receivables_company()
+
+    if not company:
+        abort(403)
+
+    company_id = company.id
+
+    # =====================================================
+    # ACTIVE VIEW
+    # =====================================================
+
+    company_wide = is_company_wide_view()
+
+    current_branch = get_receivables_branch()
+
+    if not company_wide and not current_branch:
+        abort(403)
 
     # =====================================================
     # BASE QUERY
@@ -237,6 +288,16 @@ def receivables():
             Sale.balance > 0
         )
     )
+
+    # =====================================================
+    # BRANCH SCOPE
+    # =====================================================
+
+    if not company_wide:
+
+        query = query.filter(
+            Sale.branch_id == current_branch.id
+        )
 
     # =====================================================
     # SEARCH
@@ -447,20 +508,15 @@ def receivables():
 
         sales=sales,
 
-        total_receivables=
-        total_receivables,
+        total_receivables=total_receivables,
 
-        total_invoice_value=
-        total_invoice_value,
+        total_invoice_value=total_invoice_value,
 
-        total_paid=
-        total_paid,
+        total_paid=total_paid,
 
-        unpaid_total=
-        unpaid_total,
+        unpaid_total=unpaid_total,
 
-        partial_total=
-        partial_total,
+        partial_total=partial_total,
 
         search=search,
 
@@ -470,5 +526,9 @@ def receivables():
 
         year=year,
 
-        years=years
+        years=years,
+
+        company_wide=company_wide,
+
+        current_branch=current_branch
     )
