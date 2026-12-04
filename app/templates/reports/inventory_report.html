@@ -6,11 +6,35 @@ Inventory Report
 
 {% block content %}
 
+{# =========================================================
+   ACTIVE COMPANY AND REPORT SCOPE
+
+   Use the active company context because a user may belong
+   to more than one company.
+
+   Expected route variables:
+   - company_wide
+   - current_branch
+========================================================= #}
+
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% if company_wide %}
+    {% set report_scope = "Company-Wide View" %}
+    {% set report_heading = report_company.name %}
+{% else %}
+    {% set report_scope = "Branch View" %}
+    {% set report_heading = report_branch.name if report_branch else "Branch" %}
+{% endif %}
+
+{% set can_view_inventory_margin = current_user.has_permission("view_users") %}
+
 <div class="container-fluid py-4">
 
-    <!-- =========================================================
+    <!-- =====================================================
          SCREEN HEADER
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="d-print-none">
 
@@ -65,60 +89,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
-         PRINT HEADER
-    ========================================================== -->
-
-    <div class="d-none d-print-block mb-4">
-
-        <div class="text-center">
-
-            <h2 class="fw-bold mb-1">
-                {{ current_user.company.name }}
-            </h2>
-
-            {% if current_user.company.address %}
-                <div>
-                    {{ current_user.company.address }}
-                </div>
-            {% endif %}
-
-            <div>
-
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
-                {% endif %}
-
-                {% if current_user.company.email %}
-
-                    {% if current_user.company.phone %}
-                        &nbsp; | &nbsp;
-                    {% endif %}
-
-                    {{ current_user.company.email }}
-
-                {% endif %}
-
-            </div>
-
-            <hr>
-
-            <h4 class="fw-bold mb-1">
-                Inventory Report
-            </h4>
-
-            <div>
-                Inventory position as of {{ report_date }}
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =========================================================
+    <!-- =====================================================
          REPORTING PERIOD
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="alert alert-primary border-0 rounded-4 mb-4 d-print-none">
 
@@ -137,6 +110,18 @@ Inventory Report
                     as of {{ report_date }}.
                 </div>
 
+                <div class="small mt-1">
+
+                    <strong>{{ report_scope }}</strong>
+
+                    {% if not company_wide and report_branch %}
+                        · {{ report_branch.name }}
+                    {% elif company_wide %}
+                        · {{ report_company.name }}
+                    {% endif %}
+
+                </div>
+
             </div>
 
         </div>
@@ -144,9 +129,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          PRIMARY SUMMARY
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="row g-4 mb-4">
 
@@ -317,9 +302,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          SECONDARY SUMMARY
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="row g-4 mb-4">
 
@@ -360,8 +345,7 @@ Inventory Report
 
         <!-- POTENTIAL PROFIT -->
 
-        {% if current_user.has_permission("view_users") %}
-
+        {% if can_view_inventory_margin %}
 
         <div class="col-12 col-md-4">
 
@@ -435,9 +419,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          CHARTS
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="row g-4 mb-4 d-print-none">
 
@@ -461,9 +445,7 @@ Inventory Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
+                    <div style="position: relative; height: 340px;">
                         <canvas id="stockLevelChart"></canvas>
                     </div>
 
@@ -494,9 +476,7 @@ Inventory Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
+                    <div style="position: relative; height: 340px;">
                         <canvas id="topProductsChart"></canvas>
                     </div>
 
@@ -509,9 +489,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          CATEGORY BREAKDOWN
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="card border-0 shadow-sm rounded-4 mb-4">
 
@@ -537,9 +517,7 @@ Inventory Report
 
                         <tr>
 
-                            <th>
-                                Category
-                            </th>
+                            <th>Category</th>
 
                             <th class="text-end">
                                 Products
@@ -635,7 +613,11 @@ Inventory Report
                                 class="text-end"
                                 style="color: #6f42c1;"
                             >
-                                100.00%
+                                {% if total_stock_value > 0 %}
+                                    100.00%
+                                {% else %}
+                                    0.00%
+                                {% endif %}
                             </td>
 
                         </tr>
@@ -653,9 +635,9 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          INFORMATION NOTE
-    ========================================================== -->
+    ====================================================== -->
 
     <div class="alert alert-secondary border-0 rounded-4 d-print-none mb-4">
 
@@ -688,9 +670,12 @@ Inventory Report
     </div>
 
 
-    <!-- =========================================================
+    <!-- =====================================================
          EXPORT / PRINT SECTION
-    ========================================================== -->
+
+         This section is hidden on screen and displayed during
+         printing using the print stylesheet.
+    ====================================================== -->
 
     <div
         id="inventoryExportSection"
@@ -699,44 +684,111 @@ Inventory Report
 
         <div class="container-fluid">
 
+            <!-- EXPORT HEADER -->
+
             <div class="text-center mb-4">
 
-                <h2 class="fw-bold">
-                    {{ current_user.company.name }}
-                </h2>
+                {% if company_wide %}
 
-                {% if current_user.company.address %}
-                    <div>
-                        {{ current_user.company.address }}
+                    <h2 class="fw-bold mb-1">
+                        {{ report_company.name }}
+                    </h2>
+
+                    {% if report_company.address %}
+                        <div>
+                            {{ report_company.address }}
+                        </div>
+                    {% endif %}
+
+                    {% if report_company.city or report_company.state or report_company.country %}
+                        <div>
+                            {% if report_company.city %}{{ report_company.city }}{% endif %}
+                            {% if report_company.city and report_company.state %}, {% endif %}
+                            {% if report_company.state %}{{ report_company.state }}{% endif %}
+                            {% if (report_company.city or report_company.state) and report_company.country %}, {% endif %}
+                            {% if report_company.country %}{{ report_company.country }}{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if report_company.phone or report_company.email %}
+                        <div>
+                            {% if report_company.phone %}
+                                {{ report_company.phone }}
+                            {% endif %}
+
+                            {% if report_company.phone and report_company.email %}
+                                &nbsp; | &nbsp;
+                            {% endif %}
+
+                            {% if report_company.email %}
+                                {{ report_company.email }}
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                {% else %}
+
+                    <h2 class="fw-bold mb-1">
+                        {{ report_branch.name if report_branch else "Branch" }}
+                    </h2>
+
+                    <div class="small">
+                        {{ report_company.name }}
                     </div>
+
+                    {% if report_branch and report_branch.address %}
+                        <div>
+                            {{ report_branch.address }}
+                        </div>
+                    {% endif %}
+
+                    {% if report_branch and (report_branch.city or report_branch.state or report_branch.country) %}
+                        <div>
+                            {% if report_branch.city %}{{ report_branch.city }}{% endif %}
+                            {% if report_branch.city and report_branch.state %}, {% endif %}
+                            {% if report_branch.state %}{{ report_branch.state }}{% endif %}
+                            {% if (report_branch.city or report_branch.state) and report_branch.country %}, {% endif %}
+                            {% if report_branch.country %}{{ report_branch.country }}{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if report_branch and (report_branch.phone or report_branch.email) %}
+                        <div>
+                            {% if report_branch.phone %}
+                                {{ report_branch.phone }}
+                            {% endif %}
+
+                            {% if report_branch.phone and report_branch.email %}
+                                &nbsp; | &nbsp;
+                            {% endif %}
+
+                            {% if report_branch.email %}
+                                {{ report_branch.email }}
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
                 {% endif %}
-
-                <div>
-
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
-                    {% endif %}
-
-                    {% if current_user.company.email %}
-
-                        {% if current_user.company.phone %}
-                            &nbsp; | &nbsp;
-                        {% endif %}
-
-                        {{ current_user.company.email }}
-
-                    {% endif %}
-
-                </div>
 
                 <hr>
 
-                <h3 class="fw-bold">
+                <h3 class="fw-bold mb-1">
                     Inventory Report
                 </h3>
 
                 <div>
-                    Inventory position as of {{ report_date }}
+                    {{ report_scope }}
+
+                    {% if not company_wide and report_branch %}
+                        · {{ report_branch.name }}
+                    {% elif company_wide %}
+                        · {{ report_company.name }}
+                    {% endif %}
+                </div>
+
+                <div>
+                    Inventory position as of
+                    <strong>{{ report_date }}</strong>
                 </div>
 
             </div>
@@ -744,91 +796,211 @@ Inventory Report
 
             <!-- EXPORT SUMMARY -->
 
-            <div class="row mb-4">
+            <div class="row g-3 mb-4">
 
                 <div class="col-3">
 
-                    <div class="text-muted small">
-                        Total Products
-                    </div>
+                    <div class="border rounded p-3">
 
-                    <div class="fs-5 fw-bold">
-                        {{ total_products }}
+                        <div class="text-muted small">
+                            Total Products
+                        </div>
+
+                        <div class="fs-5 fw-bold">
+                            {{ total_products }}
+                        </div>
+
                     </div>
 
                 </div>
 
                 <div class="col-3">
 
-                    <div class="text-muted small">
-                        Stock Value
-                    </div>
+                    <div class="border rounded p-3">
 
-                    <div class="fs-5 fw-bold">
-                        {{ format_currency(total_stock_value) }}
+                        <div class="text-muted small">
+                            Stock Value
+                        </div>
+
+                        <div class="fs-5 fw-bold">
+                            {{ format_currency(total_stock_value) }}
+                        </div>
+
                     </div>
 
                 </div>
 
                 <div class="col-3">
 
-                    <div class="text-muted small">
-                        Selling Value
-                    </div>
+                    <div class="border rounded p-3">
 
-                    <div class="fs-5 fw-bold">
-                        {{ format_currency(total_selling_value) }}
+                        <div class="text-muted small">
+                            Selling Value
+                        </div>
+
+                        <div class="fs-5 fw-bold">
+                            {{ format_currency(total_selling_value) }}
+                        </div>
+
                     </div>
 
                 </div>
 
-                {% if current_user.has_permission("view_users") %}
+                {% if can_view_inventory_margin %}
 
                 <div class="col-3">
 
-                    <div class="text-muted small">
-                        Potential Margin
-                    </div>
+                    <div class="border rounded p-3">
 
-                    <div class="fs-5 fw-bold">
-                        {{ format_currency(potential_profit) }}
+                        <div class="text-muted small">
+                            Potential Margin
+                        </div>
+
+                        <div class="fs-5 fw-bold">
+                            {{ format_currency(potential_profit) }}
+                        </div>
+
                     </div>
 
                 </div>
+
+                {% else %}
+
+                <div class="col-3">
+
+                    <div class="border rounded p-3">
+
+                        <div class="text-muted small">
+                            Low Stock
+                        </div>
+
+                        <div class="fs-5 fw-bold">
+                            {{ low_stock_count }}
+                        </div>
+
+                    </div>
+
+                </div>
+
                 {% endif %}
+
+            </div>
+
+
+            <!-- EXPORT ADDITIONAL SUMMARY -->
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-4">
+
+                    <div class="border rounded p-3">
+
+                        <div class="text-muted small">
+                            Low Stock
+                        </div>
+
+                        <div class="fw-bold">
+                            {{ low_stock_count }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-4">
+
+                    <div class="border rounded p-3">
+
+                        <div class="text-muted small">
+                            Out of Stock
+                        </div>
+
+                        <div class="fw-bold">
+                            {{ out_of_stock_count }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-4">
+
+                    <div class="border rounded p-3">
+
+                        <div class="text-muted small">
+                            Total Quantity
+                        </div>
+
+                        <div class="fw-bold">
+                            {{ "{:,.1f}".format(total_quantity) }}
+                        </div>
+
+                    </div>
+
+                </div>
 
             </div>
 
 
             <!-- EXPORT CHARTS -->
 
-            <div class="row mb-4">
+            <div class="mb-4">
 
-                <div class="col-6">
+                <h5 class="fw-bold mb-3">
+                    Inventory Analysis
+                </h5>
 
-                    <h5 class="fw-bold mb-3">
-                        Stock Level Distribution
-                    </h5>
+                <div class="row g-4">
 
-                    <img
-                        id="inventoryStockLevelExportImage"
-                        class="img-fluid"
-                        alt="Stock Level Distribution"
-                    >
+                    <div class="col-6">
 
-                </div>
+                        <div class="border rounded p-3">
 
-                <div class="col-6">
+                            <h6 class="fw-bold mb-3">
+                                Stock Level Distribution
+                            </h6>
 
-                    <h5 class="fw-bold mb-3">
-                        Top Products by Stock Value
-                    </h5>
+                            <img
+                                id="inventoryStockLevelExportImage"
+                                class="img-fluid w-100"
+                                alt="Stock Level Distribution"
+                            >
 
-                    <img
-                        id="inventoryTopProductsExportImage"
-                        class="img-fluid"
-                        alt="Top Products by Stock Value"
-                    >
+                            <div
+                                id="inventoryStockLevelExportFallback"
+                                class="small text-muted"
+                            >
+                                Stock level chart is unavailable.
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div class="col-6">
+
+                        <div class="border rounded p-3">
+
+                            <h6 class="fw-bold mb-3">
+                                Top Products by Stock Value
+                            </h6>
+
+                            <img
+                                id="inventoryTopProductsExportImage"
+                                class="img-fluid w-100"
+                                alt="Top Products by Stock Value"
+                            >
+
+                            <div
+                                id="inventoryTopProductsExportFallback"
+                                class="small text-muted"
+                            >
+                                Top products chart is unavailable.
+                            </div>
+
+                        </div>
+
+                    </div>
 
                 </div>
 
@@ -837,203 +1009,322 @@ Inventory Report
 
             <!-- EXPORT CATEGORY BREAKDOWN -->
 
-            <h5 class="fw-bold mb-3">
-                Inventory by Category
-            </h5>
+            <div class="mb-4">
 
-            <table class="table table-bordered align-middle mb-4">
+                <h5 class="fw-bold mb-3">
+                    Inventory by Category
+                </h5>
 
-                <thead>
+                <table class="table table-bordered table-sm align-middle">
 
-                    <tr>
+                    <thead>
 
-                        <th>
-                            Category
-                        </th>
+                        <tr>
 
-                        <th class="text-end">
-                            Products
-                        </th>
+                            <th>Category</th>
 
-                        <th class="text-end">
-                            Quantity
-                        </th>
+                            <th class="text-end">
+                                Products
+                            </th>
 
-                        <th class="text-end">
-                            Stock Value
-                        </th>
+                            <th class="text-end">
+                                Quantity
+                            </th>
 
-                        <th class="text-end">
-                            Share
-                        </th>
+                            <th class="text-end">
+                                Stock Value
+                            </th>
 
-                    </tr>
+                            <th class="text-end">
+                                Share
+                            </th>
 
-                </thead>
+                        </tr>
 
-                <tbody>
+                    </thead>
 
-                    {% for row in category_breakdown %}
+                    <tbody>
 
-                    <tr>
+                        {% for row in category_breakdown %}
 
-                        <td>
-                            {{ row.category }}
-                        </td>
+                        <tr>
 
-                        <td class="text-end">
-                            {{ row.products }}
-                        </td>
+                            <td>
+                                {{ row.category }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ "{:,.1f}".format(row.quantity) }}
-                        </td>
+                            <td class="text-end">
+                                {{ row.products }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ format_currency(row.stock_value) }}
-                        </td>
+                            <td class="text-end">
+                                {{ "{:,.1f}".format(row.quantity) }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ "{:,.2f}".format(row.percentage) }}%
-                        </td>
+                            <td class="text-end">
+                                {{ format_currency(row.stock_value) }}
+                            </td>
 
-                    </tr>
+                            <td class="text-end">
+                                {{ "{:,.2f}".format(row.percentage) }}%
+                            </td>
 
-                    {% endfor %}
+                        </tr>
 
-                </tbody>
+                        {% else %}
 
-            </table>
+                        <tr>
+                            <td colspan="5" class="text-center py-3">
+                                No inventory category data available.
+                            </td>
+                        </tr>
 
+                        {% endfor %}
 
-            <!-- EXPORT INVENTORY DETAILS -->
+                    </tbody>
 
-            <h5 class="fw-bold mb-3">
-                Detailed Inventory
-            </h5>
+                    {% if category_breakdown %}
 
-            <table class="table table-bordered align-middle">
+                    <tfoot>
 
-                <thead>
+                        <tr class="fw-bold">
 
-                    <tr>
+                            <td>Total</td>
 
-                        <th>
-                            Product
-                        </th>
+                            <td class="text-end">
+                                {{ total_products }}
+                            </td>
 
-                        <th>
-                            SKU
-                        </th>
+                            <td class="text-end">
+                                {{ "{:,.1f}".format(total_quantity) }}
+                            </td>
 
-                        <th>
-                            Category
-                        </th>
+                            <td class="text-end">
+                                {{ format_currency(total_stock_value) }}
+                            </td>
 
-                        <th class="text-end">
-                            Quantity
-                        </th>
+                            <td class="text-end">
+                                {% if total_stock_value > 0 %}
+                                    100.00%
+                                {% else %}
+                                    0.00%
+                                {% endif %}
+                            </td>
 
-                        <th class="text-end">
-                            Min. Stock
-                        </th>
+                        </tr>
 
-                        <th class="text-end">
-                            Purchase Price
-                        </th>
+                    </tfoot>
 
-                        <th class="text-end">
-                            Selling Price
-                        </th>
+                    {% endif %}
 
-                        <th class="text-end">
-                            Stock Value
-                        </th>
-
-                        <th>
-                            Status
-                        </th>
-
-                        <th>
-                            Remark
-                        </th>
-
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    {% for row in export_rows %}
-
-                    <tr>
-
-                        <td>
-                            {{ row.product }}
-                        </td>
-
-                        <td class="text-danger">
-                            <code>{{ row.sku }}</code>
-                        </td>
-
-                        <td>
-                            {{ row.category }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ "{:,.1f}".format(row.quantity) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ "{:,.1f}".format(row.minimum_stock) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.purchase_price) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.selling_price) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.stock_value) }}
-                        </td>
-
-                        <td>
-                            {{ row.status }}
-                        </td>
-
-                        <td></td>
-
-                    </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
-
-            <div class="mt-4 small text-muted">
-
-                <strong>Report Note:</strong>
-
-                Stock value is calculated using current quantity
-                multiplied by current purchase price.
+                </table>
 
             </div>
 
 
-            <div class="mt-5 pt-3 border-top d-flex justify-content-between">
+            <!-- EXPORT INVENTORY DETAILS -->
 
-                <div>
-                    Prepared by:
-                    <strong>{{ current_user.username }}</strong>
+            <div class="mb-4">
+
+                <h5 class="fw-bold mb-3">
+                    Detailed Inventory
+                </h5>
+
+                <table class="table table-bordered table-sm align-middle">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Product</th>
+
+                            <th>SKU</th>
+
+                            <th>Category</th>
+
+                            <th class="text-end">
+                                Quantity
+                            </th>
+
+                            <th class="text-end">
+                                Min. Stock
+                            </th>
+
+                            <th class="text-end">
+                                Purchase Price
+                            </th>
+
+                            <th class="text-end">
+                                Selling Price
+                            </th>
+
+                            <th class="text-end">
+                                Stock Value
+                            </th>
+
+                            <th>Status</th>
+
+                            <th>Remark</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in export_rows %}
+
+                        <tr>
+
+                            <td>
+                                {{ row.product }}
+                            </td>
+
+                            <td>
+                                <code>{{ row.sku or "—" }}</code>
+                            </td>
+
+                            <td>
+                                {{ row.category or "—" }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ "{:,.1f}".format(row.quantity) }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ "{:,.1f}".format(row.minimum_stock) }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ format_currency(row.purchase_price) }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ format_currency(row.selling_price) }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ format_currency(row.stock_value) }}
+                            </td>
+
+                            <td>
+                                {{ row.status }}
+                            </td>
+
+                            <td></td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="10" class="text-center py-3">
+                                No inventory details available.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                    {% if export_rows %}
+
+                    <tfoot>
+
+                        <tr class="fw-bold">
+
+                            <td colspan="3">
+                                Total
+                            </td>
+
+                            <td class="text-end">
+                                {{ "{:,.1f}".format(total_quantity) }}
+                            </td>
+
+                            <td colspan="3"></td>
+
+                            <td class="text-end">
+                                {{ format_currency(total_stock_value) }}
+                            </td>
+
+                            <td colspan="2"></td>
+
+                        </tr>
+
+                    </tfoot>
+
+                    {% endif %}
+
+                </table>
+
+            </div>
+
+
+            <!-- REPORT NOTE -->
+
+            <div class="mt-4 pt-3 border-top">
+
+                <div class="small">
+
+                    <strong>Report Note:</strong>
+
+                    Stock value is calculated using current inventory
+                    quantity multiplied by current purchase price.
+                    Potential gross margin represents the difference
+                    between current selling value and purchase cost.
+
+                    This report is a current inventory snapshot and
+                    does not represent historical stock valuation.
+
                 </div>
 
-                <div>
-                    {{ report_date }}
+            </div>
+
+
+            <!-- EXPORT FOOTER -->
+
+            <div class="mt-5 pt-3 border-top">
+
+                <div class="row">
+
+                    <div class="col-6">
+
+                        <div class="small">
+                            Prepared by:
+                        </div>
+
+                        <div class="fw-semibold mt-1">
+                            {{ current_user.username }}
+                        </div>
+
+                    </div>
+
+                    <div class="col-6 text-end">
+
+                        <div class="small">
+                            Inventory position as of
+                        </div>
+
+                        <div class="fw-semibold mt-1">
+                            {{ report_date }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="text-center small text-muted mt-4">
+
+                    {% if company_wide %}
+                        {{ report_company.name }}
+                    {% else %}
+                        {{ report_branch.name if report_branch else report_company.name }}
+                    {% endif %}
+
+                    · {{ report_scope }}
+                    · Inventory Report
+
                 </div>
 
             </div>
@@ -1045,19 +1336,136 @@ Inventory Report
 </div>
 
 
-<!-- =============================================================
+<!-- =========================================================
+     PRINT STYLES
+========================================================= -->
+
+<style>
+
+@media print {
+
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 9pt !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #inventoryExportSection,
+    #inventoryExportSection * {
+        visibility: visible !important;
+    }
+
+    #inventoryExportSection {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    #inventoryExportSection .container-fluid {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #inventoryExportSection .border,
+    #inventoryExportSection .card {
+        box-shadow: none !important;
+    }
+
+    #inventoryExportSection table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 8pt !important;
+    }
+
+    #inventoryExportSection th,
+    #inventoryExportSection td {
+        border: 1px solid #777777 !important;
+        padding: 4px !important;
+        color: #000000 !important;
+        vertical-align: middle !important;
+    }
+
+    #inventoryExportSection thead {
+        display: table-header-group;
+    }
+
+    #inventoryExportSection tfoot {
+        display: table-row-group;
+    }
+
+    #inventoryExportSection tr {
+        page-break-inside: avoid;
+    }
+
+    #inventoryExportSection img {
+        max-width: 100% !important;
+        height: auto !important;
+    }
+
+    #inventoryExportSection .mb-4 {
+        page-break-inside: avoid;
+    }
+
+    #inventoryExportSection .text-muted {
+        color: #555555 !important;
+    }
+
+    #inventoryExportSection .text-primary,
+    #inventoryExportSection .text-danger,
+    #inventoryExportSection .text-success,
+    #inventoryExportSection .text-warning {
+        color: #000000 !important;
+    }
+
+    #inventoryExportSection code {
+        color: #000000 !important;
+    }
+
+    .d-print-none {
+        display: none !important;
+    }
+
+    .d-print-block {
+        display: block !important;
+    }
+
+}
+
+</style>
+
+
+<!-- =========================================================
      CHART.JS
-============================================================= -->
+========================================================= -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    /* =========================================================
+    /* =====================================================
        COMPANY CURRENCY SETTINGS
-    ========================================================= */
+    ====================================================== */
 
     const COMPANY_SETTINGS = {
 
@@ -1085,61 +1493,57 @@ document.addEventListener("DOMContentLoaded", function () {
     };
 
 
-    /* =========================================================
+    /* =====================================================
        MONEY FORMATTER
-    ========================================================= */
+    ====================================================== */
 
     function money(value) {
 
         const numericValue =
             Number(value || 0);
 
-        const decimalPlaces =
-            Number.isInteger(
-                Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-            )
-                ? Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-                : 2;
+        const configuredDecimals =
+            Number(COMPANY_SETTINGS.decimalPlaces);
 
+        const decimalPlaces =
+            Number.isInteger(configuredDecimals) &&
+            configuredDecimals >= 0 &&
+            configuredDecimals <= 6
+                ? configuredDecimals
+                : 2;
 
         const formatted =
             numericValue.toLocaleString(
                 undefined,
                 {
-                    minimumFractionDigits:
-                        decimalPlaces,
-
-                    maximumFractionDigits:
-                        decimalPlaces
+                    minimumFractionDigits: decimalPlaces,
+                    maximumFractionDigits: decimalPlaces
                 }
             );
 
-
         if (
-            COMPANY_SETTINGS.currencyPosition
-            === "after"
+            COMPANY_SETTINGS.currencyPosition === "after"
         ) {
 
             return (
-                formatted
-                + " "
-                + COMPANY_SETTINGS.currencySymbol
+                formatted +
+                " " +
+                COMPANY_SETTINGS.currencySymbol
             );
 
         }
 
-
         return (
-            COMPANY_SETTINGS.currencySymbol
-            + formatted
+            COMPANY_SETTINGS.currencySymbol +
+            formatted
         );
 
     }
 
+
+    /* =====================================================
+       CHART DATA FROM FLASK
+    ====================================================== */
 
     const stockLevels =
         {{ stock_level_chart | tojson }};
@@ -1148,147 +1552,132 @@ document.addEventListener("DOMContentLoaded", function () {
         {{ top_products | tojson }};
 
 
-    /* =========================================================
-       STOCK LEVEL CHART
-    ========================================================= */
+    /* =====================================================
+       CHART REFERENCES
+
+       Initialize charts independently so that failure
+       in one chart does not affect the other.
+    ====================================================== */
+
+    let stockLevelChart = null;
+    let topProductsChart = null;
+
+
+    /* =====================================================
+       STOCK LEVEL DISTRIBUTION
+    ====================================================== */
 
     const stockLevelCanvas =
         document.getElementById(
             "stockLevelChart"
         );
 
+    if (
+        stockLevelCanvas &&
+        typeof Chart !== "undefined"
+    ) {
 
-    if (stockLevelCanvas) {
-
-        /*
-         * Keep only stock statuses that actually
-         * have products in them.
-         */
         const visibleStockLevels =
             stockLevels.filter(
                 item =>
-                    Number(
-                        item.count || 0
-                    ) > 0
+                    Number(item.count || 0) > 0
             );
 
-
-        /*
-         * Match each status with its correct color.
-         */
         const stockLevelColors =
             visibleStockLevels.map(
                 item => {
 
-                    if (
-                        item.status
-                        === "Healthy Stock"
-                    ) {
+                    const status =
+                        String(item.status || "").toLowerCase();
 
+                    if (
+                        status === "healthy stock"
+                    ) {
                         return "#198754";
-
                     }
 
-
                     if (
-                        item.status
-                        === "Low Stock"
+                        status === "low stock"
                     ) {
-
                         return "#ffc107";
-
                     }
-
 
                     if (
-                        item.status
-                        === "Out of Stock"
+                        status === "out of stock"
                     ) {
-
                         return "#dc3545";
-
                     }
-
 
                     return "#6c757d";
 
                 }
             );
 
+        stockLevelChart =
+            new Chart(
+                stockLevelCanvas,
+                {
 
-        new Chart(
-            stockLevelCanvas,
-            {
+                    type: "doughnut",
 
-                type: "doughnut",
+                    data: {
 
-                data: {
+                        labels:
+                            visibleStockLevels.map(
+                                item => item.status
+                            ),
 
-                    labels:
-                        visibleStockLevels.map(
-                            item =>
-                                item.status
-                        ),
+                        datasets: [
 
-                    datasets: [
+                            {
 
-                        {
+                                data:
+                                    visibleStockLevels.map(
+                                        item =>
+                                            Number(item.count || 0)
+                                    ),
 
-                            data:
-                                visibleStockLevels.map(
-                                    item =>
-                                        Number(
-                                            item.count || 0
-                                        )
-                                ),
+                                backgroundColor:
+                                    stockLevelColors,
 
-                            backgroundColor:
-                                stockLevelColors,
+                                borderWidth: 0
 
-                            borderWidth: 0
+                            }
 
-                        }
+                        ]
 
-                    ]
+                    },
 
-                },
+                    options: {
 
-                options: {
+                        responsive: true,
 
-                    responsive: true,
+                        maintainAspectRatio: false,
 
-                    maintainAspectRatio: false,
+                        plugins: {
 
-                    plugins: {
+                            legend: {
+                                position: "bottom"
+                            },
 
-                        legend: {
+                            tooltip: {
 
-                            position: "bottom"
+                                callbacks: {
 
-                        },
-
-                        tooltip: {
-
-                            callbacks: {
-
-                                label:
-                                    function (context) {
+                                    label: function (context) {
 
                                         const count =
-                                            Number(
-                                                context.raw || 0
-                                            );
-
+                                            Number(context.raw || 0);
 
                                         return (
-                                            context.label
-                                            + ": "
-                                            + count.toLocaleString(
-                                                undefined
-                                            )
+                                            context.label +
+                                            ": " +
+                                            count.toLocaleString()
                                         );
 
                                     }
+
+                                }
 
                             }
 
@@ -1297,133 +1686,118 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
 
                 }
-
-            }
-        );
+            );
 
     }
 
 
-    /* =========================================================
+    /* =====================================================
        TOP PRODUCTS BY STOCK VALUE
-    ========================================================= */
+    ====================================================== */
 
     const topProductsCanvas =
         document.getElementById(
             "topProductsChart"
         );
 
+    if (
+        topProductsCanvas &&
+        typeof Chart !== "undefined"
+    ) {
 
-    if (topProductsCanvas) {
+        topProductsChart =
+            new Chart(
+                topProductsCanvas,
+                {
 
-        new Chart(
-            topProductsCanvas,
-            {
+                    type: "bar",
 
-                type: "bar",
+                    data: {
 
-                data: {
+                        labels:
+                            topProducts.map(
+                                item => item.product
+                            ),
 
-                    labels:
-                        topProducts.map(
-                            item =>
-                                item.product
-                        ),
+                        datasets: [
 
-                    datasets: [
+                            {
 
-                        {
+                                label: "Stock Value",
 
-                            label:
-                                "Stock Value",
+                                data:
+                                    topProducts.map(
+                                        item =>
+                                            Number(item.stock_value || 0)
+                                    ),
 
-                            data:
-                                topProducts.map(
-                                    item =>
-                                        Number(
-                                            item.stock_value || 0
-                                        )
-                                ),
+                                backgroundColor: "#6f42c1",
 
-                            backgroundColor:
-                                "#6f42c1",
-
-                            borderRadius: 6
-
-                        }
-
-                    ]
-
-                },
-
-                options: {
-
-                    indexAxis: "y",
-
-                    responsive: true,
-
-                    maintainAspectRatio: false,
-
-                    plugins: {
-
-                        legend: {
-
-                            display: false
-
-                        },
-
-                        tooltip: {
-
-                            callbacks: {
-
-                                label:
-                                    function (context) {
-
-                                        const value =
-                                            Number(
-                                                context.raw || 0
-                                            );
-
-
-                                        return (
-                                            "Stock Value: "
-                                            + money(value)
-                                        );
-
-                                    }
+                                borderRadius: 6
 
                             }
 
-                        }
+                        ]
 
                     },
 
-                    scales: {
+                    options: {
 
-                        x: {
+                        indexAxis: "y",
 
-                            beginAtZero: true,
+                        responsive: true,
 
-                            ticks: {
+                        maintainAspectRatio: false,
 
-                                callback:
-                                    function (value) {
+                        plugins: {
 
-                                        return money(
-                                            value
+                            legend: {
+                                display: false
+                            },
+
+                            tooltip: {
+
+                                callbacks: {
+
+                                    label: function (context) {
+
+                                        const value =
+                                            Number(context.raw || 0);
+
+                                        return (
+                                            "Stock Value: " +
+                                            money(value)
                                         );
 
                                     }
+
+                                }
 
                             }
 
                         },
 
-                        y: {
+                        scales: {
 
-                            ticks: {
+                            x: {
 
-                                autoSkip: false
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    callback: function (value) {
+                                        return money(value);
+                                    }
+
+                                }
+
+                            },
+
+                            y: {
+
+                                ticks: {
+                                    autoSkip: false
+                                }
 
                             }
 
@@ -1432,116 +1806,151 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
 
                 }
-
-            }
-        );
+            );
 
     }
+
+
+    /* =====================================================
+       EXPORT CHART IMAGES
+
+       This function is defined independently of chart
+       initialization and safely handles missing charts.
+    ====================================================== */
+
+    window.prepareInventoryExport =
+        function () {
+
+            const stockLevelImage =
+                document.getElementById(
+                    "inventoryStockLevelExportImage"
+                );
+
+            const topProductsImage =
+                document.getElementById(
+                    "inventoryTopProductsExportImage"
+                );
+
+            const stockLevelFallback =
+                document.getElementById(
+                    "inventoryStockLevelExportFallback"
+                );
+
+            const topProductsFallback =
+                document.getElementById(
+                    "inventoryTopProductsExportFallback"
+                );
+
+
+            if (
+                stockLevelChart &&
+                stockLevelImage
+            ) {
+
+                try {
+
+                    stockLevelImage.src =
+                        stockLevelChart.toBase64Image(
+                            "image/png",
+                            1
+                        );
+
+                    if (stockLevelFallback) {
+                        stockLevelFallback.style.display = "none";
+                    }
+
+                } catch (error) {
+
+                    console.error(
+                        "Could not export stock level chart:",
+                        error
+                    );
+
+                }
+
+            }
+
+
+            if (
+                topProductsChart &&
+                topProductsImage
+            ) {
+
+                try {
+
+                    topProductsImage.src =
+                        topProductsChart.toBase64Image(
+                            "image/png",
+                            1
+                        );
+
+                    if (topProductsFallback) {
+                        topProductsFallback.style.display = "none";
+                    }
+
+                } catch (error) {
+
+                    console.error(
+                        "Could not export top products chart:",
+                        error
+                    );
+
+                }
+
+            }
+
+        };
 
 });
 
 
-/* =============================================================
-   EXPORT / PRINT
-============================================================= */
-
-function prepareInventoryExport() {
-
-    const stockLevelCanvas =
-        document.getElementById(
-            "stockLevelChart"
-        );
-
-
-    const topProductsCanvas =
-        document.getElementById(
-            "topProductsChart"
-        );
-
-
-    if (stockLevelCanvas) {
-
-        const image =
-            document.getElementById(
-                "inventoryStockLevelExportImage"
-            );
-
-
-        if (image) {
-
-            image.src =
-                stockLevelCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
-        }
-
-    }
-
-
-    if (topProductsCanvas) {
-
-        const image =
-            document.getElementById(
-                "inventoryTopProductsExportImage"
-            );
-
-
-        if (image) {
-
-            image.src =
-                topProductsCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
-        }
-
-    }
-
-}
-
-
-/* =============================================================
+/* =========================================================
    PRINT INVENTORY REPORT
-============================================================= */
+
+   The original document is preserved.
+   CSS isolates the export section during printing.
+========================================================= */
 
 function printInventoryReport() {
-
-    prepareInventoryExport();
-
 
     const exportSection =
         document.getElementById(
             "inventoryExportSection"
         );
 
-
     if (!exportSection) {
         return;
     }
 
-
-    const originalBody =
-        document.body.innerHTML;
-
-
-    document.body.innerHTML =
-        exportSection.innerHTML;
-
+    if (
+        typeof window.prepareInventoryExport === "function"
+    ) {
+        window.prepareInventoryExport();
+    }
 
     window.print();
 
-
-    document.body.innerHTML =
-        originalBody;
-
-
-    window.location.reload();
-
 }
+
+
+/* =========================================================
+   PRINT EVENT HANDLING
+========================================================= */
+
+window.addEventListener(
+    "beforeprint",
+    function () {
+
+        if (
+            typeof window.prepareInventoryExport === "function"
+        ) {
+            window.prepareInventoryExport();
+        }
+
+    }
+);
 
 </script>
 
 {% endblock %}
+

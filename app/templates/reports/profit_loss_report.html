@@ -1,10 +1,26 @@
 {% extends "base.html" %}
 
 {% block title %}
-Profit & Loss Report
+Profit &amp; Loss Report
 {% endblock %}
 
 {% block content %}
+
+{# =========================================================
+   ACTIVE COMPANY AND REPORT SCOPE
+
+   Company-Wide View uses the active company.
+   Branch View uses the selected branch.
+========================================================= #}
+
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% if company_wide %}
+    {% set report_scope = "Company-Wide View" %}
+{% else %}
+    {% set report_scope = "Branch View" %}
+{% endif %}
 
 <div class="container-fluid py-4">
 
@@ -41,6 +57,7 @@ Profit & Loss Report
 
                 </div>
 
+                
             </div>
 
             <div class="d-flex flex-wrap gap-2">
@@ -77,33 +94,88 @@ Profit & Loss Report
 
         <div class="text-center">
 
-            <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
-            </h1>
+            {% if company_wide %}
 
-            {% if current_user.company.address %}
+                <h1 class="fw-bold mb-1">
+                    {{ report_company.name }}
+                </h1>
+
+                {% if report_company.address %}
+                    <div>
+                        {{ report_company.address }}
+                    </div>
+                {% endif %}
 
                 <div>
-                    {{ current_user.company.address }}
+
+                    {% if report_company.phone %}
+                        {{ report_company.phone }}
+                    {% endif %}
+
+                    {% if report_company.phone and report_company.email %}
+                        &nbsp; | &nbsp;
+                    {% endif %}
+
+                    {% if report_company.email %}
+                        {{ report_company.email }}
+                    {% endif %}
+
+                </div>
+
+            {% else %}
+
+                <h1 class="fw-bold mb-1">
+                    {{ report_branch.name }}
+                </h1>
+
+                <div class="small">
+                    {{ report_company.name }}
+                </div>
+
+                {% if report_branch.address or report_branch.city or report_branch.state or report_branch.country %}
+
+                    <div>
+
+                        {% if report_branch.address %}
+                            {{ report_branch.address }}
+                        {% endif %}
+
+                        {% if report_branch.city %}
+                            {% if report_branch.address %}, {% endif %}
+                            {{ report_branch.city }}
+                        {% endif %}
+
+                        {% if report_branch.state %}
+                            {% if report_branch.address or report_branch.city %}, {% endif %}
+                            {{ report_branch.state }}
+                        {% endif %}
+
+                        {% if report_branch.country %}
+                            {% if report_branch.address or report_branch.city or report_branch.state %}, {% endif %}
+                            {{ report_branch.country }}
+                        {% endif %}
+
+                    </div>
+
+                {% endif %}
+
+                <div>
+
+                    {% if report_branch.phone %}
+                        {{ report_branch.phone }}
+                    {% endif %}
+
+                    {% if report_branch.phone and report_branch.email %}
+                        &nbsp; | &nbsp;
+                    {% endif %}
+
+                    {% if report_branch.email %}
+                        {{ report_branch.email }}
+                    {% endif %}
+
                 </div>
 
             {% endif %}
-
-            <div>
-
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
-                {% endif %}
-
-                {% if current_user.company.phone and current_user.company.email %}
-                    &nbsp; | &nbsp;
-                {% endif %}
-
-                {% if current_user.company.email %}
-                    {{ current_user.company.email }}
-                {% endif %}
-
-            </div>
 
             <hr class="my-3">
 
@@ -112,6 +184,13 @@ Profit & Loss Report
             </h2>
 
             <div>
+                {{ report_scope }}
+                {% if report_branch %}
+                    · {{ report_branch.name }}
+                {% endif %}
+            </div>
+
+            <div class="mt-1">
 
                 Reporting Period:
 
@@ -205,7 +284,7 @@ Profit & Loss Report
 
 
     <!-- =====================================================
-         REPORT PERIOD
+         REPORT PERIOD AND SCOPE
     ====================================================== -->
 
     <div class="d-print-none">
@@ -222,6 +301,16 @@ Profit & Loss Report
 
                 <div class="small">
                     {{ start_date }} to {{ end_date }}
+                </div>
+
+                <div class="small mt-1">
+
+                    {% if company_wide %}
+                        Company-Wide View — {{ report_company.name }}
+                    {% else %}
+                        Branch View — {{ report_branch.name }}
+                    {% endif %}
+
                 </div>
 
             </div>
@@ -269,9 +358,7 @@ Profit & Loss Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-cart-check"></i>
                         </div>
 
@@ -310,9 +397,7 @@ Profit & Loss Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-warning-subtle text-warning"
-                        >
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
                             <i class="bi bi-box-seam"></i>
                         </div>
 
@@ -351,9 +436,7 @@ Profit & Loss Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-graph-up-arrow"></i>
                         </div>
 
@@ -462,9 +545,7 @@ Profit & Loss Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-receipt"></i>
                         </div>
 
@@ -503,9 +584,7 @@ Profit & Loss Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-percent"></i>
                         </div>
 
@@ -594,10 +673,7 @@ Profit & Loss Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="financialOverviewChart"></canvas>
                     </div>
 
@@ -628,10 +704,7 @@ Profit & Loss Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="profitTrendChart"></canvas>
                     </div>
 
@@ -670,8 +743,6 @@ Profit & Loss Report
 
                     <tbody>
 
-                        <!-- SALES -->
-
                         <tr>
 
                             <td class="fw-semibold text-dark">
@@ -683,9 +754,6 @@ Profit & Loss Report
                             </td>
 
                         </tr>
-
-
-                        <!-- COGS -->
 
                         <tr>
 
@@ -699,9 +767,6 @@ Profit & Loss Report
 
                         </tr>
 
-
-                        <!-- GROSS PROFIT -->
-
                         <tr class="table-light">
 
                             <td class="fw-bold">
@@ -714,9 +779,6 @@ Profit & Loss Report
 
                         </tr>
 
-
-                        <!-- EXPENSES -->
-
                         <tr>
 
                             <td class="ps-4 text-secondary">
@@ -728,9 +790,6 @@ Profit & Loss Report
                             </td>
 
                         </tr>
-
-
-                        <!-- NET PROFIT -->
 
                         <tr class="fw-bold border-top">
 
@@ -798,6 +857,9 @@ Profit & Loss Report
 
     <!-- =====================================================
          EXPORT / PRINT SECTION
+
+         This section is hidden on screen and displayed when
+         the browser print dialog is opened.
     ====================================================== -->
 
     <div
@@ -811,33 +873,88 @@ Profit & Loss Report
 
             <div class="text-center mb-4">
 
-                <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
-                </h2>
+                {% if company_wide %}
 
-                {% if current_user.company.address %}
+                    <h2 class="fw-bold mb-1">
+                        {{ report_company.name }}
+                    </h2>
+
+                    {% if report_company.address %}
+                        <div>
+                            {{ report_company.address }}
+                        </div>
+                    {% endif %}
 
                     <div>
-                        {{ current_user.company.address }}
+
+                        {% if report_company.phone %}
+                            {{ report_company.phone }}
+                        {% endif %}
+
+                        {% if report_company.phone and report_company.email %}
+                            &nbsp; | &nbsp;
+                        {% endif %}
+
+                        {% if report_company.email %}
+                            {{ report_company.email }}
+                        {% endif %}
+
+                    </div>
+
+                {% else %}
+
+                    <h2 class="fw-bold mb-1">
+                        {{ report_branch.name }}
+                    </h2>
+
+                    <div class="small">
+                        {{ report_company.name }}
+                    </div>
+
+                    {% if report_branch.address or report_branch.city or report_branch.state or report_branch.country %}
+
+                        <div>
+
+                            {% if report_branch.address %}
+                                {{ report_branch.address }}
+                            {% endif %}
+
+                            {% if report_branch.city %}
+                                {% if report_branch.address %}, {% endif %}
+                                {{ report_branch.city }}
+                            {% endif %}
+
+                            {% if report_branch.state %}
+                                {% if report_branch.address or report_branch.city %}, {% endif %}
+                                {{ report_branch.state }}
+                            {% endif %}
+
+                            {% if report_branch.country %}
+                                {% if report_branch.address or report_branch.city or report_branch.state %}, {% endif %}
+                                {{ report_branch.country }}
+                            {% endif %}
+
+                        </div>
+
+                    {% endif %}
+
+                    <div>
+
+                        {% if report_branch.phone %}
+                            {{ report_branch.phone }}
+                        {% endif %}
+
+                        {% if report_branch.phone and report_branch.email %}
+                            &nbsp; | &nbsp;
+                        {% endif %}
+
+                        {% if report_branch.email %}
+                            {{ report_branch.email }}
+                        {% endif %}
+
                     </div>
 
                 {% endif %}
-
-                <div>
-
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
-                    {% endif %}
-
-                    {% if current_user.company.phone and current_user.company.email %}
-                        &nbsp; | &nbsp;
-                    {% endif %}
-
-                    {% if current_user.company.email %}
-                        {{ current_user.company.email }}
-                    {% endif %}
-
-                </div>
 
                 <hr class="my-3">
 
@@ -846,6 +963,13 @@ Profit & Loss Report
                 </h3>
 
                 <div>
+                    {{ report_scope }}
+                    {% if report_branch %}
+                        · {{ report_branch.name }}
+                    {% endif %}
+                </div>
+
+                <div class="mt-1">
 
                     Reporting Period:
 
@@ -878,7 +1002,6 @@ Profit & Loss Report
 
                 </div>
 
-
                 <div class="col-3">
 
                     <div class="border rounded p-3">
@@ -895,7 +1018,6 @@ Profit & Loss Report
 
                 </div>
 
-
                 <div class="col-3">
 
                     <div class="border rounded p-3">
@@ -911,7 +1033,6 @@ Profit & Loss Report
                     </div>
 
                 </div>
-
 
                 <div class="col-3">
 
@@ -942,8 +1063,6 @@ Profit & Loss Report
 
                 <div class="row g-4">
 
-                    <!-- FINANCIAL OVERVIEW -->
-
                     <div class="col-6">
 
                         <div class="border rounded p-3">
@@ -961,9 +1080,6 @@ Profit & Loss Report
                         </div>
 
                     </div>
-
-
-                    <!-- PROFIT TREND -->
 
                     <div class="col-6">
 
@@ -988,9 +1104,7 @@ Profit & Loss Report
             </div>
 
 
-            <!-- =================================================
-                 PROFIT & LOSS STATEMENT
-            ================================================== -->
+            <!-- PROFIT & LOSS STATEMENT -->
 
             <div class="mb-5">
 
@@ -1047,9 +1161,7 @@ Profit & Loss Report
             </div>
 
 
-            <!-- =================================================
-                 PROFITABILITY RATIOS
-            ================================================== -->
+            <!-- PROFITABILITY RATIOS -->
 
             <div class="mb-5">
 
@@ -1104,9 +1216,7 @@ Profit & Loss Report
             </div>
 
 
-            <!-- =================================================
-                 REPORT NOTE
-            ================================================== -->
+            <!-- REPORT NOTE -->
 
             <div class="border-top mt-4 pt-3">
 
@@ -1114,10 +1224,10 @@ Profit & Loss Report
 
                     <strong>Report Note:</strong>
 
-                    Cost of Goods Sold is calculated using the current
-                    recorded purchase price of each product multiplied
-                    by the quantity sold during the selected period.
-                    Total Sales less COGS produces Gross Profit.
+                    Cost of Goods Sold is calculated using the recorded
+                    purchase price used by the report calculation,
+                    multiplied by the quantity sold during the selected
+                    period. Total Sales less COGS produces Gross Profit.
                     Operating Expenses are then deducted to calculate
                     Net Profit.
 
@@ -1126,9 +1236,7 @@ Profit & Loss Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT FOOTER
-            ================================================== -->
+            <!-- EXPORT FOOTER -->
 
             <div class="mt-5 pt-3 border-top">
 
@@ -1162,8 +1270,14 @@ Profit & Loss Report
 
                 <div class="text-center small text-secondary mt-4">
 
-                    {{ current_user.company.name }}
+                    {% if company_wide %}
+                        {{ report_company.name }}
+                    {% else %}
+                        {{ report_branch.name }} · {{ report_company.name }}
+                    {% endif %}
+
                     · Profit &amp; Loss Report
+                    · {{ report_scope }}
 
                 </div>
 
@@ -1174,6 +1288,101 @@ Profit & Loss Report
     </div>
 
 </div>
+
+
+<!-- =========================================================
+     PRINT STYLES
+========================================================== -->
+
+<style>
+
+@media print {
+
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #profitLossExportSection,
+    #profitLossExportSection * {
+        visibility: visible !important;
+    }
+
+    #profitLossExportSection {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    #profitLossExportSection .container-fluid {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #profitLossExportSection .row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+    }
+
+    #profitLossExportSection .col-3 {
+        width: 25% !important;
+    }
+
+    #profitLossExportSection .col-6 {
+        width: 50% !important;
+    }
+
+    #profitLossExportSection .border {
+        border: 1px solid #dee2e6 !important;
+    }
+
+    #profitLossExportSection table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    #profitLossExportSection th,
+    #profitLossExportSection td {
+        border: 1px solid #dee2e6 !important;
+        padding: 6px !important;
+    }
+
+    #profitLossExportSection img {
+        max-width: 100% !important;
+        height: auto !important;
+    }
+
+    #profitLossExportSection .mb-5 {
+        margin-bottom: 24px !important;
+    }
+
+    #profitLossExportSection .card,
+    #profitLossExportSection .border,
+    #profitLossExportSection table {
+        break-inside: avoid;
+    }
+
+}
+
+</style>
 
 
 <!-- =========================================================
@@ -1192,6 +1401,7 @@ document.addEventListener("DOMContentLoaded", function () {
     ====================================================== */
 
     const COMPANY_SETTINGS = {
+
         currencyCode:
             {{ get_currency_code()|tojson }},
 
@@ -1212,6 +1422,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         timezone:
             {{ get_company_timezone_name()|tojson }}
+
     };
 
 
@@ -1226,15 +1437,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const decimalPlaces =
             Number.isInteger(
-                Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
+                Number(COMPANY_SETTINGS.decimalPlaces)
             )
-                ? Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
+                ? Number(COMPANY_SETTINGS.decimalPlaces)
                 : 2;
-
 
         const formatted =
             numericValue.toLocaleString(
@@ -1248,7 +1454,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             );
 
-
         if (
             COMPANY_SETTINGS.currencyPosition ===
             "after"
@@ -1261,7 +1466,6 @@ document.addEventListener("DOMContentLoaded", function () {
             );
 
         }
-
 
         return (
             COMPANY_SETTINGS.currencySymbol +
@@ -1278,9 +1482,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const financialData =
         {{ financial_chart | tojson }};
 
-
     const profitTrend =
         {{ daily_profit_trend | tojson }};
+
+
+    /* =====================================================
+       CHART INSTANCES
+    ====================================================== */
+
+    let financialOverviewChart = null;
+
+    let profitTrendChart = null;
 
 
     /* =====================================================
@@ -1292,10 +1504,12 @@ document.addEventListener("DOMContentLoaded", function () {
             "financialOverviewChart"
         );
 
+    if (
+        financialCanvas &&
+        typeof Chart !== "undefined"
+    ) {
 
-    if (financialCanvas) {
-
-        const financialOverviewChart =
+        financialOverviewChart =
             new Chart(
                 financialCanvas,
                 {
@@ -1333,7 +1547,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     },
 
-
                     options: {
 
                         responsive: true,
@@ -1343,31 +1556,26 @@ document.addEventListener("DOMContentLoaded", function () {
                         plugins: {
 
                             legend: {
-
                                 display: false
-
                             },
-
 
                             tooltip: {
 
                                 callbacks: {
 
-                                    label:
-                                        function(context) {
+                                    label: function(context) {
 
-                                            return money(
-                                                context.raw
-                                            );
+                                        return money(
+                                            context.raw
+                                        );
 
-                                        }
+                                    }
 
                                 }
 
                             }
 
                         },
-
 
                         scales: {
 
@@ -1377,14 +1585,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                                 ticks: {
 
-                                    callback:
-                                        function(value) {
+                                    callback: function(value) {
 
-                                            return money(
-                                                value
-                                            );
+                                        return money(value);
 
-                                        }
+                                    }
 
                                 }
 
@@ -1396,22 +1601,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 }
             );
-
-
-        /* =================================================
-           PREPARE FINANCIAL OVERVIEW EXPORT
-        ================================================== */
-
-        window.getFinancialOverviewImage =
-            function() {
-
-                return financialOverviewChart
-                    .toBase64Image(
-                        "image/png",
-                        1
-                    );
-
-            };
 
     }
 
@@ -1425,10 +1614,12 @@ document.addEventListener("DOMContentLoaded", function () {
             "profitTrendChart"
         );
 
+    if (
+        profitTrendCanvas &&
+        typeof Chart !== "undefined"
+    ) {
 
-    if (profitTrendCanvas) {
-
-        const profitTrendChart =
+        profitTrendChart =
             new Chart(
                 profitTrendCanvas,
                 {
@@ -1465,7 +1656,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
                             },
 
-
                             {
 
                                 label: "Expenses",
@@ -1487,7 +1677,6 @@ document.addEventListener("DOMContentLoaded", function () {
                                 fill: false
 
                             },
-
 
                             {
 
@@ -1515,13 +1704,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     },
 
-
                     options: {
 
                         responsive: true,
 
                         maintainAspectRatio: false,
-
 
                         interaction: {
 
@@ -1531,32 +1718,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         },
 
-
                         plugins: {
 
                             tooltip: {
 
                                 callbacks: {
 
-                                    label:
-                                        function(context) {
+                                    label: function(context) {
 
-                                            return (
-                                                context.dataset.label +
-                                                ": " +
-                                                money(
-                                                    context.raw
-                                                )
-                                            );
+                                        return (
+                                            context.dataset.label +
+                                            ": " +
+                                            money(context.raw)
+                                        );
 
-                                        }
+                                    }
 
                                 }
 
                             }
 
                         },
-
 
                         scales: {
 
@@ -1566,14 +1748,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                                 ticks: {
 
-                                    callback:
-                                        function(value) {
+                                    callback: function(value) {
 
-                                            return money(
-                                                value
-                                            );
+                                        return money(value);
 
-                                        }
+                                    }
 
                                 }
 
@@ -1586,23 +1765,44 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             );
 
-
-        /* =================================================
-           PREPARE PROFIT TREND EXPORT
-        ================================================== */
-
-        window.getProfitTrendImage =
-            function() {
-
-                return profitTrendChart
-                    .toBase64Image(
-                        "image/png",
-                        1
-                    );
-
-            };
-
     }
+
+
+    /* =====================================================
+       CHART IMAGE EXPORT FUNCTIONS
+
+       These functions are independent. If one chart is
+       unavailable, the other chart can still be exported.
+    ====================================================== */
+
+    window.getFinancialOverviewImage =
+        function() {
+
+            if (!financialOverviewChart) {
+                return null;
+            }
+
+            return financialOverviewChart.toBase64Image(
+                "image/png",
+                1
+            );
+
+        };
+
+
+    window.getProfitTrendImage =
+        function() {
+
+            if (!profitTrendChart) {
+                return null;
+            }
+
+            return profitTrendChart.toBase64Image(
+                "image/png",
+                1
+            );
+
+        };
 
 
     /* =====================================================
@@ -1617,15 +1817,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     "exportFinancialOverview"
                 );
 
+            const financialImageData =
+                window.getFinancialOverviewImage();
+
 
             if (
                 financialImage &&
-                typeof window.getFinancialOverviewImage ===
-                "function"
+                financialImageData
             ) {
 
                 financialImage.src =
-                    window.getFinancialOverviewImage();
+                    financialImageData;
 
             }
 
@@ -1635,15 +1837,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     "exportProfitTrend"
                 );
 
+            const profitImageData =
+                window.getProfitTrendImage();
+
 
             if (
                 profitImage &&
-                typeof window.getProfitTrendImage ===
-                "function"
+                profitImageData
             ) {
 
                 profitImage.src =
-                    window.getProfitTrendImage();
+                    profitImageData;
 
             }
 
@@ -1651,14 +1855,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================================
-       DATE FILTER
+       DATE FILTER VALIDATION
     ====================================================== */
 
     const startDate =
         document.getElementById(
             "start_date"
         );
-
 
     const endDate =
         document.getElementById(
@@ -1677,6 +1880,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     endDate.min =
                         this.value;
 
+                    if (
+                        endDate.value &&
+                        endDate.value < this.value
+                    ) {
+
+                        endDate.value =
+                            this.value;
+
+                    }
+
                 }
 
             }
@@ -1692,6 +1905,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     startDate.max =
                         this.value;
 
+                    if (
+                        startDate.value &&
+                        startDate.value > this.value
+                    ) {
+
+                        startDate.value =
+                            this.value;
+
+                    }
+
                 }
 
             }
@@ -1704,9 +1927,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
 /* =========================================================
    PRINT / EXPORT PROFIT & LOSS REPORT
+
+   Uses the browser's normal print process. The print CSS
+   displays only the prepared export section.
 ========================================================= */
 
 function printProfitLossReport() {
+
+    const exportSection =
+        document.getElementById(
+            "profitLossExportSection"
+        );
+
+
+    if (!exportSection) {
+
+        console.error(
+            "Profit & Loss export section was not found."
+        );
+
+        return;
+
+    }
+
 
     if (
         typeof window.prepareProfitLossExport ===
@@ -1718,39 +1961,7 @@ function printProfitLossReport() {
     }
 
 
-    const exportSection =
-        document.getElementById(
-            "profitLossExportSection"
-        );
-
-
-    if (!exportSection) {
-
-        return;
-
-    }
-
-
-    const originalBody =
-        document.body.innerHTML;
-
-
-    const exportContent =
-        exportSection.innerHTML;
-
-
-    document.body.innerHTML =
-        exportContent;
-
-
     window.print();
-
-
-    document.body.innerHTML =
-        originalBody;
-
-
-    window.location.reload();
 
 }
 

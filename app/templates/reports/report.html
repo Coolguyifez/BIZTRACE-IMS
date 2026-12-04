@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -5,6 +6,9 @@ Reports
 {% endblock %}
 
 {% block content %}
+
+{% set report_company = g.current_company %}
+{% set report_view_name = "Company-Wide View" if company_wide else "Branch View" %}
 
 <div class="container-fluid py-4">
 
@@ -58,64 +62,126 @@ Reports
     </div>
 
 
-    <!-- =====================================================
-         PRINT REPORT HEADER
-         Visible only when printing
-    ====================================================== -->
+    
+<!-- =====================================================
+     PRINT REPORT HEADER
+     Visible only when printing
+====================================================== -->
 
-    <div class="d-none d-print-block mb-4">
+<div class="d-none d-print-block mb-4">
 
-        <div class="text-center">
+    <div class="text-center">
+
+        {% if not company_wide and current_branch %}
 
             <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
+                {{ current_branch.name }}
             </h1>
 
-            {% if current_user.company.address %}
+            <div class="small">
+                {{ report_company.name }}
+            </div>
+
+            {% set branch_address_parts = [
+                current_branch.address,
+                current_branch.city,
+                current_branch.state,
+                current_branch.country
+            ] | select | list %}
+
+            {% if branch_address_parts %}
                 <div>
-                    {{ current_user.company.address }}
+                    {{ branch_address_parts | join(", ") }}
                 </div>
             {% endif %}
 
             <div>
 
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
+                {% if current_branch.phone %}
+                    {{ current_branch.phone }}
                 {% endif %}
 
-                {% if current_user.company.phone and current_user.company.email %}
+                {% if current_branch.phone and current_branch.email %}
                     &nbsp; | &nbsp;
                 {% endif %}
 
-                {% if current_user.company.email %}
-                    {{ current_user.company.email }}
+                {% if current_branch.email %}
+                    {{ current_branch.email }}
                 {% endif %}
 
             </div>
 
-            <hr class="my-3">
+        {% else %}
 
-            <h2 class="fw-bold mb-1">
-                Business Performance Report
-            </h2>
+            <h1 class="fw-bold mb-1">
+                {{ report_company.name }}
+            </h1>
+
+            {% if report_company.address %}
+                <div>
+                    {{ report_company.address }}
+                </div>
+            {% endif %}
 
             <div>
-                Reporting Period:
-                <strong>
-                    {{ format_company_date(start_date) }}
-                    –
-                    {{ format_company_date(end_date) }}
-                </strong>
+
+                {% if report_company.phone %}
+                    {{ report_company.phone }}
+                {% endif %}
+
+                {% if report_company.phone and report_company.email %}
+                    &nbsp; | &nbsp;
+                {% endif %}
+
+                {% if report_company.email %}
+                    {{ report_company.email }}
+                {% endif %}
+
             </div>
 
-            <div class="small mt-1">
-                Generated
-                {{ format_company_datetime(company_now()) }}
+            <div class="small fw-semibold mt-1">
+                Company-Wide Report — All Branches
             </div>
+
+        {% endif %}
+
+        <hr class="my-3">
+
+        <h2 class="fw-bold mb-1">
+            Business Performance Report
+        </h2>
+
+        <div>
+            Reporting Period:
+            <strong>
+                {{ format_company_date(start_date) }}
+                –
+                {{ format_company_date(end_date) }}
+            </strong>
+        </div>
+
+        <div class="small mt-1">
+
+            Report Scope:
+
+            <strong>
+                {% if company_wide %}
+                    Company-Wide View
+                {% else %}
+                    {{ current_branch.name }}
+                {% endif %}
+            </strong>
 
         </div>
 
+        <div class="small mt-1">
+            Generated
+            {{ format_company_datetime(company_now()) }}
+        </div>
+
     </div>
+
+</div>
 
 
     <!-- =====================================================
@@ -198,7 +264,7 @@ Reports
 
 
     <!-- =====================================================
-         REPORT PERIOD
+         REPORT PERIOD AND VIEW CONTEXT
     ====================================================== -->
 
     <div class="d-print-none">
@@ -207,7 +273,7 @@ Reports
 
             <i class="bi bi-calendar3 fs-5 mt-1"></i>
 
-            <div>
+            <div class="flex-grow-1">
 
                 <div class="fw-semibold">
                     Reporting Period
@@ -217,6 +283,41 @@ Reports
                     {{ format_company_date(start_date) }}
                     to
                     {{ format_company_date(end_date) }}
+                </div>
+
+                <div class="small mt-2">
+
+                    <span class="fw-semibold">
+                        Report Scope:
+                    </span>
+
+                    {% if company_wide %}
+
+                        <span class="badge text-bg-primary">
+                            <i class="bi bi-buildings me-1"></i>
+                            Company-Wide View
+                        </span>
+
+                        <span class="text-secondary ms-1">
+                            Includes all branches belonging to
+                            {{ report_company.name }}.
+                        </span>
+
+                    {% else %}
+
+                        <span class="badge text-bg-info">
+                            <i class="bi bi-shop me-1"></i>
+                            Branch View
+                        </span>
+
+                        {% if current_branch %}
+                            <span class="text-secondary ms-1">
+                                {{ current_branch.name }}
+                            </span>
+                        {% endif %}
+
+                    {% endif %}
+
                 </div>
 
             </div>
@@ -415,10 +516,9 @@ Reports
 
         </div>
 
-    </div>
+        {% endif %}
 
-    {% endif %}
-   
+    </div>
 
 
     <!-- =====================================================
@@ -429,7 +529,7 @@ Reports
 
         <!-- GROSS PROFIT -->
 
-       {% if current_user.has_permission("view_users") %}
+        {% if current_user.has_permission("view_users") %}
 
         <div class="col-12 col-md-6">
 
@@ -530,9 +630,9 @@ Reports
 
         </div>
 
-    </div>
+        {% endif %}
 
-    {% endif %}
+    </div>
 
 
     <!-- =====================================================
@@ -582,6 +682,7 @@ Reports
             </div>
 
         </div>
+
         {% endif %}
 
 
@@ -627,9 +728,9 @@ Reports
 
         </div>
 
-    </div>
+        {% endif %}
 
-    {% endif %}
+    </div>
 
 
     <!-- =====================================================
@@ -797,9 +898,9 @@ Reports
 
         </div>
 
-    </div>
+        {% endif %}
 
-    {% endif %}
+    </div>
 
 
     <!-- =====================================================
@@ -990,9 +1091,9 @@ Reports
 
         </div>
 
-    </div>
+        {% endif %}
 
-    {% endif %}
+    </div>
 
 
     <!-- =====================================================
@@ -1024,7 +1125,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.sales_report') }}"
+                        href="{{ url_for('reports.sales_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-primary w-100 text-start p-3 h-100"
                     >
 
@@ -1060,7 +1161,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.payment_report') }}"
+                        href="{{ url_for('reports.payment_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-success w-100 text-start p-3 h-100"
                     >
 
@@ -1096,7 +1197,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.receivables_report') }}"
+                        href="{{ url_for('reports.receivables_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-info w-100 text-start p-3 h-100"
                     >
 
@@ -1121,6 +1222,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
@@ -1131,7 +1233,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.payables_report') }}"
+                        href="{{ url_for('reports.payables_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-secondary w-100 text-start p-3 h-100"
                     >
 
@@ -1167,7 +1269,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.profit_loss_report') }}"
+                        href="{{ url_for('reports.profit_loss_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-warning w-100 text-start p-3 h-100"
                     >
 
@@ -1192,6 +1294,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
@@ -1202,7 +1305,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.purchase_report') }}"
+                        href="{{ url_for('reports.purchase_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-primary w-100 text-start p-3 h-100"
                     >
 
@@ -1227,6 +1330,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
@@ -1235,7 +1339,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.expense_report') }}"
+                        href="{{ url_for('reports.expense_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-danger w-100 text-start p-3 h-100"
                     >
 
@@ -1269,7 +1373,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.inventory_report') }}"
+                        href="{{ url_for('reports.inventory_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-secondary w-100 text-start p-3 h-100"
                     >
 
@@ -1294,17 +1398,18 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
                 <!-- STAFF REPORT -->
 
-                {% if current_user.has_permission("view_users") %}
+                {% if current_user.has_permission("manage_attendance") %}
 
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.staff_report') }}"
+                        href="{{ url_for('reports.staff_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-primary w-100 text-start p-3 h-100"
                     >
 
@@ -1319,7 +1424,7 @@ Reports
                                 </div>
 
                                 <div class="small text-secondary">
-                                    Analyse staff activities
+                                    Analyse staff attendance activities
                                 </div>
 
                             </div>
@@ -1329,6 +1434,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
@@ -1339,7 +1445,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.customer_report') }}"
+                        href="{{ url_for('reports.customer_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-info w-100 text-start p-3 h-100"
                     >
 
@@ -1364,6 +1470,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
 
@@ -1374,7 +1481,7 @@ Reports
                 <div class="col-12 col-md-6 col-xl-3">
 
                     <a
-                        href="{{ url_for('reports.cash_deposit_report') }}"
+                        href="{{ url_for('reports.cash_deposit_report', start_date=start_date, end_date=end_date) }}"
                         class="btn btn-outline-success w-100 text-start p-3 h-100"
                     >
 
@@ -1399,6 +1506,7 @@ Reports
                     </a>
 
                 </div>
+
                 {% endif %}
 
             </div>
@@ -1599,7 +1707,6 @@ Reports
             </div>
 
         </div>
-        
 
 
         <div class="card-body p-0">
@@ -1886,6 +1993,7 @@ Reports
         </div>
 
     </div>
+
     {% endif %}
 
 
@@ -1921,12 +2029,20 @@ Reports
                     {{ format_company_date(end_date) }}
                 </div>
 
+                <div class="small mt-1">
+                    {{ report_view_name }}
+
+                    {% if not company_wide and current_branch %}
+                        — {{ current_branch.name }}
+                    {% endif %}
+                </div>
+
             </div>
 
         </div>
 
         <div class="text-center small text-secondary mt-4">
-            {{ current_user.company.name }}
+            {{ report_company.name }}
             ·
             Business Performance Report
         </div>

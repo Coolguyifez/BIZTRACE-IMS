@@ -1,10 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}
-Sales Payment Report
-{% endblock %}
+{% block title %}Sales Payment Report{% endblock %}
 
 {% block content %}
+
+{% set report_company = g.current_company %}
+{% set branch_view = not company_wide %}
+
+{% set report_name = current_branch.name if branch_view and current_branch else report_company.name %}
+{% set report_address = current_branch.address if branch_view and current_branch else report_company.address %}
+{% set report_city = current_branch.city if branch_view and current_branch else report_company.city %}
+{% set report_state = current_branch.state if branch_view and current_branch else report_company.state %}
+{% set report_country = current_branch.country if branch_view and current_branch else report_company.country %}
+{% set report_phone = current_branch.phone if branch_view and current_branch else report_company.phone %}
+{% set report_email = current_branch.email if branch_view and current_branch else report_company.email %}
+
+{% set report_scope = "Branch Report" if branch_view else "Company-Wide Report" %}
 
 <div class="container-fluid py-4">
 
@@ -40,7 +51,6 @@ Sales Payment Report
                     </div>
 
                 </div>
-
             </div>
 
             <div class="d-flex flex-wrap gap-2">
@@ -78,38 +88,54 @@ Sales Payment Report
         <div class="text-center">
 
             <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
+                {{ report_name }}
             </h1>
 
-            {% if current_user.company.address %}
+            {% if report_address %}
+                <div>{{ report_address }}</div>
+            {% endif %}
 
-                <div>
-                    {{ current_user.company.address }}
-                </div>
+            {% set location_parts = [
+                report_city,
+                report_state,
+                report_country
+            ] | select | list %}
 
+            {% if location_parts %}
+                <div>{{ location_parts | join(", ") }}</div>
             {% endif %}
 
             <div>
 
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
+                {% if report_phone %}
+                    {{ report_phone }}
                 {% endif %}
 
-                {% if current_user.company.phone and current_user.company.email %}
+                {% if report_phone and report_email %}
                     &nbsp; | &nbsp;
                 {% endif %}
 
-                {% if current_user.company.email %}
-                    {{ current_user.company.email }}
+                {% if report_email %}
+                    {{ report_email }}
                 {% endif %}
 
             </div>
+
+            {% if branch_view %}
+                <div class="small mt-1">
+                    {{ report_company.name }}
+                </div>
+            {% endif %}
 
             <hr class="my-3">
 
             <h2 class="fw-bold mb-1">
                 Payment Report
             </h2>
+
+            <div class="small fw-semibold">
+                {{ report_scope }}
+            </div>
 
             <div>
 
@@ -141,7 +167,10 @@ Sales Payment Report
 
                 <div class="col-12 col-md-5 col-lg-4">
 
-                    <label class="form-label small fw-semibold">
+                    <label
+                        for="start_date"
+                        class="form-label small fw-semibold"
+                    >
                         Start Date
                     </label>
 
@@ -158,7 +187,10 @@ Sales Payment Report
 
                 <div class="col-12 col-md-5 col-lg-4">
 
-                    <label class="form-label small fw-semibold">
+                    <label
+                        for="end_date"
+                        class="form-label small fw-semibold"
+                    >
                         End Date
                     </label>
 
@@ -205,7 +237,7 @@ Sales Payment Report
 
 
     <!-- =====================================================
-         REPORT PERIOD
+         REPORT PERIOD AND SCOPE
     ====================================================== -->
 
     <div class="d-print-none">
@@ -224,6 +256,18 @@ Sales Payment Report
                     {{ format_company_date(start_date) }}
                     to
                     {{ format_company_date(end_date) }}
+                </div>
+
+                <div class="small mt-1">
+
+                    <strong>Report Scope:</strong>
+
+                    {% if company_wide %}
+                        Company-Wide — All Branches
+                    {% else %}
+                        {{ current_branch.name }}
+                    {% endif %}
+
                 </div>
 
             </div>
@@ -271,9 +315,7 @@ Sales Payment Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-wallet2"></i>
                         </div>
 
@@ -312,9 +354,7 @@ Sales Payment Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-cash-stack"></i>
                         </div>
 
@@ -353,9 +393,7 @@ Sales Payment Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-credit-card"></i>
                         </div>
 
@@ -394,9 +432,7 @@ Sales Payment Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-warning-subtle text-warning"
-                        >
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
                             <i class="bi bi-bank"></i>
                         </div>
 
@@ -441,9 +477,7 @@ Sales Payment Report
                         class="position-relative"
                         style="height: 340px;"
                     >
-
                         <canvas id="paymentMethodChart"></canvas>
-
                     </div>
 
                 </div>
@@ -477,9 +511,7 @@ Sales Payment Report
                         class="position-relative"
                         style="height: 340px;"
                     >
-
                         <canvas id="posBankChart"></canvas>
-
                     </div>
 
                 </div>
@@ -513,9 +545,7 @@ Sales Payment Report
                         class="position-relative"
                         style="height: 340px;"
                     >
-
                         <canvas id="transferBankChart"></canvas>
-
                     </div>
 
                 </div>
@@ -700,38 +730,48 @@ Sales Payment Report
             <div class="text-center mb-4">
 
                 <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
+                    {{ report_name }}
                 </h2>
 
-                {% if current_user.company.address %}
+                {% if report_address %}
+                    <div>{{ report_address }}</div>
+                {% endif %}
 
-                    <div>
-                        {{ current_user.company.address }}
-                    </div>
-
+                {% if location_parts %}
+                    <div>{{ location_parts | join(", ") }}</div>
                 {% endif %}
 
                 <div>
 
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
+                    {% if report_phone %}
+                        {{ report_phone }}
                     {% endif %}
 
-                    {% if current_user.company.phone and current_user.company.email %}
+                    {% if report_phone and report_email %}
                         &nbsp; | &nbsp;
                     {% endif %}
 
-                    {% if current_user.company.email %}
-                        {{ current_user.company.email }}
+                    {% if report_email %}
+                        {{ report_email }}
                     {% endif %}
 
                 </div>
+
+                {% if branch_view %}
+                    <div class="small mt-1">
+                        {{ report_company.name }}
+                    </div>
+                {% endif %}
 
                 <hr class="my-3">
 
                 <h3 class="fw-bold mb-1">
                     Payment Report
                 </h3>
+
+                <div class="small fw-semibold">
+                    {{ report_scope }}
+                </div>
 
                 <div>
 
@@ -908,17 +948,11 @@ Sales Payment Report
 
                         <tr>
 
-                            <th>
-                                Payment Method
-                            </th>
+                            <th>Payment Method</th>
 
-                            <th>
-                                Receiving Bank
-                            </th>
+                            <th>Receiving Bank</th>
 
-                            <th class="text-end">
-                                Amount
-                            </th>
+                            <th class="text-end">Amount</th>
 
                         </tr>
 
@@ -930,13 +964,9 @@ Sales Payment Report
 
                             <tr>
 
-                                <td>
-                                    {{ row.method }}
-                                </td>
+                                <td>{{ row.method }}</td>
 
-                                <td>
-                                    {{ row.bank }}
-                                </td>
+                                <td>{{ row.bank }}</td>
 
                                 <td class="text-end">
                                     {{ format_currency(row.total) }}
@@ -984,41 +1014,23 @@ Sales Payment Report
 
                             <tr>
 
-                                <th>
-                                    Date
-                                </th>
+                                <th>Date</th>
 
-                                <th>
-                                    Reference
-                                </th>
+                                <th>Reference</th>
 
-                                <th>
-                                    Method
-                                </th>
+                                <th>Method</th>
 
-                                <th>
-                                    Bank
-                                </th>
+                                <th>Bank</th>
 
-                                <th>
-                                    Account Name
-                                </th>
+                                <th>Account Name</th>
 
-                                <th>
-                                    Account Number
-                                </th>
+                                <th>Account Number</th>
 
-                                <th>
-                                    Amount
-                                </th>
+                                <th>Amount</th>
 
-                                <th>
-                                    Related Transaction
-                                </th>
+                                <th>Related Transaction</th>
 
-                                <th>
-                                    Remark
-                                </th>
+                                <th>Remark</th>
 
                             </tr>
 
@@ -1061,10 +1073,6 @@ Sales Payment Report
                                     <td>
                                         {{ row.related_transaction }}
                                     </td>
-
-                                    <!--
-                                        REMARK IS INTENTIONALLY BLANK
-                                    -->
 
                                     <td></td>
 
@@ -1137,6 +1145,14 @@ Sales Payment Report
                     POS and bank transfer amounts are additionally
                     grouped according to their recorded receiving bank.
 
+                    {% if company_wide %}
+                        This report includes payment transactions
+                        across all branches of {{ report_company.name }}.
+                    {% else %}
+                        This report includes payment transactions
+                        associated with {{ current_branch.name }}.
+                    {% endif %}
+
                 </div>
 
             </div>
@@ -1178,8 +1194,9 @@ Sales Payment Report
 
                 <div class="text-center small text-secondary mt-4">
 
-                    {{ current_user.company.name }}
+                    {{ report_name }}
                     · Payment Report
+                    · {{ report_scope }}
 
                 </div>
 
@@ -1210,25 +1227,25 @@ document.addEventListener("DOMContentLoaded", function () {
     const COMPANY_SETTINGS = {
 
         currencyCode:
-            {{ get_currency_code()|tojson }},
+            {{ get_currency_code() | tojson }},
 
         currencySymbol:
-            {{ get_currency_symbol()|tojson }},
+            {{ get_currency_symbol() | tojson }},
 
         decimalPlaces:
-            {{ get_decimal_places()|tojson }},
+            {{ get_decimal_places() | tojson }},
 
         currencyPosition:
-            {{ get_currency_position()|tojson }},
+            {{ get_currency_position() | tojson }},
 
         dateFormat:
-            {{ get_date_format()|tojson }},
+            {{ get_date_format() | tojson }},
 
         timeFormat:
-            {{ get_time_format()|tojson }},
+            {{ get_time_format() | tojson }},
 
         timezone:
-            {{ get_company_timezone_name()|tojson }}
+            {{ get_company_timezone_name() | tojson }}
 
     };
 
@@ -1397,9 +1414,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     plugins: {
 
                         legend: {
-
                             position: "bottom"
-
                         },
 
 
@@ -1412,9 +1427,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                     return (
                                         context.label +
                                         ": " +
-                                        money(
-                                            context.raw
-                                        )
+                                        money(context.raw)
                                     );
 
                                 }
@@ -1483,9 +1496,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     plugins: {
 
                         legend: {
-
                             display: false
-
                         },
 
 
@@ -1518,9 +1529,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                                 callback: function(value) {
 
-                                    return money(
-                                        value
-                                    );
+                                    return money(value);
 
                                 }
 
@@ -1588,9 +1597,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     plugins: {
 
                         legend: {
-
                             display: false
-
                         },
 
 
@@ -1623,9 +1630,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                                 callback: function(value) {
 
-                                    return money(
-                                        value
-                                    );
+                                    return money(value);
 
                                 }
 
@@ -1751,9 +1756,7 @@ function printPaymentReport() {
 
 
     if (!exportSection) {
-
         return;
-
     }
 
 

@@ -6,6 +6,24 @@ Customer Report
 
 {% block content %}
 
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% set report_scope = "Company-Wide View" if company_wide else "Branch View" %}
+
+{% if report_branch %}
+    {% set report_scope = report_scope ~ " · " ~ report_branch.name %}
+{% endif %}
+
+{% set report_address = report_company.address if company_wide else (report_branch.address or report_company.address) %}
+{% set report_city = report_company.city if company_wide else (report_branch.city or report_company.city) %}
+{% set report_state = report_company.state if company_wide else (report_branch.state or report_company.state) %}
+{% set report_country = report_company.country if company_wide else (report_branch.country or report_company.country) %}
+{% set report_phone = report_company.phone if company_wide else (report_branch.phone or report_company.phone) %}
+{% set report_email = report_company.email if company_wide else (report_branch.email or report_company.email) %}
+
+{% set customers_with_balance = customer_payment_chart[1].count if customer_payment_chart|length > 1 else 0 %}
+
 <div class="container-fluid py-4">
 
     <!-- =========================================================
@@ -58,58 +76,6 @@ Customer Report
                     Export / Print
                 </button>
 
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =========================================================
-         PRINT HEADER
-    ========================================================== -->
-
-    <div class="d-none d-print-block mb-4">
-
-        <div class="text-center">
-
-            <h2 class="fw-bold mb-1">
-                {{ current_user.company.name }}
-            </h2>
-
-            {% if current_user.company.address %}
-                <div>
-                    {{ current_user.company.address }}
-                </div>
-            {% endif %}
-
-            <div>
-
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
-                {% endif %}
-
-                {% if current_user.company.email %}
-
-                    {% if current_user.company.phone %}
-                        &nbsp; | &nbsp;
-                    {% endif %}
-
-                    {{ current_user.company.email }}
-
-                {% endif %}
-
-            </div>
-
-            <hr>
-
-            <h4 class="fw-bold mb-1">
-                Customer Report
-            </h4>
-
-            <div>
-                Reporting period:
-                {{ start_date }} to {{ end_date }}
             </div>
 
         </div>
@@ -197,7 +163,7 @@ Customer Report
          REPORTING PERIOD
     ========================================================== -->
 
-    <div class="alert alert-primary border-0 rounded-4 d-flex align-items-start gap-3 mb-4">
+    <div class="alert alert-primary border-0 rounded-4 d-flex align-items-start gap-3 mb-4 d-print-none">
 
         <i class="bi bi-info-circle-fill fs-5"></i>
 
@@ -212,6 +178,10 @@ Customer Report
                 <strong>{{ start_date }}</strong>
                 to
                 <strong>{{ end_date }}</strong>.
+            </div>
+
+            <div class="small mt-1">
+                {{ report_scope }}
             </div>
 
         </div>
@@ -254,9 +224,7 @@ Customer Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-people"></i>
                         </div>
 
@@ -298,9 +266,7 @@ Customer Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-cart-check"></i>
                         </div>
 
@@ -339,9 +305,7 @@ Customer Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-credit-card"></i>
                         </div>
 
@@ -380,9 +344,7 @@ Customer Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-wallet2"></i>
                         </div>
 
@@ -490,7 +452,7 @@ Customer Report
                             </div>
 
                             <div class="stats-card-value text-danger">
-                                {{ customer_payment_chart[1].count }}
+                                {{ customers_with_balance }}
                             </div>
 
                             <div class="stats-card-meta text-muted">
@@ -536,9 +498,7 @@ Customer Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
+                    <div style="position: relative; height: 340px;">
                         <canvas id="topCustomersChart"></canvas>
                     </div>
 
@@ -569,9 +529,7 @@ Customer Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
+                    <div style="position: relative; height: 340px;">
                         <canvas id="customerPaymentChart"></canvas>
                     </div>
 
@@ -614,7 +572,7 @@ Customer Report
 
 
     <!-- =========================================================
-         EXPORT / PRINT ONLY
+         EXPORT / PRINT SECTION
     ========================================================== -->
 
     <div
@@ -628,41 +586,84 @@ Customer Report
 
             <div class="text-center mb-4">
 
-                <h2 class="fw-bold">
-                    {{ current_user.company.name }}
-                </h2>
+                {% if not company_wide and report_branch %}
 
-                {% if current_user.company.address %}
+                    <h2 class="fw-bold mb-1">
+                        {{ report_branch.name }}
+                    </h2>
+
+                    <div class="fw-semibold">
+                        {{ report_company.name }}
+                    </div>
+
+                {% else %}
+
+                    <h2 class="fw-bold mb-1">
+                        {{ report_company.name }}
+                    </h2>
+
+                {% endif %}
+
+                {% if report_address %}
                     <div>
-                        {{ current_user.company.address }}
+                        {{ report_address }}
                     </div>
                 {% endif %}
 
-                <div>
+                {% if report_city or report_state or report_country %}
 
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
-                    {% endif %}
+                    <div>
 
-                    {% if current_user.company.email %}
+                        {% if report_city %}
+                            {{ report_city }}
+                        {% endif %}
 
-                        {% if current_user.company.phone %}
+                        {% if report_state %}
+                            {% if report_city %}, {% endif %}
+                            {{ report_state }}
+                        {% endif %}
+
+                        {% if report_country %}
+                            {% if report_city or report_state %}, {% endif %}
+                            {{ report_country }}
+                        {% endif %}
+
+                    </div>
+
+                {% endif %}
+
+                {% if report_phone or report_email %}
+
+                    <div>
+
+                        {% if report_phone %}
+                            {{ report_phone }}
+                        {% endif %}
+
+                        {% if report_phone and report_email %}
                             &nbsp; | &nbsp;
                         {% endif %}
 
-                        {{ current_user.company.email }}
+                        {% if report_email %}
+                            {{ report_email }}
+                        {% endif %}
 
-                    {% endif %}
+                    </div>
 
+                {% endif %}
+
+                <div class="small mt-1">
+                    {{ report_scope }}
                 </div>
 
                 <hr>
 
-                <h3 class="fw-bold">
+                <h3 class="fw-bold mb-1">
                     Customer Report
                 </h3>
 
                 <div>
+                    Reporting period:
                     {{ start_date }} to {{ end_date }}
                 </div>
 
@@ -671,7 +672,11 @@ Customer Report
 
             <!-- EXPORT SUMMARY -->
 
-            <div class="row mb-4">
+            <h5 class="fw-bold mb-3">
+                Report Summary
+            </h5>
+
+            <div class="row g-3 mb-4">
 
                 <div class="col-3">
 
@@ -681,6 +686,10 @@ Customer Report
 
                     <div class="fs-5 fw-bold">
                         {{ total_customers }}
+                    </div>
+
+                    <div class="small">
+                        {{ active_customer_count }} active
                     </div>
 
                 </div>
@@ -693,6 +702,10 @@ Customer Report
 
                     <div class="fs-5 fw-bold">
                         {{ format_currency(total_sales) }}
+                    </div>
+
+                    <div class="small">
+                        {{ total_sales_count }} sales
                     </div>
 
                 </div>
@@ -723,20 +736,64 @@ Customer Report
 
             </div>
 
+            <div class="row g-3 mb-4">
+
+                <div class="col-4">
+
+                    <div class="text-muted small">
+                        Customers with Sales
+                    </div>
+
+                    <div class="fw-bold fs-5">
+                        {{ customers_with_sales }}
+                    </div>
+
+                </div>
+
+                <div class="col-4">
+
+                    <div class="text-muted small">
+                        Average Customer Sales
+                    </div>
+
+                    <div class="fw-bold fs-5">
+                        {{ format_currency(average_customer_sale) }}
+                    </div>
+
+                </div>
+
+                <div class="col-4">
+
+                    <div class="text-muted small">
+                        Customers with Balance
+                    </div>
+
+                    <div class="fw-bold fs-5">
+                        {{ customers_with_balance }}
+                    </div>
+
+                </div>
+
+            </div>
+
 
             <!-- EXPORT CHARTS -->
 
-            <div class="row mb-4">
+            <h5 class="fw-bold mb-3">
+                Customer Analysis Charts
+            </h5>
+
+            <div class="row g-3 mb-4">
 
                 <div class="col-6">
 
-                    <h5 class="fw-bold mb-3">
+                    <h6 class="fw-bold mb-2">
                         Top Customers by Sales
-                    </h5>
+                    </h6>
 
                     <img
                         id="customerTopSalesExportImage"
-                        class="img-fluid"
+                        class="img-fluid export-chart-image"
                         alt="Top Customers by Sales"
                     >
 
@@ -744,13 +801,13 @@ Customer Report
 
                 <div class="col-6">
 
-                    <h5 class="fw-bold mb-3">
+                    <h6 class="fw-bold mb-2">
                         Customer Payment Status
-                    </h5>
+                    </h6>
 
                     <img
                         id="customerPaymentExportImage"
-                        class="img-fluid"
+                        class="img-fluid export-chart-image"
                         alt="Customer Payment Status"
                     >
 
@@ -760,120 +817,122 @@ Customer Report
 
 
             <!-- =================================================
-                 CUSTOMER TABLE — PRINT ONLY
+                 CUSTOMER TABLE
             ================================================== -->
 
             <h5 class="fw-bold mb-3">
                 Detailed Customer Activity
             </h5>
 
-            <table class="table table-bordered align-middle">
+            <div class="table-responsive">
 
-                <thead>
+                <table class="table table-bordered table-sm align-middle">
 
-                    <tr>
+                    <thead>
 
-                        <th>
-                            Customer
-                        </th>
+                        <tr>
 
-                        <th>
-                            Email
-                        </th>
+                            <th>Customer</th>
 
-                        <th>
-                            Phone
-                        </th>
+                            <th>Email</th>
 
-                        <th>
-                            Status
-                        </th>
+                            <th>Phone</th>
 
-                        <th class="text-end">
-                            Sales
-                        </th>
+                            <th>Status</th>
 
-                        <th class="text-end">
-                            Sales Value
-                        </th>
+                            <th class="text-end">
+                                Sales
+                            </th>
 
-                        <th class="text-end">
-                            Amount Paid
-                        </th>
+                            <th class="text-end">
+                                Sales Value
+                            </th>
 
-                        <th class="text-end">
-                            Outstanding
-                        </th>
+                            <th class="text-end">
+                                Amount Paid
+                            </th>
 
-                        <th class="text-end">
-                            Sales Share
-                        </th>
+                            <th class="text-end">
+                                Outstanding
+                            </th>
 
-                        <th>
-                            Remark
-                        </th>
+                            <th class="text-end">
+                                Sales Share
+                            </th>
 
-                    </tr>
+                            <th>Remark</th>
 
-                </thead>
+                        </tr>
 
-                <tbody>
+                    </thead>
 
-                    {% for row in export_rows %}
+                    <tbody>
 
-                    <tr>
+                        {% for row in export_rows %}
 
-                        <td>
-                            {{ row.customer }}
-                        </td>
+                        <tr>
 
-                        <td>
-                            {{ row.email }}
-                        </td>
+                            <td>
+                                {{ row.customer }}
+                            </td>
 
-                        <td>
-                            {{ row.phone }}
-                        </td>
+                            <td>
+                                {{ row.email or "—" }}
+                            </td>
 
-                        <td>
-                            {{ row.status }}
-                        </td>
+                            <td>
+                                {{ row.phone or "—" }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ row.sale_count }}
-                        </td>
+                            <td>
+                                {{ row.status or "—" }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ format_currency(row.total_sales) }}
-                        </td>
+                            <td class="text-end">
+                                {{ row.sale_count }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ format_currency(row.total_paid) }}
-                        </td>
+                            <td class="text-end">
+                                {{ format_currency(row.total_sales) }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ format_currency(row.total_balance) }}
-                        </td>
+                            <td class="text-end">
+                                {{ format_currency(row.total_paid) }}
+                            </td>
 
-                        <td class="text-end">
-                            {{ "{:,.2f}".format(row.percentage) }}%
-                        </td>
+                            <td class="text-end">
+                                {{ format_currency(row.total_balance) }}
+                            </td>
 
-                        <td>
-                        </td>
+                            <td class="text-end">
+                                {{ "{:,.2f}".format(row.percentage) }}%
+                            </td>
 
-                    </tr>
+                            <td></td>
 
-                    {% endfor %}
+                        </tr>
 
-                </tbody>
+                        {% else %}
 
-            </table>
+                        <tr>
+                            <td colspan="10" class="text-center py-4">
+                                No customer records were found for the
+                                selected reporting period.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
 
 
             <!-- FOOTER -->
 
-            <div class="mt-4 small text-muted">
+            <div class="mt-4 small">
 
                 <strong>Report Note:</strong>
 
@@ -890,7 +949,8 @@ Customer Report
                 </div>
 
                 <div>
-                    {{ end_date }}
+                    Reporting period ends:
+                    <strong>{{ end_date }}</strong>
                 </div>
 
             </div>
@@ -940,8 +1000,7 @@ window.BizFlowSettings = {
 
 function formatChartMoney(value, maximumFractionDigits = null) {
 
-    const numericValue =
-        Number(value || 0);
+    const numericValue = Number(value || 0);
 
     const settings =
         window.BizFlowSettings || {};
@@ -949,17 +1008,20 @@ function formatChartMoney(value, maximumFractionDigits = null) {
     let decimalPlaces =
         Number(settings.decimalPlaces);
 
-    if (!Number.isInteger(decimalPlaces)) {
+    if (
+        !Number.isInteger(decimalPlaces) ||
+        decimalPlaces < 0 ||
+        decimalPlaces > 6
+    ) {
         decimalPlaces = 2;
     }
 
     if (maximumFractionDigits !== null) {
 
-        decimalPlaces =
-            Math.min(
-                decimalPlaces,
-                maximumFractionDigits
-            );
+        decimalPlaces = Math.min(
+            decimalPlaces,
+            maximumFractionDigits
+        );
 
     }
 
@@ -967,23 +1029,16 @@ function formatChartMoney(value, maximumFractionDigits = null) {
         numericValue.toLocaleString(
             undefined,
             {
-                minimumFractionDigits:
-                    decimalPlaces,
-
-                maximumFractionDigits:
-                    decimalPlaces
+                minimumFractionDigits: decimalPlaces,
+                maximumFractionDigits: decimalPlaces
             }
         );
 
     const symbol =
         settings.currencySymbol || "₦";
 
-    if (
-        settings.currencyPosition === "after"
-    ) {
-
+    if (settings.currencyPosition === "after") {
         return formatted + " " + symbol;
-
     }
 
     return symbol + formatted;
@@ -1001,6 +1056,14 @@ function formatChartMoney(value, maximumFractionDigits = null) {
 
 <script>
 
+let topCustomersChartInstance = null;
+let customerPaymentChartInstance = null;
+
+
+/* =============================================================
+   INITIALIZE CHARTS
+============================================================= */
+
 document.addEventListener(
     "DOMContentLoaded",
     function () {
@@ -1010,6 +1073,17 @@ document.addEventListener(
 
         const paymentStatus =
             {{ customer_payment_chart | tojson }};
+
+
+        if (typeof Chart === "undefined") {
+
+            console.error(
+                "Chart.js could not be loaded."
+            );
+
+            return;
+
+        }
 
 
         /* =====================================================
@@ -1023,64 +1097,54 @@ document.addEventListener(
 
         if (topCustomersCanvas) {
 
-            new Chart(
-                topCustomersCanvas,
-                {
-                    type: "bar",
+            try {
 
-                    data: {
+                topCustomersChartInstance = new Chart(
+                    topCustomersCanvas,
+                    {
+                        type: "bar",
 
-                        labels: topCustomers.map(
-                            item => item.customer
-                        ),
+                        data: {
 
-                        datasets: [
-                            {
-                                label:
-                                    "Sales",
+                            labels: topCustomers.map(
+                                item => item.customer
+                            ),
 
-                                data:
-                                    topCustomers.map(
+                            datasets: [
+                                {
+                                    label: "Sales",
+
+                                    data: topCustomers.map(
                                         item => item.total
                                     ),
 
-                                backgroundColor:
-                                    "#0d6efd",
+                                    backgroundColor: "#0d6efd",
 
-                                borderRadius:
-                                    6
-                            }
-                        ]
+                                    borderRadius: 6
+                                }
+                            ]
 
-                    },
+                        },
 
-                    options: {
+                        options: {
 
-                        indexAxis:
-                            "y",
+                            indexAxis: "y",
 
-                        responsive:
-                            true,
+                            responsive: true,
 
-                        maintainAspectRatio:
-                            false,
+                            maintainAspectRatio: false,
 
-                        plugins: {
+                            plugins: {
 
-                            legend: {
-                                display: false
-                            },
+                                legend: {
+                                    display: false
+                                },
 
-                            /* =================================
-                               DYNAMIC CURRENCY TOOLTIP
-                            ================================= */
+                                tooltip: {
 
-                            tooltip: {
+                                    callbacks: {
 
-                                callbacks: {
-
-                                    label:
-                                        function(context) {
+                                        label: function(context) {
 
                                             const value =
                                                 Number(
@@ -1088,33 +1152,25 @@ document.addEventListener(
                                                 );
 
                                             return "Sales: " +
-                                                formatChartMoney(
-                                                    value
-                                                );
+                                                formatChartMoney(value);
 
                                         }
 
+                                    }
+
                                 }
 
-                            }
+                            },
 
-                        },
+                            scales: {
 
-                        scales: {
+                                x: {
 
-                            x: {
+                                    beginAtZero: true,
 
-                                beginAtZero:
-                                    true,
+                                    ticks: {
 
-                                /* =============================
-                                   DYNAMIC CURRENCY AXIS
-                                ============================= */
-
-                                ticks: {
-
-                                    callback:
-                                        function(value) {
+                                        callback: function(value) {
 
                                             return formatChartMoney(
                                                 Number(value),
@@ -1123,6 +1179,8 @@ document.addEventListener(
 
                                         }
 
+                                    }
+
                                 }
 
                             }
@@ -1130,9 +1188,16 @@ document.addEventListener(
                         }
 
                     }
+                );
 
-                }
-            );
+            } catch (error) {
+
+                console.error(
+                    "Top customers chart error:",
+                    error
+                );
+
+            }
 
         }
 
@@ -1148,57 +1213,63 @@ document.addEventListener(
 
         if (paymentCanvas) {
 
-            new Chart(
-                paymentCanvas,
-                {
-                    type: "doughnut",
+            try {
 
-                    data: {
+                customerPaymentChartInstance = new Chart(
+                    paymentCanvas,
+                    {
+                        type: "doughnut",
 
-                        labels:
-                            paymentStatus.map(
+                        data: {
+
+                            labels: paymentStatus.map(
                                 item => item.status
                             ),
 
-                        datasets: [
-                            {
-                                data:
-                                    paymentStatus.map(
+                            datasets: [
+                                {
+                                    data: paymentStatus.map(
                                         item => item.count
                                     ),
 
-                                backgroundColor: [
-                                    "#198754",
-                                    "#dc3545"
-                                ],
+                                    backgroundColor: [
+                                        "#198754",
+                                        "#dc3545"
+                                    ],
 
-                                borderWidth:
-                                    0
-                            }
-                        ]
+                                    borderWidth: 0
+                                }
+                            ]
 
-                    },
+                        },
 
-                    options: {
+                        options: {
 
-                        responsive:
-                            true,
+                            responsive: true,
 
-                        maintainAspectRatio:
-                            false,
+                            maintainAspectRatio: false,
 
-                        plugins: {
+                            plugins: {
 
-                            legend: {
-                                position: "bottom"
+                                legend: {
+                                    position: "bottom"
+                                }
+
                             }
 
                         }
 
                     }
+                );
 
-                }
-            );
+            } catch (error) {
+
+                console.error(
+                    "Customer payment chart error:",
+                    error
+                );
+
+            }
 
         }
 
@@ -1207,70 +1278,57 @@ document.addEventListener(
 
 
 /* =============================================================
-   PREPARE EXPORT
+   PREPARE EXPORT CHART IMAGES
 ============================================================= */
 
-function prepareCustomerExport() {
+window.prepareCustomerExport = function () {
 
-    const topCustomersCanvas =
-        document.getElementById(
-            "topCustomersChart"
-        );
+    const chartExports = [
+        {
+            chart: topCustomersChartInstance,
+            imageId: "customerTopSalesExportImage"
+        },
+        {
+            chart: customerPaymentChartInstance,
+            imageId: "customerPaymentExportImage"
+        }
+    ];
 
-    const paymentCanvas =
-        document.getElementById(
-            "customerPaymentChart"
-        );
+    chartExports.forEach(function (item) {
 
-
-    /* =========================================================
-       TOP CUSTOMERS IMAGE
-    ========================================================= */
-
-    if (topCustomersCanvas) {
+        if (!item.chart) {
+            return;
+        }
 
         const image =
-            document.getElementById(
-                "customerTopSalesExportImage"
-            );
+            document.getElementById(item.imageId);
 
-        if (image) {
+        if (!image) {
+            return;
+        }
+
+        try {
+
+            item.chart.update("none");
 
             image.src =
-                topCustomersCanvas.toDataURL(
+                item.chart.toBase64Image(
                     "image/png",
                     1
                 );
 
-        }
+        } catch (error) {
 
-    }
-
-
-    /* =========================================================
-       PAYMENT STATUS IMAGE
-    ========================================================= */
-
-    if (paymentCanvas) {
-
-        const image =
-            document.getElementById(
-                "customerPaymentExportImage"
+            console.error(
+                "Unable to prepare customer chart image:",
+                error
             );
 
-        if (image) {
-
-            image.src =
-                paymentCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
         }
 
-    }
+    });
 
-}
+};
 
 
 /* =============================================================
@@ -1279,32 +1337,142 @@ function prepareCustomerExport() {
 
 function printCustomerReport() {
 
-    prepareCustomerExport();
-
-    const originalBody =
-        document.body.innerHTML;
-
-    const exportSection =
-        document.getElementById(
-            "customerExportSection"
-        );
-
-    if (!exportSection) {
-        return;
-    }
-
-    document.body.innerHTML =
-        exportSection.innerHTML;
+    window.prepareCustomerExport();
 
     window.print();
-
-    document.body.innerHTML =
-        originalBody;
-
-    window.location.reload();
 
 }
 
 </script>
+
+
+<!-- =============================================================
+     PRINT STYLES
+============================================================= -->
+
+<style>
+
+@page {
+    size: A4 landscape;
+    margin: 12mm;
+}
+
+@media print {
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #customerExportSection,
+    #customerExportSection * {
+        visibility: visible !important;
+    }
+
+    #customerExportSection {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    #customerExportSection .container-fluid {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #customerExportSection .row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+    }
+
+    #customerExportSection .col-3 {
+        width: 25% !important;
+    }
+
+    #customerExportSection .col-4 {
+        width: 33.333333% !important;
+    }
+
+    #customerExportSection .col-6 {
+        width: 50% !important;
+    }
+
+    #customerExportSection table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 8px !important;
+        color: #000000 !important;
+    }
+
+    #customerExportSection th,
+    #customerExportSection td {
+        border: 1px solid #777777 !important;
+        padding: 5px !important;
+        color: #000000 !important;
+        vertical-align: middle !important;
+    }
+
+    #customerExportSection thead {
+        display: table-header-group !important;
+    }
+
+    #customerExportSection tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    #customerExportSection h2,
+    #customerExportSection h3,
+    #customerExportSection h5,
+    #customerExportSection h6,
+    #customerExportSection strong {
+        color: #000000 !important;
+    }
+
+    #customerExportSection .text-muted,
+    #customerExportSection .small {
+        color: #333333 !important;
+    }
+
+    #customerExportSection .export-chart-image {
+        display: block !important;
+        width: 100% !important;
+        max-height: 180px !important;
+        object-fit: contain !important;
+    }
+
+    #customerExportSection .table-responsive {
+        overflow: visible !important;
+    }
+
+    #customerExportSection .border-top {
+        border-top: 1px solid #777777 !important;
+    }
+
+    a {
+        text-decoration: none !important;
+        color: #000000 !important;
+    }
+
+}
+
+</style>
 
 {% endblock %}

@@ -6,6 +6,24 @@ Expense Report
 
 {% block content %}
 
+{# =========================================================
+   ACTIVE COMPANY AND REPORT SCOPE
+========================================================= #}
+
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% set expense_total = total_expenses | float %}
+{% set expense_count = total_expense_count | int %}
+
+{% if company_wide %}
+    {% set report_scope = "Company-Wide View" %}
+    {% set report_heading = report_company.name %}
+{% else %}
+    {% set report_scope = "Branch View" %}
+    {% set report_heading = report_branch.name if report_branch else "Branch" %}
+{% endif %}
+
 <div class="container-fluid py-4">
 
     <!-- =====================================================
@@ -61,65 +79,6 @@ Expense Report
                     <i class="bi bi-printer me-1"></i>
                     Export / Print
                 </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =====================================================
-         PRINT HEADER
-    ====================================================== -->
-
-    <div class="d-none d-print-block mb-4">
-
-        <div class="text-center">
-
-            <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
-            </h1>
-
-            {% if current_user.company.address %}
-
-                <div>
-                    {{ current_user.company.address }}
-                </div>
-
-            {% endif %}
-
-            <div>
-
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
-                {% endif %}
-
-                {% if current_user.company.phone and current_user.company.email %}
-                    &nbsp; | &nbsp;
-                {% endif %}
-
-                {% if current_user.company.email %}
-                    {{ current_user.company.email }}
-                {% endif %}
-
-            </div>
-
-            <hr class="my-3">
-
-            <h2 class="fw-bold mb-1">
-                Expense Report
-            </h2>
-
-            <div>
-
-                Reporting Period:
-
-                <strong>
-                    {{ format_company_date(start_date) }}
-                    –
-                    {{ format_company_date(end_date) }}
-                </strong>
 
             </div>
 
@@ -226,6 +185,20 @@ Expense Report
                     {{ format_company_date(end_date) }}
                 </div>
 
+                <div class="small mt-1">
+
+                    <strong>{{ report_scope }}</strong>
+
+                    {% if not company_wide and report_branch %}
+                        · {{ report_branch.name }}
+                    {% endif %}
+
+                    {% if company_wide %}
+                        · {{ report_company.name }}
+                    {% endif %}
+
+                </div>
+
             </div>
 
         </div>
@@ -271,9 +244,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-receipt"></i>
                         </div>
 
@@ -312,9 +283,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-list-check"></i>
                         </div>
 
@@ -353,9 +322,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-warning-subtle text-warning"
-                        >
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
                             <i class="bi bi-calculator"></i>
                         </div>
 
@@ -394,9 +361,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-tags"></i>
                         </div>
 
@@ -436,13 +401,9 @@ Expense Report
                             <div class="stats-card-value">
 
                                 {% if category_breakdown %}
-
                                     {{ category_breakdown[0].category }}
-
                                 {% else %}
-
                                     No Data
-
                                 {% endif %}
 
                             </div>
@@ -450,22 +411,16 @@ Expense Report
                             <div class="stats-card-meta text-muted">
 
                                 {% if category_breakdown %}
-
                                     {{ format_currency(category_breakdown[0].total) }}
-
                                 {% else %}
-
                                     No expense recorded
-
                                 {% endif %}
 
                             </div>
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-bar-chart"></i>
                         </div>
 
@@ -504,9 +459,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-credit-card"></i>
                         </div>
 
@@ -545,9 +498,7 @@ Expense Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-check-circle"></i>
                         </div>
 
@@ -588,13 +539,8 @@ Expense Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
-
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="expensePaymentMethodChart"></canvas>
-
                     </div>
 
                 </div>
@@ -624,13 +570,8 @@ Expense Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
-
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="dailyExpenseChart"></canvas>
-
                     </div>
 
                 </div>
@@ -675,23 +616,10 @@ Expense Report
                     <thead>
 
                         <tr>
-
-                            <th>
-                                Category
-                            </th>
-
-                            <th>
-                                Transactions
-                            </th>
-
-                            <th>
-                                Amount
-                            </th>
-
-                            <th class="text-end">
-                                Share
-                            </th>
-
+                            <th>Category</th>
+                            <th>Transactions</th>
+                            <th>Amount</th>
+                            <th class="text-end">Share</th>
                         </tr>
 
                     </thead>
@@ -699,6 +627,14 @@ Expense Report
                     <tbody>
 
                         {% for row in category_breakdown %}
+
+                            {% set category_amount = row.total | float %}
+
+                            {% set category_percentage = (
+                                (category_amount / expense_total) * 100
+                                if expense_total > 0
+                                else 0
+                            ) %}
 
                             <tr>
 
@@ -715,19 +651,7 @@ Expense Report
                                 </td>
 
                                 <td class="text-end text-danger">
-
-                                    {% if total_expenses > 0 %}
-
-                                        {{ "{:,.2f}".format(
-                                            (row.total / total_expenses) * 100
-                                        ) }}%
-
-                                    {% else %}
-
-                                        0.00%
-
-                                    {% endif %}
-
+                                    {{ "{:,.2f}".format(category_percentage) }}%
                                 </td>
 
                             </tr>
@@ -736,10 +660,7 @@ Expense Report
 
                             <tr>
 
-                                <td
-                                    colspan="4"
-                                    class="text-center text-secondary py-5"
-                                >
+                                <td colspan="4" class="text-center text-secondary py-5">
 
                                     <i class="bi bi-receipt fs-2 d-block mb-2"></i>
 
@@ -770,7 +691,7 @@ Expense Report
                             </td>
 
                             <td class="text-end text-danger">
-                                100.00%
+                                {{ "100.00" if expense_total > 0 else "0.00" }}%
                             </td>
 
                         </tr>
@@ -825,10 +746,7 @@ Expense Report
          EXPORT / PRINT SECTION
     ====================================================== -->
 
-    <div
-        id="expenseExportSection"
-        class="d-none"
-    >
+    <div id="expenseExportSection" class="d-none">
 
         <div class="container-fluid">
 
@@ -836,33 +754,67 @@ Expense Report
 
             <div class="text-center mb-4">
 
-                <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
-                </h2>
+                {% if company_wide %}
 
-                {% if current_user.company.address %}
+                    <h2 class="fw-bold mb-1">
+                        {{ report_company.name }}
+                    </h2>
 
-                    <div>
-                        {{ current_user.company.address }}
+                    {% if report_company.address %}
+                        <div>{{ report_company.address }}</div>
+                    {% endif %}
+
+                    {% if report_company.city or report_company.state or report_company.country %}
+                        <div>
+                            {% if report_company.city %}{{ report_company.city }}{% endif %}
+                            {% if report_company.city and report_company.state %}, {% endif %}
+                            {% if report_company.state %}{{ report_company.state }}{% endif %}
+                            {% if (report_company.city or report_company.state) and report_company.country %}, {% endif %}
+                            {% if report_company.country %}{{ report_company.country }}{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if report_company.phone or report_company.email %}
+                        <div>
+                            {% if report_company.phone %}{{ report_company.phone }}{% endif %}
+                            {% if report_company.phone and report_company.email %} | {% endif %}
+                            {% if report_company.email %}{{ report_company.email }}{% endif %}
+                        </div>
+                    {% endif %}
+
+                {% else %}
+
+                    <h2 class="fw-bold mb-1">
+                        {{ report_branch.name if report_branch else "Branch" }}
+                    </h2>
+
+                    <div class="small">
+                        {{ report_company.name }}
                     </div>
 
+                    {% if report_branch and report_branch.address %}
+                        <div>{{ report_branch.address }}</div>
+                    {% endif %}
+
+                    {% if report_branch and (report_branch.city or report_branch.state or report_branch.country) %}
+                        <div>
+                            {% if report_branch.city %}{{ report_branch.city }}{% endif %}
+                            {% if report_branch.city and report_branch.state %}, {% endif %}
+                            {% if report_branch.state %}{{ report_branch.state }}{% endif %}
+                            {% if (report_branch.city or report_branch.state) and report_branch.country %}, {% endif %}
+                            {% if report_branch.country %}{{ report_branch.country }}{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if report_branch and (report_branch.phone or report_branch.email) %}
+                        <div>
+                            {% if report_branch.phone %}{{ report_branch.phone }}{% endif %}
+                            {% if report_branch.phone and report_branch.email %} | {% endif %}
+                            {% if report_branch.email %}{{ report_branch.email }}{% endif %}
+                        </div>
+                    {% endif %}
+
                 {% endif %}
-
-                <div>
-
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
-                    {% endif %}
-
-                    {% if current_user.company.phone and current_user.company.email %}
-                        &nbsp; | &nbsp;
-                    {% endif %}
-
-                    {% if current_user.company.email %}
-                        {{ current_user.company.email }}
-                    {% endif %}
-
-                </div>
 
                 <hr class="my-3">
 
@@ -871,6 +823,14 @@ Expense Report
                 </h3>
 
                 <div>
+                    {{ report_scope }}
+
+                    {% if not company_wide and report_branch %}
+                        · {{ report_branch.name }}
+                    {% endif %}
+                </div>
+
+                <div class="mt-1">
 
                     Reporting Period:
 
@@ -890,67 +850,39 @@ Expense Report
             <div class="row g-3 mb-4">
 
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Total Expenses
-                        </div>
-
+                        <div class="small text-secondary">Total Expenses</div>
                         <div class="fw-bold fs-5">
                             {{ format_currency(total_expenses) }}
                         </div>
-
                     </div>
-
                 </div>
 
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Transactions
-                        </div>
-
+                        <div class="small text-secondary">Transactions</div>
                         <div class="fw-bold fs-5">
                             {{ total_expense_count }}
                         </div>
-
                     </div>
-
                 </div>
 
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Average Expense
-                        </div>
-
+                        <div class="small text-secondary">Average Expense</div>
                         <div class="fw-bold fs-5">
                             {{ format_currency(average_expense) }}
                         </div>
-
                     </div>
-
                 </div>
 
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Categories
-                        </div>
-
+                        <div class="small text-secondary">Categories</div>
                         <div class="fw-bold fs-5">
                             {{ category_breakdown|length }}
                         </div>
-
                     </div>
-
                 </div>
 
             </div>
@@ -965,8 +897,6 @@ Expense Report
                 </h4>
 
                 <div class="row g-4">
-
-                    <!-- PAYMENT METHODS -->
 
                     <div class="col-6">
 
@@ -985,9 +915,6 @@ Expense Report
                         </div>
 
                     </div>
-
-
-                    <!-- DAILY EXPENSE -->
 
                     <div class="col-6">
 
@@ -1012,9 +939,7 @@ Expense Report
             </div>
 
 
-            <!-- =================================================
-                 EXPENSE CATEGORY STATEMENT
-            ================================================== -->
+            <!-- EXPENSE CATEGORY STATEMENT -->
 
             <div class="mb-5">
 
@@ -1025,53 +950,48 @@ Expense Report
                 <table class="table table-bordered table-sm align-middle">
 
                     <thead>
-
                         <tr>
-
-                            <th>
-                                Category
-                            </th>
-
-                            <th>
-                                Transactions
-                            </th>
-
-                            <th class="text-end">
-                                Amount
-                            </th>
-
-                            <th class="text-end">
-                                Share
-                            </th>
-
+                            <th>Category</th>
+                            <th>Transactions</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Share</th>
                         </tr>
-
                     </thead>
 
                     <tbody>
 
                         {% for row in category_breakdown %}
 
+                            {% set category_amount = row.total | float %}
+
+                            {% set category_percentage = (
+                                (category_amount / expense_total) * 100
+                                if expense_total > 0
+                                else 0
+                            ) %}
+
                             <tr>
 
-                                <td>
-                                    {{ row.category }}
-                                </td>
+                                <td>{{ row.category }}</td>
 
-                                <td>
-                                    {{ row.count }}
-                                </td>
+                                <td>{{ row.count }}</td>
 
                                 <td class="text-end">
                                     {{ format_currency(row.total) }}
                                 </td>
 
                                 <td class="text-end">
-
-                                    {{ "{:,.2f}".format(row.percentage) }}%
-
+                                    {{ "{:,.2f}".format(category_percentage) }}%
                                 </td>
 
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+                                <td colspan="4" class="text-center py-4">
+                                    No expense categories found.
+                                </td>
                             </tr>
 
                         {% endfor %}
@@ -1082,20 +1002,16 @@ Expense Report
 
                         <tr class="fw-bold">
 
-                            <td>
-                                Total Expenses
-                            </td>
+                            <td>Total Expenses</td>
 
-                            <td>
-                                {{ total_expense_count }}
-                            </td>
+                            <td>{{ total_expense_count }}</td>
 
                             <td class="text-end">
                                 {{ format_currency(total_expenses) }}
                             </td>
 
                             <td class="text-end">
-                                100.00%
+                                {{ "100.00" if expense_total > 0 else "0.00" }}%
                             </td>
 
                         </tr>
@@ -1107,9 +1023,7 @@ Expense Report
             </div>
 
 
-            <!-- =================================================
-                 PAYMENT METHOD SUMMARY
-            ================================================== -->
+            <!-- PAYMENT METHOD SUMMARY -->
 
             <div class="mb-5">
 
@@ -1122,19 +1036,9 @@ Expense Report
                     <thead>
 
                         <tr>
-
-                            <th>
-                                Payment Method
-                            </th>
-
-                            <th class="text-end">
-                                Amount
-                            </th>
-
-                            <th class="text-end">
-                                Share
-                            </th>
-
+                            <th>Payment Method</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Share</th>
                         </tr>
 
                     </thead>
@@ -1143,36 +1047,64 @@ Expense Report
 
                         {% for row in payment_method_chart %}
 
+                            {% set payment_amount = row.total | float %}
+
+                            {% set payment_percentage = (
+                                (payment_amount / expense_total) * 100
+                                if expense_total > 0
+                                else 0
+                            ) %}
+
                             <tr>
 
-                                <td>
-                                    {{ row.method }}
-                                </td>
+                                <td>{{ row.method }}</td>
 
                                 <td class="text-end">
                                     {{ format_currency(row.total) }}
                                 </td>
 
                                 <td class="text-end">
-
-                                    {{ "{:,.2f}".format(row.percentage) }}%
-
+                                    {{ "{:,.2f}".format(payment_percentage) }}%
                                 </td>
 
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+                                <td colspan="3" class="text-center py-4">
+                                    No payment method data found.
+                                </td>
                             </tr>
 
                         {% endfor %}
 
                     </tbody>
 
+                    <tfoot>
+
+                        <tr class="fw-bold">
+
+                            <td>Total Expenses</td>
+
+                            <td class="text-end">
+                                {{ format_currency(total_expenses) }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ "100.00" if expense_total > 0 else "0.00" }}%
+                            </td>
+
+                        </tr>
+
+                    </tfoot>
+
                 </table>
 
             </div>
 
 
-            <!-- =================================================
-                 DETAILED EXPENSE TRANSACTIONS
-            ================================================== -->
+            <!-- DETAILED EXPENSE TRANSACTIONS -->
 
             <div class="mb-5">
 
@@ -1185,31 +1117,12 @@ Expense Report
                     <thead>
 
                         <tr>
-
-                            <th>
-                                Date
-                            </th>
-
-                            <th>
-                                Expense Number
-                            </th>
-
-                            <th>
-                                Category
-                            </th>
-
-                            <th>
-                                Description
-                            </th>
-
-                            <th>
-                                Payment Method
-                            </th>
-
-                            <th class="text-end">
-                                Amount
-                            </th>
-
+                            <th>Date</th>
+                            <th>Expense Number</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Payment Method</th>
+                            <th class="text-end">Amount</th>
                         </tr>
 
                     </thead>
@@ -1221,34 +1134,20 @@ Expense Report
                             <tr>
 
                                 <td>
-
                                     {% if row.date %}
-
                                         {{ format_company_date(row.date) }}
-
                                     {% else %}
-
                                         —
-
                                     {% endif %}
-
                                 </td>
 
-                                <td>
-                                    {{ row.expense_number }}
-                                </td>
+                                <td>{{ row.expense_number }}</td>
 
-                                <td>
-                                    {{ row.category }}
-                                </td>
+                                <td>{{ row.category }}</td>
 
-                                <td>
-                                    {{ row.description or "—" }}
-                                </td>
+                                <td>{{ row.description or "—" }}</td>
 
-                                <td>
-                                    {{ row.payment_method }}
-                                </td>
+                                <td>{{ row.payment_method }}</td>
 
                                 <td class="text-end">
                                     {{ format_currency(row.amount) }}
@@ -1259,14 +1158,9 @@ Expense Report
                         {% else %}
 
                             <tr>
-
-                                <td
-                                    colspan="6"
-                                    class="text-center py-4"
-                                >
+                                <td colspan="6" class="text-center py-4">
                                     No expense transactions found.
                                 </td>
-
                             </tr>
 
                         {% endfor %}
@@ -1294,9 +1188,7 @@ Expense Report
             </div>
 
 
-            <!-- =================================================
-                 REPORT NOTE
-            ================================================== -->
+            <!-- REPORT NOTE -->
 
             <div class="border-top mt-4 pt-3">
 
@@ -1314,9 +1206,7 @@ Expense Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT FOOTER
-            ================================================== -->
+            <!-- EXPORT FOOTER -->
 
             <div class="mt-5 pt-3 border-top">
 
@@ -1341,11 +1231,9 @@ Expense Report
                         </div>
 
                         <div class="fw-semibold mt-1">
-
                             {{ format_company_date(start_date) }}
                             –
                             {{ format_company_date(end_date) }}
-
                         </div>
 
                     </div>
@@ -1354,7 +1242,13 @@ Expense Report
 
                 <div class="text-center small text-secondary mt-4">
 
-                    {{ current_user.company.name }}
+                    {% if company_wide %}
+                        {{ report_company.name }}
+                    {% else %}
+                        {{ report_branch.name if report_branch else report_company.name }}
+                    {% endif %}
+
+                    · {{ report_scope }}
                     · Expense Report
 
                 </div>
@@ -1369,149 +1263,229 @@ Expense Report
 
 
 <!-- =========================================================
+     PRINT STYLES
+========================================================= -->
+
+<style>
+
+@media print {
+
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10pt !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #expenseExportSection,
+    #expenseExportSection * {
+        visibility: visible !important;
+    }
+
+    #expenseExportSection {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    #expenseExportSection .container-fluid {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #expenseExportSection .card,
+    #expenseExportSection .border {
+        box-shadow: none !important;
+    }
+
+    #expenseExportSection table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    #expenseExportSection th,
+    #expenseExportSection td {
+        border: 1px solid #777777 !important;
+        padding: 5px !important;
+        color: #000000 !important;
+    }
+
+    #expenseExportSection thead {
+        display: table-header-group;
+    }
+
+    #expenseExportSection tfoot {
+        display: table-row-group;
+    }
+
+    #expenseExportSection tr {
+        page-break-inside: avoid;
+    }
+
+    #expenseExportSection img {
+        max-width: 100% !important;
+        height: auto !important;
+    }
+
+    #expenseExportSection .mb-5 {
+        page-break-inside: avoid;
+    }
+
+    .d-print-none {
+        display: none !important;
+    }
+
+}
+
+</style>
+
+
+<!-- =========================================================
      CHART.JS
-========================================================== -->
+========================================================= -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-
 <script>
 
-document.addEventListener("DOMContentLoaded", function () {
-
-    /* =====================================================
-       COMPANY SETTINGS
-    ====================================================== */
-
-    const COMPANY_SETTINGS = {
-
-        currencyCode:
-            {{ get_currency_code()|tojson }},
-
-        currencySymbol:
-            {{ get_currency_symbol()|tojson }},
-
-        decimalPlaces:
-            {{ get_decimal_places()|tojson }},
-
-        currencyPosition:
-            {{ get_currency_position()|tojson }},
-
-        dateFormat:
-            {{ get_date_format()|tojson }},
-
-        timeFormat:
-            {{ get_time_format()|tojson }},
-
-        timezone:
-            {{ get_company_timezone_name()|tojson }}
-
-    };
+let paymentMethodChart = null;
+let dailyExpenseChart = null;
 
 
-    /* =====================================================
-       COMPANY CURRENCY FORMATTER
-    ====================================================== */
+/* =========================================================
+   COMPANY SETTINGS
+========================================================= */
 
-    function money(value) {
+const COMPANY_SETTINGS = {
 
-        const numericValue =
-            Number(value || 0);
+    currencyCode:
+        {{ get_currency_code() | tojson }},
 
+    currencySymbol:
+        {{ get_currency_symbol() | tojson }},
 
-        const decimalPlaces =
-            Number.isInteger(
-                Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-            )
-                ? Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-                : 2;
+    decimalPlaces:
+        {{ get_decimal_places() | tojson }},
 
+    currencyPosition:
+        {{ get_currency_position() | tojson }},
 
-        const formatted =
-            numericValue.toLocaleString(
-                undefined,
-                {
-                    minimumFractionDigits:
-                        decimalPlaces,
+    dateFormat:
+        {{ get_date_format() | tojson }},
 
-                    maximumFractionDigits:
-                        decimalPlaces
-                }
-            );
+    timeFormat:
+        {{ get_time_format() | tojson }},
+
+    timezone:
+        {{ get_company_timezone_name() | tojson }}
+
+};
 
 
-        if (
-            COMPANY_SETTINGS.currencyPosition ===
-            "after"
-        ) {
+/* =========================================================
+   CURRENCY FORMATTER
+========================================================= */
 
-            return (
-                formatted +
-                " " +
-                COMPANY_SETTINGS.currencySymbol
-            );
+function money(value) {
 
-        }
+    const numericValue =
+        Number(value || 0);
 
+    const decimalPlaces =
+        Number.isInteger(Number(COMPANY_SETTINGS.decimalPlaces))
+            ? Number(COMPANY_SETTINGS.decimalPlaces)
+            : 2;
+
+    const formatted =
+        numericValue.toLocaleString(
+            undefined,
+            {
+                minimumFractionDigits: decimalPlaces,
+                maximumFractionDigits: decimalPlaces
+            }
+        );
+
+    if (COMPANY_SETTINGS.currencyPosition === "after") {
 
         return (
-            COMPANY_SETTINGS.currencySymbol +
-            formatted
+            formatted +
+            " " +
+            COMPANY_SETTINGS.currencySymbol
         );
 
     }
 
+    return (
+        COMPANY_SETTINGS.currencySymbol +
+        formatted
+    );
 
-    /* =====================================================
-       DATA FROM FLASK
-    ====================================================== */
-
-    const paymentMethods =
-        {{ payment_method_chart | tojson }};
-
-
-    const dailyExpenses =
-        {{ daily_expense_trend | tojson }};
+}
 
 
-    /* =====================================================
-       EXPENSE PAYMENT METHOD CHART
-    ====================================================== */
+/* =========================================================
+   CHART DATA
+========================================================= */
 
-    const paymentMethodCanvas =
+const paymentMethods =
+    {{ payment_method_chart | tojson }};
+
+const dailyExpenses =
+    {{ daily_expense_trend | tojson }};
+
+
+/* =========================================================
+   INITIALIZE PAYMENT METHOD CHART
+========================================================= */
+
+function initializePaymentMethodChart() {
+
+    const canvas =
         document.getElementById(
             "expensePaymentMethodChart"
         );
 
+    if (!canvas || typeof Chart === "undefined") {
+        return;
+    }
 
-    const paymentMethodLabels =
+    const labels =
         paymentMethods.map(
             item => item.method
         );
 
-
-    const paymentMethodValues =
+    const values =
         paymentMethods.map(
             item => Number(item.total || 0)
         );
 
-
-    const paymentMethodColors =
-        paymentMethodLabels.map(
+    const colors =
+        labels.map(
             method => {
 
                 const normalized =
                     String(method).toLowerCase();
 
-
                 if (normalized === "cash") {
                     return "#198754";
                 }
-
 
                 if (
                     normalized === "pos" ||
@@ -1520,14 +1494,12 @@ document.addEventListener("DOMContentLoaded", function () {
                     return "#009999";
                 }
 
-
                 if (
                     normalized === "bank transfer" ||
                     normalized === "transfer"
                 ) {
                     return "#ffa31a";
                 }
-
 
                 if (
                     normalized === "cheque" ||
@@ -1536,43 +1508,31 @@ document.addEventListener("DOMContentLoaded", function () {
                     return "#0d6efd";
                 }
 
-
                 return "#6c757d";
 
             }
         );
 
-
-    const paymentMethodChart =
+    paymentMethodChart =
         new Chart(
-            paymentMethodCanvas,
+            canvas,
             {
 
                 type: "doughnut",
 
                 data: {
 
-                    labels:
-                        paymentMethodLabels,
+                    labels: labels,
 
                     datasets: [
-
                         {
-
-                            data:
-                                paymentMethodValues,
-
-                            backgroundColor:
-                                paymentMethodColors,
-
+                            data: values,
+                            backgroundColor: colors,
                             borderWidth: 0
-
                         }
-
                     ]
 
                 },
-
 
                 options: {
 
@@ -1583,32 +1543,22 @@ document.addEventListener("DOMContentLoaded", function () {
                     plugins: {
 
                         legend: {
-
                             position: "bottom"
-
                         },
-
 
                         tooltip: {
 
                             callbacks: {
 
-                                label:
-                                    function(context) {
+                                label: function(context) {
 
-                                        const value =
-                                            Number(
-                                                context.raw || 0
-                                            );
+                                    return (
+                                        context.label +
+                                        ": " +
+                                        money(context.raw)
+                                    );
 
-
-                                        return (
-                                            context.label +
-                                            ": " +
-                                            money(value)
-                                        );
-
-                                    }
+                                }
 
                             }
 
@@ -1621,53 +1571,54 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         );
 
-
-    /* =====================================================
-       DAILY EXPENSE TREND
-    ====================================================== */
-
-    const dailyExpenseLabels =
-        dailyExpenses.map(
-            item => item.date
-        );
+}
 
 
-    const dailyExpenseValues =
-        dailyExpenses.map(
-            item => Number(item.total || 0)
-        );
+/* =========================================================
+   INITIALIZE DAILY EXPENSE CHART
+========================================================= */
 
+function initializeDailyExpenseChart() {
 
-    const dailyExpenseCanvas =
+    const canvas =
         document.getElementById(
             "dailyExpenseChart"
         );
 
+    if (!canvas || typeof Chart === "undefined") {
+        return;
+    }
 
-    const dailyExpenseChart =
+    const labels =
+        dailyExpenses.map(
+            item => item.date
+        );
+
+    const values =
+        dailyExpenses.map(
+            item => Number(item.total || 0)
+        );
+
+    dailyExpenseChart =
         new Chart(
-            dailyExpenseCanvas,
+            canvas,
             {
 
                 type: "line",
 
                 data: {
 
-                    labels:
-                        dailyExpenseLabels,
+                    labels: labels,
 
                     datasets: [
 
                         {
 
-                            label:
-                                "Expenses",
+                            label: "Expenses",
 
-                            data:
-                                dailyExpenseValues,
+                            data: values,
 
-                            borderColor:
-                                "#dc3545",
+                            borderColor: "#dc3545",
 
                             backgroundColor:
                                 "rgba(220, 53, 69, 0.08)",
@@ -1684,54 +1635,41 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 },
 
-
                 options: {
 
                     responsive: true,
 
                     maintainAspectRatio: false,
 
-
                     interaction: {
-
                         mode: "index",
-
                         intersect: false
-
                     },
-
 
                     plugins: {
 
                         legend: {
-
                             display: false
-
                         },
-
 
                         tooltip: {
 
                             callbacks: {
 
-                                label:
-                                    function(context) {
+                                label: function(context) {
 
-                                        return (
-                                            "Expenses: " +
-                                            money(
-                                                context.raw
-                                            )
-                                        );
+                                    return (
+                                        "Expenses: " +
+                                        money(context.raw)
+                                    );
 
-                                    }
+                                }
 
                             }
 
                         }
 
                     },
-
 
                     scales: {
 
@@ -1741,14 +1679,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
                             ticks: {
 
-                                callback:
-                                    function(value) {
-
-                                        return money(
-                                            value
-                                        );
-
-                                    }
+                                callback: function(value) {
+                                    return money(value);
+                                }
 
                             }
 
@@ -1759,154 +1692,175 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
 
             }
-
         );
 
+}
 
-    /* =====================================================
-       PREPARE EXPORT CHARTS
-    ====================================================== */
 
-    window.prepareExpenseExport =
-        function () {
+/* =========================================================
+   PREPARE EXPORT CHARTS
 
-            document.getElementById(
-                "exportExpensePaymentMethod"
-            ).src =
+   This remains available even if Chart.js fails to load.
+========================================================= */
+
+window.prepareExpenseExport = function() {
+
+    const paymentImage =
+        document.getElementById(
+            "exportExpensePaymentMethod"
+        );
+
+    const dailyImage =
+        document.getElementById(
+            "exportDailyExpense"
+        );
+
+    if (paymentMethodChart && paymentImage) {
+
+        try {
+
+            paymentImage.src =
                 paymentMethodChart.toBase64Image(
                     "image/png",
                     1
                 );
 
+        } catch (error) {
 
-            document.getElementById(
-                "exportDailyExpense"
-            ).src =
+            console.error(
+                "Could not export payment method chart:",
+                error
+            );
+
+        }
+
+    }
+
+    if (dailyExpenseChart && dailyImage) {
+
+        try {
+
+            dailyImage.src =
                 dailyExpenseChart.toBase64Image(
                     "image/png",
                     1
                 );
 
-        };
+        } catch (error) {
+
+            console.error(
+                "Could not export daily expense chart:",
+                error
+            );
+
+        }
+
+    }
+
+};
 
 
-    /* =====================================================
-       DATE FILTER
-    ====================================================== */
+/* =========================================================
+   DATE FILTER
+========================================================= */
+
+function initializeExpenseDateFilter() {
 
     const startDate =
         document.querySelector(
             'input[name="start_date"]'
         );
 
-
     const endDate =
         document.querySelector(
             'input[name="end_date"]'
         );
 
-
-    if (startDate && endDate) {
-
-        startDate.addEventListener(
-            "change",
-            function () {
-
-                if (this.value) {
-
-                    endDate.min =
-                        this.value;
-
-                }
-
-            }
-        );
-
-
-        endDate.addEventListener(
-            "change",
-            function () {
-
-                if (this.value) {
-
-                    startDate.max =
-                        this.value;
-
-                }
-
-            }
-        );
-
-
-        if (startDate.value) {
-
-            endDate.min =
-                startDate.value;
-
-        }
-
-
-        if (endDate.value) {
-
-            startDate.max =
-                endDate.value;
-
-        }
-
+    if (!startDate || !endDate) {
+        return;
     }
 
-});
+    startDate.addEventListener(
+        "change",
+        function() {
+
+            if (this.value) {
+                endDate.min = this.value;
+            }
+
+        }
+    );
+
+    endDate.addEventListener(
+        "change",
+        function() {
+
+            if (this.value) {
+                startDate.max = this.value;
+            }
+
+        }
+    );
+
+    if (startDate.value) {
+        endDate.min = startDate.value;
+    }
+
+    if (endDate.value) {
+        startDate.max = endDate.value;
+    }
+
+}
+
+
+/* =========================================================
+   DOCUMENT READY
+========================================================= */
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function() {
+
+        initializePaymentMethodChart();
+
+        initializeDailyExpenseChart();
+
+        initializeExpenseDateFilter();
+
+    }
+);
 
 
 /* =========================================================
    PRINT / EXPORT EXPENSE REPORT
+
+   The print stylesheet isolates the export section.
+   The page is not replaced or reloaded.
 ========================================================= */
 
 function printExpenseReport() {
-
-    if (
-        typeof window.prepareExpenseExport ===
-        "function"
-    ) {
-
-        window.prepareExpenseExport();
-
-    }
-
 
     const exportSection =
         document.getElementById(
             "expenseExportSection"
         );
 
-
     if (!exportSection) {
-
+        console.error(
+            "Expense export section was not found."
+        );
         return;
+    }
+
+    if (
+        typeof window.prepareExpenseExport === "function"
+    ) {
+
+        window.prepareExpenseExport();
 
     }
 
-
-    const originalBody =
-        document.body.innerHTML;
-
-
-    const exportContent =
-        exportSection.innerHTML;
-
-
-    document.body.innerHTML =
-        exportContent;
-
-
     window.print();
-
-
-    document.body.innerHTML =
-        originalBody;
-
-
-    window.location.reload();
 
 }
 

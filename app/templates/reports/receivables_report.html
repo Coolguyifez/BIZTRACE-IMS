@@ -6,6 +6,41 @@ Receivables Report
 
 {% block content %}
 
+{# =========================================================
+   REPORT SCOPE AND HEADER DETAILS
+
+   Branch View:
+       Use selected branch details.
+
+   Company-Wide View:
+       Use company details.
+========================================================= #}
+
+{% set report_company = g.current_company %}
+{% set company_wide = company_wide | default(false) %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% if company_wide %}
+    {% set header_name = report_company.name %}
+    {% set header_address = report_company.address %}
+    {% set header_city = report_company.city %}
+    {% set header_state = report_company.state %}
+    {% set header_country = report_company.country %}
+    {% set header_phone = report_company.phone %}
+    {% set header_email = report_company.email %}
+    {% set report_scope = "Company-Wide Report" %}
+{% else %}
+    {% set header_name = report_branch.name %}
+    {% set header_address = report_branch.address %}
+    {% set header_city = report_branch.city %}
+    {% set header_state = report_branch.state %}
+    {% set header_country = report_branch.country %}
+    {% set header_phone = report_branch.phone %}
+    {% set header_email = report_branch.email %}
+    {% set report_scope = "Branch Report" %}
+{% endif %}
+
+
 <div class="container-fluid py-4">
 
     <!-- =====================================================
@@ -40,7 +75,6 @@ Receivables Report
                     </div>
 
                 </div>
-
             </div>
 
             <div class="d-flex flex-wrap gap-2">
@@ -78,37 +112,55 @@ Receivables Report
         <div class="text-center">
 
             <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
+                {{ header_name }}
             </h1>
 
-            {% if current_user.company.address %}
+            {% if header_address %}
+                <div>
+                    {{ header_address }}
+                </div>
+            {% endif %}
+
+            {% if header_city or header_state or header_country %}
 
                 <div>
-                    {{ current_user.company.address }}
+
+                    {{ header_city or "" }}
+
+                    {% if header_city and header_state %}
+                        ,
+                    {% endif %}
+
+                    {{ header_state or "" }}
+
+                    {% if header_country %}
+                        {% if header_city or header_state %},
+                        {% endif %}
+                        {{ header_country }}
+                    {% endif %}
+
                 </div>
 
             {% endif %}
 
             <div>
 
-                {% if current_user.company.phone %}
-
-                    {{ current_user.company.phone }}
-
+                {% if header_phone %}
+                    {{ header_phone }}
                 {% endif %}
 
-                {% if current_user.company.phone and current_user.company.email %}
-
+                {% if header_phone and header_email %}
                     &nbsp; | &nbsp;
-
                 {% endif %}
 
-                {% if current_user.company.email %}
-
-                    {{ current_user.company.email }}
-
+                {% if header_email %}
+                    {{ header_email }}
                 {% endif %}
 
+            </div>
+
+            <div class="small text-secondary mt-1">
+                {{ report_scope }}
             </div>
 
             <hr class="my-3">
@@ -230,6 +282,20 @@ Receivables Report
                     {{ start_date }} to {{ end_date }}
                 </div>
 
+                <div class="small mt-1">
+
+                    {% if company_wide %}
+
+                        Company-Wide Report
+
+                    {% else %}
+
+                        Branch: {{ current_branch.name }}
+
+                    {% endif %}
+
+                </div>
+
             </div>
 
         </div>
@@ -275,9 +341,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-arrow-down-left-circle"></i>
                         </div>
 
@@ -316,9 +380,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
                             <i class="bi bi-people"></i>
                         </div>
 
@@ -363,9 +425,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-exclamation-circle"></i>
                         </div>
 
@@ -410,9 +470,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-warning-subtle text-warning"
-                        >
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
                             <i class="bi bi-hourglass-split"></i>
                         </div>
 
@@ -459,9 +517,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-receipt"></i>
                         </div>
 
@@ -500,9 +556,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
                             <i class="bi bi-cash-stack"></i>
                         </div>
 
@@ -541,9 +595,7 @@ Receivables Report
 
                         </div>
 
-                        <div
-                            class="d-print-none stats-card-icon bg-danger-subtle text-danger"
-                        >
+                        <div class="d-print-none stats-card-icon bg-danger-subtle text-danger">
                             <i class="bi bi-receipt-cutoff fs-5"></i>
                         </div>
 
@@ -584,13 +636,8 @@ Receivables Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
-
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="paymentStatusChart"></canvas>
-
                     </div>
 
                 </div>
@@ -620,13 +667,8 @@ Receivables Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
-
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="customerChart"></canvas>
-
                     </div>
 
                 </div>
@@ -656,13 +698,8 @@ Receivables Report
 
                 <div class="card-body p-4">
 
-                    <div
-                        class="position-relative"
-                        style="height: 340px;"
-                    >
-
+                    <div class="position-relative" style="height: 340px;">
                         <canvas id="agingChart"></canvas>
-
                     </div>
 
                 </div>
@@ -707,19 +744,9 @@ Receivables Report
                                 <thead>
 
                                     <tr>
-
-                                        <th>
-                                            Customer
-                                        </th>
-
-                                        <th class="text-center">
-                                            Invoices
-                                        </th>
-
-                                        <th class="text-end">
-                                            Outstanding
-                                        </th>
-
+                                        <th>Customer</th>
+                                        <th class="text-center">Invoices</th>
+                                        <th class="text-end">Outstanding</th>
                                     </tr>
 
                                 </thead>
@@ -841,51 +868,61 @@ Receivables Report
          EXPORT / PRINT SECTION
     ====================================================== -->
 
-    <div
-        id="receivablesExportSection"
-        class="d-none"
-    >
+    <div id="receivablesExportSection" class="d-none">
 
         <div class="container-fluid">
 
-            <!-- =================================================
-                 EXPORT HEADER
-            ================================================== -->
+            <!-- EXPORT HEADER -->
 
             <div class="text-center mb-4">
 
                 <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
+                    {{ header_name }}
                 </h2>
 
-                {% if current_user.company.address %}
+                {% if header_address %}
+                    <div>{{ header_address }}</div>
+                {% endif %}
+
+                {% if header_city or header_state or header_country %}
 
                     <div>
-                        {{ current_user.company.address }}
+
+                        {{ header_city or "" }}
+
+                        {% if header_city and header_state %},
+                        {% endif %}
+
+                        {{ header_state or "" }}
+
+                        {% if header_country %}
+                            {% if header_city or header_state %},
+                            {% endif %}
+                            {{ header_country }}
+                        {% endif %}
+
                     </div>
 
                 {% endif %}
 
                 <div>
 
-                    {% if current_user.company.phone %}
-
-                        {{ current_user.company.phone }}
-
+                    {% if header_phone %}
+                        {{ header_phone }}
                     {% endif %}
 
-                    {% if current_user.company.phone and current_user.company.email %}
-
+                    {% if header_phone and header_email %}
                         &nbsp; | &nbsp;
-
                     {% endif %}
 
-                    {% if current_user.company.email %}
-
-                        {{ current_user.company.email }}
-
+                    {% if header_email %}
+                        {{ header_email }}
                     {% endif %}
 
+                </div>
+
+                <div class="small text-secondary mt-1">
+                    {{ report_scope }}
                 </div>
 
                 <hr class="my-3">
@@ -895,105 +932,63 @@ Receivables Report
                 </h3>
 
                 <div>
-
                     Reporting Period:
-
-                    <strong>
-                        {{ start_date }} – {{ end_date }}
-                    </strong>
-
+                    <strong>{{ start_date }} – {{ end_date }}</strong>
                 </div>
 
             </div>
 
 
-            <!-- =================================================
-                 EXPORT SUMMARY
-            ================================================== -->
+            <!-- EXPORT SUMMARY -->
 
             <div class="row g-3 mb-4">
 
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Total Receivables
-                        </div>
-
+                        <div class="small text-secondary">Total Receivables</div>
                         <div class="fw-bold fs-5">
                             {{ format_currency(total_receivables) }}
                         </div>
-
                     </div>
-
                 </div>
 
-
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Amount Collected
-                        </div>
-
+                        <div class="small text-secondary">Amount Collected</div>
                         <div class="fw-bold fs-5">
                             {{ format_currency(total_paid) }}
                         </div>
-
                     </div>
-
                 </div>
 
-
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Overdue
-                        </div>
-
+                        <div class="small text-secondary">Overdue</div>
                         <div class="fw-bold fs-5">
                             {{ format_currency(overdue_amount) }}
                         </div>
-
                     </div>
-
                 </div>
 
-
                 <div class="col-3">
-
                     <div class="border rounded p-3">
-
-                        <div class="small text-secondary">
-                            Customers Owing
-                        </div>
-
+                        <div class="small text-secondary">Customers Owing</div>
                         <div class="fw-bold fs-5">
                             {{ customers_owing_count }}
                         </div>
-
                     </div>
-
                 </div>
 
             </div>
 
 
-            <!-- =================================================
-                 EXPORT CHARTS
-            ================================================== -->
+            <!-- EXPORT CHARTS -->
 
             <div class="mb-5">
 
                 <h4 class="fw-bold mb-3">
                     Receivables Analysis
                 </h4>
-
-                <!-- PAID VS OUTSTANDING -->
 
                 <div class="border rounded p-3 mb-4">
 
@@ -1008,9 +1003,6 @@ Receivables Report
                     >
 
                 </div>
-
-
-                <!-- CUSTOMER + AGING -->
 
                 <div class="row g-4">
 
@@ -1031,7 +1023,6 @@ Receivables Report
                         </div>
 
                     </div>
-
 
                     <div class="col-6">
 
@@ -1056,9 +1047,7 @@ Receivables Report
             </div>
 
 
-            <!-- =================================================
-                 CUSTOMER BREAKDOWN
-            ================================================== -->
+            <!-- CUSTOMER BREAKDOWN -->
 
             <div class="mb-5">
 
@@ -1069,23 +1058,11 @@ Receivables Report
                 <table class="table table-bordered table-sm align-middle">
 
                     <thead>
-
                         <tr>
-
-                            <th>
-                                Customer
-                            </th>
-
-                            <th>
-                                Outstanding Invoices
-                            </th>
-
-                            <th class="text-end">
-                                Outstanding Balance
-                            </th>
-
+                            <th>Customer</th>
+                            <th>Outstanding Invoices</th>
+                            <th class="text-end">Outstanding Balance</th>
                         </tr>
-
                     </thead>
 
                     <tbody>
@@ -1093,32 +1070,19 @@ Receivables Report
                         {% for row in customer_breakdown %}
 
                             <tr>
-
-                                <td>
-                                    {{ row.customer }}
-                                </td>
-
-                                <td>
-                                    {{ row.invoice_count }}
-                                </td>
-
+                                <td>{{ row.customer }}</td>
+                                <td>{{ row.invoice_count }}</td>
                                 <td class="text-end">
                                     {{ format_currency(row.total) }}
                                 </td>
-
                             </tr>
 
                         {% else %}
 
                             <tr>
-
-                                <td
-                                    colspan="3"
-                                    class="text-center py-3"
-                                >
+                                <td colspan="3" class="text-center py-3">
                                     No outstanding customer balances.
                                 </td>
-
                             </tr>
 
                         {% endfor %}
@@ -1130,19 +1094,11 @@ Receivables Report
                         <tfoot>
 
                             <tr class="fw-bold">
-
-                                <td>
-                                    Total
-                                </td>
-
-                                <td>
-                                    {{ outstanding_invoice_count }}
-                                </td>
-
+                                <td>Total</td>
+                                <td>{{ outstanding_invoice_count }}</td>
                                 <td class="text-end text-danger">
                                     {{ format_currency(total_receivables) }}
                                 </td>
-
                             </tr>
 
                         </tfoot>
@@ -1154,9 +1110,7 @@ Receivables Report
             </div>
 
 
-            <!-- =================================================
-                 DETAILED RECEIVABLE TRANSACTIONS
-            ================================================== -->
+            <!-- DETAILED RECEIVABLE TRANSACTIONS -->
 
             <div>
 
@@ -1171,35 +1125,13 @@ Receivables Report
                         <thead>
 
                             <tr>
-
-                                <th>
-                                    Date
-                                </th>
-
-                                <th>
-                                    Invoice
-                                </th>
-
-                                <th>
-                                    Customer
-                                </th>
-
-                                <th>
-                                    Invoice Total
-                                </th>
-
-                                <th>
-                                    Paid
-                                </th>
-
-                                <th>
-                                    Balance
-                                </th>
-
-                                <th>
-                                    Status
-                                </th>
-
+                                <th>Date</th>
+                                <th>Invoice</th>
+                                <th>Customer</th>
+                                <th class="text-end">Invoice Total</th>
+                                <th class="text-end">Paid</th>
+                                <th class="text-end">Balance</th>
+                                <th>Status</th>
                             </tr>
 
                         </thead>
@@ -1214,13 +1146,9 @@ Receivables Report
                                         {{ row.date.strftime("%d %b %Y") }}
                                     </td>
 
-                                    <td>
-                                        {{ row.invoice }}
-                                    </td>
+                                    <td>{{ row.invoice }}</td>
 
-                                    <td>
-                                        {{ row.customer }}
-                                    </td>
+                                    <td>{{ row.customer }}</td>
 
                                     <td class="text-end">
                                         {{ format_currency(row.total) }}
@@ -1234,24 +1162,17 @@ Receivables Report
                                         {{ format_currency(row.balance) }}
                                     </td>
 
-                                    <td>
-                                        {{ row.status }}
-                                    </td>
+                                    <td>{{ row.status }}</td>
 
                                 </tr>
 
                             {% else %}
 
                                 <tr>
-
-                                    <td
-                                        colspan="7"
-                                        class="text-center py-4"
-                                    >
+                                    <td colspan="7" class="text-center py-4">
                                         No sales transactions found
                                         for the selected period.
                                     </td>
-
                                 </tr>
 
                             {% endfor %}
@@ -1264,10 +1185,7 @@ Receivables Report
 
                                 <tr class="fw-bold">
 
-                                    <td
-                                        colspan="3"
-                                        class="text-end"
-                                    >
+                                    <td colspan="3" class="text-end">
                                         Total
                                     </td>
 
@@ -1298,9 +1216,7 @@ Receivables Report
             </div>
 
 
-            <!-- =================================================
-                 AGING SUMMARY
-            ================================================== -->
+            <!-- AGING SUMMARY -->
 
             <div class="mt-5">
 
@@ -1311,81 +1227,47 @@ Receivables Report
                 <table class="table table-bordered table-sm">
 
                     <thead>
-
                         <tr>
-
-                            <th>
-                                Age
-                            </th>
-
-                            <th class="text-end">
-                                Outstanding Amount
-                            </th>
-
+                            <th>Age</th>
+                            <th class="text-end">Outstanding Amount</th>
                         </tr>
-
                     </thead>
 
                     <tbody>
 
                         <tr>
-
-                            <td>
-                                0–30 Days
-                            </td>
-
+                            <td>0–30 Days</td>
                             <td class="text-end">
                                 {{ format_currency(aging_0_30) }}
                             </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-                                31–60 Days
-                            </td>
-
+                            <td>31–60 Days</td>
                             <td class="text-end">
                                 {{ format_currency(aging_31_60) }}
                             </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-                                61–90 Days
-                            </td>
-
+                            <td>61–90 Days</td>
                             <td class="text-end">
                                 {{ format_currency(aging_61_90) }}
                             </td>
-
                         </tr>
 
                         <tr>
-
-                            <td>
-                                91+ Days
-                            </td>
-
+                            <td>91+ Days</td>
                             <td class="text-end">
                                 {{ format_currency(aging_91_plus) }}
                             </td>
-
                         </tr>
 
                         <tr class="fw-bold">
-
-                            <td>
-                                Total
-                            </td>
-
+                            <td>Total</td>
                             <td class="text-end">
                                 {{ format_currency(total_receivables) }}
                             </td>
-
                         </tr>
 
                     </tbody>
@@ -1395,9 +1277,7 @@ Receivables Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT NOTE
-            ================================================== -->
+            <!-- EXPORT NOTE -->
 
             <div class="border-top mt-4 pt-3">
 
@@ -1421,9 +1301,7 @@ Receivables Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT FOOTER
-            ================================================== -->
+            <!-- EXPORT FOOTER -->
 
             <div class="mt-5 pt-3 border-top">
 
@@ -1457,8 +1335,9 @@ Receivables Report
 
                 <div class="text-center small text-secondary mt-4">
 
-                    {{ current_user.company.name }}
+                    {{ header_name }}
                     · Receivables Report
+                    · {{ report_scope }}
 
                 </div>
 
@@ -1473,7 +1352,7 @@ Receivables Report
 
 <!-- =========================================================
      COMPANY CURRENCY SETTINGS
-========================================================== -->
+========================================================= -->
 
 <script>
 
@@ -1512,38 +1391,28 @@ function formatMoney(value) {
 
     const decimalPlaces =
         Number.isInteger(
-            Number(
-                COMPANY_SETTINGS.decimalPlaces
-            )
+            Number(COMPANY_SETTINGS.decimalPlaces)
         )
-            ? Number(
-                COMPANY_SETTINGS.decimalPlaces
-            )
+            ? Number(COMPANY_SETTINGS.decimalPlaces)
             : 2;
 
     const formatted =
         numericValue.toLocaleString(
             undefined,
             {
-                minimumFractionDigits:
-                    decimalPlaces,
-
-                maximumFractionDigits:
-                    decimalPlaces
+                minimumFractionDigits: decimalPlaces,
+                maximumFractionDigits: decimalPlaces
             }
         );
 
     if (
-        COMPANY_SETTINGS.currencyPosition ===
-        "after"
+        COMPANY_SETTINGS.currencyPosition === "after"
     ) {
-
         return (
             formatted +
             " " +
             COMPANY_SETTINGS.currencySymbol
         );
-
     }
 
     return (
@@ -1557,7 +1426,7 @@ function formatMoney(value) {
 
 <!-- =========================================================
      CHART.JS
-========================================================== -->
+========================================================= -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -1568,7 +1437,6 @@ document.addEventListener(
     "DOMContentLoaded",
     function () {
 
-
         /* =====================================================
            DATA FROM FLASK
         ====================================================== */
@@ -1576,17 +1444,24 @@ document.addEventListener(
         const paymentStatusData =
             {{ payment_status_chart | tojson }};
 
-
         const customerData =
             {{ customer_chart | tojson }};
-
 
         const agingData =
             {{ aging_chart | tojson }};
 
 
         /* =====================================================
-           PAID VS OUTSTANDING CHART
+           CHART INSTANCES
+        ====================================================== */
+
+        let paymentStatusChart = null;
+        let customerChart = null;
+        let agingChart = null;
+
+
+        /* =====================================================
+           PAID VS OUTSTANDING
         ====================================================== */
 
         const paymentStatusCanvas =
@@ -1594,10 +1469,9 @@ document.addEventListener(
                 "paymentStatusChart"
             );
 
-
         if (paymentStatusCanvas) {
 
-            const paymentStatusChart =
+            paymentStatusChart =
                 new Chart(
                     paymentStatusCanvas,
                     {
@@ -1623,17 +1497,11 @@ document.addEventListener(
                                         paymentStatusData.map(
                                             item => {
 
-                                                if (
-                                                    item.status ===
-                                                    "Paid"
-                                                ) {
+                                                if (item.status === "Paid") {
                                                     return "#198754";
                                                 }
 
-                                                if (
-                                                    item.status ===
-                                                    "Outstanding"
-                                                ) {
+                                                if (item.status === "Outstanding") {
                                                     return "#dc3545";
                                                 }
 
@@ -1653,35 +1521,27 @@ document.addEventListener(
                         options: {
 
                             responsive: true,
-
                             maintainAspectRatio: false,
 
                             plugins: {
 
                                 legend: {
-
                                     position: "bottom"
-
                                 },
 
                                 tooltip: {
 
                                     callbacks: {
 
-                                        label:
-                                            function (
-                                                context
-                                            ) {
+                                        label: function (context) {
 
-                                                return (
-                                                    context.label +
-                                                    ": " +
-                                                    formatMoney(
-                                                        context.raw
-                                                    )
-                                                );
+                                            return (
+                                                context.label +
+                                                ": " +
+                                                formatMoney(context.raw)
+                                            );
 
-                                            }
+                                        }
 
                                     }
 
@@ -1694,118 +1554,96 @@ document.addEventListener(
                     }
                 );
 
-
-            /* =================================================
-               RECEIVABLES BY CUSTOMER
-            ================================================== */
-
-            const customerCanvas =
-                document.getElementById(
-                    "customerChart"
-                );
+        }
 
 
-            if (customerCanvas) {
+        /* =====================================================
+           RECEIVABLES BY CUSTOMER
+        ====================================================== */
 
-                const customerChart =
-                    new Chart(
-                        customerCanvas,
-                        {
-                            type: "bar",
+        const customerCanvas =
+            document.getElementById(
+                "customerChart"
+            );
 
-                            data: {
+        if (customerCanvas) {
 
-                                labels:
-                                    customerData.map(
-                                        item => item.customer
-                                    ),
+            customerChart =
+                new Chart(
+                    customerCanvas,
+                    {
+                        type: "bar",
 
-                                datasets: [
+                        data: {
 
-                                    {
+                            labels:
+                                customerData.map(
+                                    item => item.customer
+                                ),
 
-                                        label:
-                                            "Outstanding",
+                            datasets: [
 
-                                        data:
-                                            customerData.map(
-                                                item => item.total
-                                            ),
+                                {
 
-                                        backgroundColor:
-                                            "#dd3c4c",
+                                    label: "Outstanding",
 
-                                        borderColor:
-                                            "#fd7e14",
+                                    data:
+                                        customerData.map(
+                                            item => item.total
+                                        ),
 
-                                        borderWidth:
-                                            0.5
+                                    backgroundColor: "#dd3c4c",
+                                    borderColor: "#fd7e14",
+                                    borderWidth: 0.5
 
-                                    }
+                                }
 
-                                ]
+                            ]
 
-                            },
+                        },
 
-                            options: {
+                        options: {
 
-                                indexAxis: "y",
+                            indexAxis: "y",
 
-                                responsive: true,
+                            responsive: true,
+                            maintainAspectRatio: false,
 
-                                maintainAspectRatio: false,
+                            plugins: {
 
-                                plugins: {
+                                legend: {
+                                    display: false
+                                },
 
-                                    legend: {
+                                tooltip: {
 
-                                        display: false
+                                    callbacks: {
 
-                                    },
+                                        label: function (context) {
 
-                                    tooltip: {
-
-                                        callbacks: {
-
-                                            label:
-                                                function (
-                                                    context
-                                                ) {
-
-                                                    return (
-                                                        "Outstanding: " +
-                                                        formatMoney(
-                                                            context.raw
-                                                        )
-                                                    );
-
-                                                }
+                                            return (
+                                                "Outstanding: " +
+                                                formatMoney(context.raw)
+                                            );
 
                                         }
 
                                     }
 
-                                },
+                                }
 
-                                scales: {
+                            },
 
-                                    x: {
+                            scales: {
 
-                                        beginAtZero: true,
+                                x: {
 
-                                        ticks: {
+                                    beginAtZero: true,
 
-                                            callback:
-                                                function (
-                                                    value
-                                                ) {
+                                    ticks: {
 
-                                                    return formatMoney(
-                                                        value
-                                                    );
-
-                                                }
-
+                                        callback: function (value) {
+                                            return formatMoney(value);
                                         }
 
                                     }
@@ -1815,148 +1653,102 @@ document.addEventListener(
                             }
 
                         }
-                    );
 
-                /* =================================================
-                   RECEIVABLES AGING
-                ================================================== */
+                    }
+                );
 
-                const agingCanvas =
-                    document.getElementById(
-                        "agingChart"
-                    );
+        }
 
 
-                if (agingCanvas) {
+        /* =====================================================
+           RECEIVABLES AGING
+        ====================================================== */
 
-                    const agingChart =
-                        new Chart(
-                            agingCanvas,
-                            {
-                                type: "bar",
+        const agingCanvas =
+            document.getElementById(
+                "agingChart"
+            );
 
-                                data: {
+        if (agingCanvas) {
 
-                                    labels:
+            agingChart =
+                new Chart(
+                    agingCanvas,
+                    {
+                        type: "bar",
+
+                        data: {
+
+                            labels:
+                                agingData.map(
+                                    item => item.label
+                                ),
+
+                            datasets: [
+
+                                {
+
+                                    label: "Outstanding",
+
+                                    data:
                                         agingData.map(
-                                            item => item.label
+                                            item => item.total
                                         ),
 
-                                    datasets: [
+                                    backgroundColor:
+                                        agingData.map(
+                                            item => {
 
-                                        {
+                                                if (item.label === "0–30 Days") {
+                                                    return "#f4bec3";
+                                                }
 
-                                            label:
-                                                "Outstanding",
+                                                if (item.label === "31–60 Days") {
+                                                    return "#f0a8af";
+                                                }
 
-                                            data:
-                                                agingData.map(
-                                                    item => item.total
-                                                ),
+                                                if (item.label === "61–90 Days") {
+                                                    return "#e87d88";
+                                                }
 
-                                            backgroundColor:
-                                                agingData.map(
-                                                    item => {
+                                                if (item.label === "91+ Days") {
+                                                    return "#e05260";
+                                                }
 
-                                                        if (
-                                                            item.label ===
-                                                            "0–30 Days"
-                                                        ) {
-                                                            return "#f4bec3";
-                                                        }
+                                                return "#6c757d";
 
-                                                        if (
-                                                            item.label ===
-                                                            "31–60 Days"
-                                                        ) {
-                                                            return "#f0a8af";
-                                                        }
+                                            }
+                                        ),
 
-                                                        if (
-                                                            item.label ===
-                                                            "61–90 Days"
-                                                        ) {
-                                                            return "#e87d88";
-                                                        }
+                                    borderWidth: 0
 
-                                                        if (
-                                                            item.label ===
-                                                            "91+ Days"
-                                                        ) {
-                                                            return "#e05260";
-                                                        }
+                                }
 
-                                                        return "#6c757d";
+                            ]
 
-                                                    }
-                                                ),
+                        },
 
-                                            borderWidth: 0
+                        options: {
 
-                                        }
+                            responsive: true,
+                            maintainAspectRatio: false,
 
-                                    ]
+                            plugins: {
 
+                                legend: {
+                                    display: false
                                 },
 
-                                options: {
+                                tooltip: {
 
-                                    responsive: true,
+                                    callbacks: {
 
-                                    maintainAspectRatio: false,
+                                        label: function (context) {
 
-                                    plugins: {
-
-                                        legend: {
-
-                                            display: false
-
-                                        },
-
-                                        tooltip: {
-
-                                            callbacks: {
-
-                                                label:
-                                                    function (
-                                                        context
-                                                    ) {
-
-                                                        return (
-                                                            "Outstanding: " +
-                                                            formatMoney(
-                                                                context.raw
-                                                            )
-                                                        );
-
-                                                    }
-
-                                            }
-
-                                        }
-
-                                    },
-
-                                    scales: {
-
-                                        y: {
-
-                                            beginAtZero: true,
-
-                                            ticks: {
-
-                                                callback:
-                                                    function (
-                                                        value
-                                                    ) {
-
-                                                        return formatMoney(
-                                                            value
-                                                        );
-
-                                                    }
-
-                                            }
+                                            return (
+                                                "Outstanding: " +
+                                                formatMoney(context.raw)
+                                            );
 
                                         }
 
@@ -1964,50 +1756,102 @@ document.addEventListener(
 
                                 }
 
+                            },
+
+                            scales: {
+
+                                y: {
+
+                                    beginAtZero: true,
+
+                                    ticks: {
+
+                                        callback: function (value) {
+                                            return formatMoney(value);
+                                        }
+
+                                    }
+
+                                }
+
                             }
+
+                        }
+
+                    }
+                );
+
+        }
+
+
+        /* =====================================================
+           PREPARE EXPORT CHARTS
+
+           Each chart is exported independently.
+           Missing chart instances are safely skipped.
+        ====================================================== */
+
+        window.prepareReceivablesExport =
+            function () {
+
+                const paymentExport =
+                    document.getElementById(
+                        "exportPaymentStatus"
+                    );
+
+                const customerExport =
+                    document.getElementById(
+                        "exportCustomerChart"
+                    );
+
+                const agingExport =
+                    document.getElementById(
+                        "exportAgingChart"
+                    );
+
+
+                if (
+                    paymentStatusChart &&
+                    paymentExport
+                ) {
+
+                    paymentExport.src =
+                        paymentStatusChart.toBase64Image(
+                            "image/png",
+                            1
                         );
-
-
-                    /* =============================================
-                       PREPARE EXPORT CHARTS
-                    ============================================== */
-
-                    window.prepareReceivablesExport =
-                        function () {
-
-                            document.getElementById(
-                                "exportPaymentStatus"
-                            ).src =
-                                paymentStatusChart.toBase64Image(
-                                    "image/png",
-                                    1
-                                );
-
-
-                            document.getElementById(
-                                "exportCustomerChart"
-                            ).src =
-                                customerChart.toBase64Image(
-                                    "image/png",
-                                    1
-                                );
-
-
-                            document.getElementById(
-                                "exportAgingChart"
-                            ).src =
-                                agingChart.toBase64Image(
-                                    "image/png",
-                                    1
-                                );
-
-                        };
 
                 }
 
-            }
 
-        }
+                if (
+                    customerChart &&
+                    customerExport
+                ) {
+
+                    customerExport.src =
+                        customerChart.toBase64Image(
+                            "image/png",
+                            1
+                        );
+
+                }
+
+
+                if (
+                    agingChart &&
+                    agingExport
+                ) {
+
+                    agingExport.src =
+                        agingChart.toBase64Image(
+                            "image/png",
+                            1
+                        );
+
+                }
+
+            };
 
 
         /* =====================================================
@@ -2019,27 +1863,20 @@ document.addEventListener(
                 "start_date"
             );
 
-
         const endDate =
             document.getElementById(
                 "end_date"
             );
 
 
-        if (
-            startDate &&
-            endDate
-        ) {
+        if (startDate && endDate) {
 
             startDate.addEventListener(
                 "change",
                 function () {
 
                     if (this.value) {
-
-                        endDate.min =
-                            this.value;
-
+                        endDate.min = this.value;
                     }
 
                 }
@@ -2051,10 +1888,7 @@ document.addEventListener(
                 function () {
 
                     if (this.value) {
-
-                        startDate.max =
-                            this.value;
-
+                        startDate.max = this.value;
                     }
 
                 }
@@ -2073,8 +1907,7 @@ document.addEventListener(
 function printReceivablesReport() {
 
     if (
-        typeof window.prepareReceivablesExport ===
-        "function"
+        typeof window.prepareReceivablesExport === "function"
     ) {
 
         window.prepareReceivablesExport();
@@ -2089,9 +1922,7 @@ function printReceivablesReport() {
 
 
     if (!exportSection) {
-
         return;
-
     }
 
 

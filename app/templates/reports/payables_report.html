@@ -6,6 +6,27 @@ Payables Report
 
 {% block content %}
 
+{# =========================================================
+   ACTIVE COMPANY AND REPORT SCOPE
+   ========================================================= #}
+
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% if report_branch %}
+    {% set report_name = report_branch.name %}
+    {% set report_address = report_branch.address %}
+    {% set report_phone = report_branch.phone %}
+    {% set report_email = report_branch.email %}
+    {% set report_scope = "Branch View — " ~ report_branch.name %}
+{% else %}
+    {% set report_name = report_company.name %}
+    {% set report_address = report_company.address %}
+    {% set report_phone = report_company.phone %}
+    {% set report_email = report_company.email %}
+    {% set report_scope = "Company-Wide View" %}
+{% endif %}
+
 <div class="container-fluid py-4">
 
     <!-- =====================================================
@@ -78,37 +99,39 @@ Payables Report
         <div class="text-center">
 
             <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
+                {{ report_name }}
             </h1>
 
-            {% if current_user.company.address %}
-
-                <div>
-                    {{ current_user.company.address }}
+            {% if report_branch %}
+                <div class="small mb-1">
+                    {{ report_company.name }}
                 </div>
+            {% endif %}
 
+            {% if report_address %}
+                <div>
+                    {{ report_address }}
+                </div>
             {% endif %}
 
             <div>
 
-                {% if current_user.company.phone %}
-
-                    {{ current_user.company.phone }}
-
+                {% if report_phone %}
+                    {{ report_phone }}
                 {% endif %}
 
-                {% if current_user.company.phone and current_user.company.email %}
-
+                {% if report_phone and report_email %}
                     &nbsp; | &nbsp;
-
                 {% endif %}
 
-                {% if current_user.company.email %}
-
-                    {{ current_user.company.email }}
-
+                {% if report_email %}
+                    {{ report_email }}
                 {% endif %}
 
+            </div>
+
+            <div class="small mt-1">
+                {{ report_scope }}
             </div>
 
             <hr class="my-3">
@@ -228,6 +251,10 @@ Payables Report
 
                 <div class="small">
                     {{ start_date }} to {{ end_date }}
+                </div>
+
+                <div class="small mt-1">
+                    {{ report_scope }}
                 </div>
 
             </div>
@@ -800,37 +827,39 @@ Payables Report
             <div class="text-center mb-4">
 
                 <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
+                    {{ report_name }}
                 </h2>
 
-                {% if current_user.company.address %}
-
-                    <div>
-                        {{ current_user.company.address }}
+                {% if report_branch %}
+                    <div class="small mb-1">
+                        {{ report_company.name }}
                     </div>
+                {% endif %}
 
+                {% if report_address %}
+                    <div>
+                        {{ report_address }}
+                    </div>
                 {% endif %}
 
                 <div>
 
-                    {% if current_user.company.phone %}
-
-                        {{ current_user.company.phone }}
-
+                    {% if report_phone %}
+                        {{ report_phone }}
                     {% endif %}
 
-                    {% if current_user.company.phone and current_user.company.email %}
-
+                    {% if report_phone and report_email %}
                         &nbsp; | &nbsp;
-
                     {% endif %}
 
-                    {% if current_user.company.email %}
-
-                        {{ current_user.company.email }}
-
+                    {% if report_email %}
+                        {{ report_email }}
                     {% endif %}
 
+                </div>
+
+                <div class="small mt-1">
+                    {{ report_scope }}
                 </div>
 
                 <hr class="my-3">
@@ -1406,7 +1435,8 @@ Payables Report
 
                 <div class="text-center small text-secondary mt-4">
 
-                    {{ current_user.company.name }}
+                    {{ report_name }}
+                    · {{ report_scope }}
                     · Payables Report
 
                 </div>

@@ -6,6 +6,43 @@ Cash Deposit Report
 
 {% block content %}
 
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+
+{% set report_name = report_company.name if report_company else '' %}
+
+{% set report_address = (
+    report_branch.address or report_company.address
+    if report_branch and report_company
+    else report_branch.address
+    if report_branch
+    else report_company.address
+    if report_company
+    else ''
+) %}
+
+{% set report_phone = (
+    report_branch.phone or report_company.phone
+    if report_branch and report_company
+    else report_branch.phone
+    if report_branch
+    else report_company.phone
+    if report_company
+    else ''
+) %}
+
+{% set report_email = (
+    report_branch.email or report_company.email
+    if report_branch and report_company
+    else report_branch.email
+    if report_branch
+    else report_company.email
+    if report_company
+    else ''
+) %}
+
+{% set report_scope = 'Company-Wide View' if company_wide else 'Branch View · ' ~ (report_branch.name if report_branch else 'No Branch Selected') %}
+
 <div class="container-fluid py-4">
 
     <!-- =====================================================
@@ -36,7 +73,7 @@ Cash Deposit Report
                         <p class="text-secondary mb-0">
                             Cash received, cash expenses and bank deposits
                         </p>
-
+                        
                     </div>
 
                 </div>
@@ -78,31 +115,35 @@ Cash Deposit Report
         <div class="text-center">
 
             <h1 class="fw-bold mb-1">
-                {{ current_user.company.name }}
+                {{ report_name }}
             </h1>
 
-            {% if current_user.company.address %}
+            {% if report_address %}
 
                 <div>
-                    {{ current_user.company.address }}
+                    {{ report_address }}
                 </div>
 
             {% endif %}
 
             <div>
 
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
+                {% if report_phone %}
+                    {{ report_phone }}
                 {% endif %}
 
-                {% if current_user.company.phone and current_user.company.email %}
+                {% if report_phone and report_email %}
                     &nbsp; | &nbsp;
                 {% endif %}
 
-                {% if current_user.company.email %}
-                    {{ current_user.company.email }}
+                {% if report_email %}
+                    {{ report_email }}
                 {% endif %}
 
+            </div>
+
+            <div class="small mt-1">
+                {{ report_scope }}
             </div>
 
             <hr class="my-3">
@@ -231,6 +272,10 @@ Cash Deposit Report
                     {{ start_date }} to {{ end_date }}
                 </div>
 
+                <div class="small mt-1">
+                    {{ report_scope }}
+                </div>
+
             </div>
 
         </div>
@@ -244,9 +289,7 @@ Cash Deposit Report
 
     <div class="row g-3 mb-4">
 
-        <!-- =================================================
-             CASH RECEIVED
-        ================================================== -->
+        <!-- CASH RECEIVED -->
 
         <div class="col-12 col-sm-6 col-xl-3">
 
@@ -263,9 +306,7 @@ Cash Deposit Report
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
                                 {{ format_currency(total_cash_received) }}
-
                             </div>
 
                             <div class="stats-card-meta text-primary">
@@ -289,9 +330,7 @@ Cash Deposit Report
         </div>
 
 
-        <!-- =================================================
-             CASH EXPENSES
-        ================================================== -->
+        <!-- CASH EXPENSES -->
 
         <div class="col-12 col-sm-6 col-xl-3">
 
@@ -308,9 +347,7 @@ Cash Deposit Report
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
                                 {{ format_currency(total_cash_expenses) }}
-
                             </div>
 
                             <div class="stats-card-meta text-danger">
@@ -334,9 +371,7 @@ Cash Deposit Report
         </div>
 
 
-        <!-- =================================================
-             TOTAL DEPOSITED
-        ================================================== -->
+        <!-- TOTAL DEPOSITED -->
 
         <div class="col-12 col-sm-6 col-xl-3">
 
@@ -353,9 +388,7 @@ Cash Deposit Report
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
                                 {{ format_currency(total_cash_deposited) }}
-
                             </div>
 
                             <div class="stats-card-meta text-success">
@@ -379,9 +412,7 @@ Cash Deposit Report
         </div>
 
 
-        <!-- =================================================
-             CASH AVAILABLE
-        ================================================== -->
+        <!-- CASH AVAILABLE -->
 
         <div class="col-12 col-sm-6 col-xl-3">
 
@@ -398,9 +429,7 @@ Cash Deposit Report
                             </div>
 
                             <div class="stats-card-value responsive-money">
-
                                 {{ format_currency(cash_available) }}
-
                             </div>
 
                             <div class="stats-card-meta text-warning">
@@ -457,9 +486,7 @@ Cash Deposit Report
                     </div>
 
                     <div class="fw-bold fs-4">
-
                         {{ format_currency(net_cash_before_deposits) }}
-
                     </div>
 
                 </div>
@@ -531,9 +558,7 @@ Cash Deposit Report
                 </div>
 
                 <div class="fw-bold">
-
                     {{ "{:,.2f}".format(deposit_percentage) }}%
-
                 </div>
 
             </div>
@@ -547,7 +572,7 @@ Cash Deposit Report
                 <div
                     class="progress-bar bg-success"
                     role="progressbar"
-                    style="width: {{ deposit_percentage if deposit_percentage <= 100 else 100 }}%;"
+                    style="width: {{ [[deposit_percentage, 0]|max, 100]|min }}%;"
                     aria-valuenow="{{ deposit_percentage }}"
                     aria-valuemin="0"
                     aria-valuemax="100"
@@ -566,9 +591,7 @@ Cash Deposit Report
 
     <div class="row g-4 mb-4">
 
-        <!-- =================================================
-             DAILY DEPOSIT TREND
-        ================================================== -->
+        <!-- DAILY DEPOSIT TREND -->
 
         <div class="col-12 col-xl-8">
 
@@ -604,9 +627,7 @@ Cash Deposit Report
         </div>
 
 
-        <!-- =================================================
-             BANK BREAKDOWN
-        ================================================== -->
+        <!-- BANK BREAKDOWN -->
 
         <div class="col-12 col-xl-4">
 
@@ -725,9 +746,7 @@ Cash Deposit Report
 
 
                                 <td class="text-end fw-semibold text-dark">
-
                                     {{ format_currency(row.total) }}
-
                                 </td>
 
 
@@ -789,9 +808,7 @@ Cash Deposit Report
                                 </td>
 
                                 <td class="text-end text-success">
-
                                     {{ format_currency(total_cash_deposited) }}
-
                                 </td>
 
                                 <td class="text-end text-success">
@@ -861,38 +878,40 @@ Cash Deposit Report
 
         <div class="container-fluid">
 
-            <!-- =================================================
-                 EXPORT HEADER
-            ================================================== -->
+            <!-- EXPORT HEADER -->
 
             <div class="text-center mb-4">
 
                 <h2 class="fw-bold mb-1">
-                    {{ current_user.company.name }}
+                    {{ report_name }}
                 </h2>
 
-                {% if current_user.company.address %}
+                {% if report_address %}
 
                     <div>
-                        {{ current_user.company.address }}
+                        {{ report_address }}
                     </div>
 
                 {% endif %}
 
                 <div>
 
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
+                    {% if report_phone %}
+                        {{ report_phone }}
                     {% endif %}
 
-                    {% if current_user.company.phone and current_user.company.email %}
+                    {% if report_phone and report_email %}
                         &nbsp; | &nbsp;
                     {% endif %}
 
-                    {% if current_user.company.email %}
-                        {{ current_user.company.email }}
+                    {% if report_email %}
+                        {{ report_email }}
                     {% endif %}
 
+                </div>
+
+                <div class="small mt-1">
+                    {{ report_scope }}
                 </div>
 
                 <hr class="my-3">
@@ -914,13 +933,9 @@ Cash Deposit Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT SUMMARY
-            ================================================== -->
+            <!-- EXPORT SUMMARY -->
 
             <div class="row g-3 mb-4">
-
-                <!-- CASH RECEIVED -->
 
                 <div class="col-3">
 
@@ -939,8 +954,6 @@ Cash Deposit Report
                 </div>
 
 
-                <!-- CASH EXPENSES -->
-
                 <div class="col-3">
 
                     <div class="border rounded p-3">
@@ -958,8 +971,6 @@ Cash Deposit Report
                 </div>
 
 
-                <!-- TOTAL DEPOSITED -->
-
                 <div class="col-3">
 
                     <div class="border rounded p-3">
@@ -976,8 +987,6 @@ Cash Deposit Report
 
                 </div>
 
-
-                <!-- CASH AVAILABLE -->
 
                 <div class="col-3">
 
@@ -998,9 +1007,7 @@ Cash Deposit Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT CALCULATION
-            ================================================== -->
+            <!-- EXPORT CALCULATION -->
 
             <div class="border rounded p-3 mb-4">
 
@@ -1046,12 +1053,30 @@ Cash Deposit Report
 
                 </div>
 
+                <div class="mt-3 small">
+
+                    Net Cash Before Deposits:
+
+                    <strong>
+                        {{ format_currency(net_cash_before_deposits) }}
+                    </strong>
+
+                </div>
+
+                <div class="mt-1 small">
+
+                    Deposit Progress:
+
+                    <strong>
+                        {{ "{:,.2f}".format(deposit_percentage) }}%
+                    </strong>
+
+                </div>
+
             </div>
 
 
-            <!-- =================================================
-                 EXPORT CHARTS
-            ================================================== -->
+            <!-- EXPORT CHARTS -->
 
             <div class="mb-5">
 
@@ -1059,8 +1084,6 @@ Cash Deposit Report
                     Cash Deposit Analysis
                 </h4>
 
-
-                <!-- DAILY TREND -->
 
                 <div class="border rounded p-3 mb-4">
 
@@ -1076,8 +1099,6 @@ Cash Deposit Report
 
                 </div>
 
-
-                <!-- BANK BREAKDOWN -->
 
                 <div class="border rounded p-3">
 
@@ -1096,9 +1117,129 @@ Cash Deposit Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT TABLE
-            ================================================== -->
+            <!-- EXPORT BANK SUMMARY -->
+
+            <div class="mb-4">
+
+                <h4 class="fw-bold mb-3">
+                    Bank Deposit Summary
+                </h4>
+
+                <table class="table table-bordered table-sm align-middle">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Bank
+                            </th>
+
+                            <th class="text-center">
+                                Deposits
+                            </th>
+
+                            <th class="text-end">
+                                Amount
+                            </th>
+
+                            <th class="text-end">
+                                Percentage
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for row in bank_breakdown %}
+
+                            <tr>
+
+                                <td>
+                                    {{ row.bank }}
+                                </td>
+
+                                <td class="text-center">
+                                    {{ row.count }}
+                                </td>
+
+                                <td class="text-end">
+                                    {{ format_currency(row.total) }}
+                                </td>
+
+                                <td class="text-end">
+
+                                    {% if total_cash_deposited > 0 %}
+
+                                        {{ "{:,.2f}".format(
+                                            (row.total / total_cash_deposited * 100)
+                                        ) }}%
+
+                                    {% else %}
+
+                                        0.00%
+
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+
+                                <td
+                                    colspan="4"
+                                    class="text-center py-3"
+                                >
+                                    No bank deposits found for the selected period.
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+
+                    {% if bank_breakdown %}
+
+                        <tfoot>
+
+                            <tr class="fw-bold">
+
+                                <td>
+                                    Total
+                                </td>
+
+                                <td class="text-center">
+                                    {{ deposit_count }}
+                                </td>
+
+                                <td class="text-end">
+                                    {{ format_currency(total_cash_deposited) }}
+                                </td>
+
+                                <td class="text-end">
+                                    100.00%
+                                </td>
+
+                            </tr>
+
+                        </tfoot>
+
+                    {% endif %}
+
+                </table>
+
+            </div>
+
+
+            <!-- EXPORT TRANSACTIONS -->
 
             <div>
 
@@ -1158,7 +1299,7 @@ Cash Deposit Report
                                         {% else %}
 
                                             {{ row.date }}
-
+ 
                                         {% endif %}
 
                                     </td>
@@ -1170,9 +1311,7 @@ Cash Deposit Report
 
 
                                     <td class="fw-semibold">
-
                                         {{ format_currency(row.amount) }}
-
                                     </td>
 
 
@@ -1200,10 +1339,7 @@ Cash Deposit Report
                                         colspan="6"
                                         class="text-center py-4"
                                     >
-
-                                        No cash deposits found
-                                        for the selected period.
-
+                                        No cash deposits found for the selected period.
                                     </td>
 
                                 </tr>
@@ -1227,9 +1363,7 @@ Cash Deposit Report
                                     </td>
 
                                     <td>
-
                                         {{ format_currency(total_cash_deposited) }}
-
                                     </td>
 
                                     <td colspan="3"></td>
@@ -1247,9 +1381,7 @@ Cash Deposit Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT NOTE
-            ================================================== -->
+            <!-- EXPORT NOTE -->
 
             <div class="border-top mt-4 pt-3">
 
@@ -1272,9 +1404,7 @@ Cash Deposit Report
             </div>
 
 
-            <!-- =================================================
-                 EXPORT FOOTER
-            ================================================== -->
+            <!-- EXPORT FOOTER -->
 
             <div class="mt-5 pt-3 border-top">
 
@@ -1773,6 +1903,20 @@ document.addEventListener(
                         endDate.min =
                             this.value;
 
+                        if (
+                            endDate.value &&
+                            endDate.value < this.value
+                        ) {
+
+                            endDate.value =
+                                this.value;
+
+                        }
+
+                    } else {
+
+                        endDate.removeAttribute("min");
+
                     }
 
                 }
@@ -1787,6 +1931,20 @@ document.addEventListener(
 
                         startDate.max =
                             this.value;
+
+                        if (
+                            startDate.value &&
+                            startDate.value > this.value
+                        ) {
+
+                            startDate.value =
+                                this.value;
+
+                        }
+
+                    } else {
+
+                        startDate.removeAttribute("max");
 
                     }
 
@@ -1826,26 +1984,7 @@ document.addEventListener(
                 }
 
 
-                const originalBody =
-                    document.body.innerHTML;
-
-
-                const exportContent =
-                    exportSection.innerHTML;
-
-
-                document.body.innerHTML =
-                    exportContent;
-
-
                 window.print();
-
-
-                document.body.innerHTML =
-                    originalBody;
-
-
-                window.location.reload();
 
             };
 
@@ -1854,5 +1993,202 @@ document.addEventListener(
 );
 
 </script>
+
+
+<!-- =====================================================
+     PRINT STYLES
+====================================================== -->
+
+<style>
+
+@media print {
+
+    @page {
+
+        size: A4 portrait;
+
+        margin: 12mm;
+
+    }
+
+
+    html,
+    body {
+
+        background: #ffffff !important;
+
+        color: #000000 !important;
+
+        font-size: 10pt !important;
+
+    }
+
+
+    body * {
+
+        visibility: hidden !important;
+
+    }
+
+
+    #cashDepositExportSection,
+    #cashDepositExportSection * {
+
+        visibility: visible !important;
+
+    }
+
+
+    #cashDepositExportSection {
+
+        display: block !important;
+
+        position: absolute !important;
+
+        left: 0 !important;
+
+        top: 0 !important;
+
+        width: 100% !important;
+
+        padding: 0 !important;
+
+        margin: 0 !important;
+
+        background: #ffffff !important;
+
+        color: #000000 !important;
+
+    }
+
+
+    #cashDepositExportSection .container-fluid {
+
+        width: 100% !important;
+
+        max-width: 100% !important;
+
+        padding: 0 !important;
+
+        margin: 0 !important;
+
+    }
+
+
+    #cashDepositExportSection .text-secondary,
+    #cashDepositExportSection .text-muted {
+
+        color: #555555 !important;
+
+    }
+
+
+    #cashDepositExportSection .fw-bold,
+    #cashDepositExportSection .fw-semibold {
+
+        color: #000000 !important;
+
+    }
+
+
+    #cashDepositExportSection .table {
+
+        width: 100% !important;
+
+        border-collapse: collapse !important;
+
+        font-size: 9pt !important;
+
+    }
+
+
+    #cashDepositExportSection .table th,
+    #cashDepositExportSection .table td {
+
+        border: 1px solid #777777 !important;
+
+        padding: 6px !important;
+
+        color: #000000 !important;
+
+    }
+
+
+    #cashDepositExportSection thead {
+
+        display: table-header-group;
+
+    }
+
+
+    #cashDepositExportSection tr {
+
+        page-break-inside: avoid;
+
+    }
+
+
+    #cashDepositExportSection img {
+
+        max-width: 100% !important;
+
+        height: auto !important;
+
+    }
+
+
+    #cashDepositExportSection .border {
+
+        border: 1px solid #cccccc !important;
+
+    }
+
+
+    #cashDepositExportSection .row {
+
+        display: flex !important;
+
+        flex-wrap: wrap !important;
+
+    }
+
+
+    #cashDepositExportSection .col-3 {
+
+        width: 25% !important;
+
+    }
+
+
+    #cashDepositExportSection .col-6 {
+
+        width: 50% !important;
+
+    }
+
+
+    #cashDepositExportSection .mb-5 {
+
+        margin-bottom: 1.5rem !important;
+
+    }
+
+
+    #cashDepositExportSection .mt-5 {
+
+        margin-top: 1.5rem !important;
+
+    }
+
+
+    #cashDepositExportSection .table-responsive {
+
+        overflow: visible !important;
+
+    }
+
+}
+
+</style>
 
 {% endblock %}

@@ -1,1419 +1,1014 @@
+
 {% extends "base.html" %}
 
-{% block title %}
-Staff Report
-{% endblock %}
+{% block title %}Staff Attendance Report{% endblock %}
 
 {% block content %}
 
+{% set report_company = g.current_company %}
+{% set report_branch = current_branch if not company_wide else none %}
+{% set report_scope = "Company-Wide View" if company_wide else "Branch View" %}
+
+{% if report_branch %}
+    {% set report_scope = report_scope ~ " · " ~ report_branch.name %}
+{% endif %}
+
+{% set report_address = report_company.address if company_wide else (report_branch.address or report_company.address) %}
+{% set report_city = report_company.city if company_wide else (report_branch.city or report_company.city) %}
+{% set report_state = report_company.state if company_wide else (report_branch.state or report_company.state) %}
+{% set report_country = report_company.country if company_wide else (report_branch.country or report_company.country) %}
+{% set report_phone = report_company.phone if company_wide else (report_branch.phone or report_company.phone) %}
+{% set report_email = report_company.email if company_wide else (report_branch.email or report_company.email) %}
+
 <div class="container-fluid py-4">
 
-    <!-- =========================================================
-         SCREEN HEADER
-    ========================================================== -->
-
+    <!-- HEADER -->
     <div class="d-print-none">
-
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
             <div class="d-flex align-items-center gap-3">
-
-                <div
-                    class="d-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-3"
-                    style="width: 42px; height: 42px;"
-                >
-                    <i class="bi bi-people fs-5"></i>
+                <div class="d-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-3"
+                     style="width: 42px; height: 42px;">
+                    <i class="bi bi-people fs-3"></i>
                 </div>
 
                 <div>
-
-                    <h4 class="mb-1 fw-bold">
-                        Staff Report
-                    </h4>
-
+                    <h4 class="mb-1 fw-bold">Staff Attendance Report</h4>
                     <div class="text-muted small">
-                        Staff activity, sales and transaction analysis
+                        Staff attendance, punctuality and working-hours analysis
                     </div>
-
                 </div>
-
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-
-                <a
-                    href="{{ url_for('reports.report_dashboard') }}"
-                    class="btn btn-light border rounded-pill px-4"
-                >
-                    <i class="bi bi-arrow-left me-1"></i>
-                    Reports
+                <a href="{{ url_for('reports.report_dashboard') }}"
+                   class="btn btn-light border rounded-pill px-4">
+                    <i class="bi bi-arrow-left me-1"></i> Reports
                 </a>
 
-                <button
-                    type="button"
-                    class="btn btn-primary rounded-pill px-4"
-                    onclick="printStaffReport()"
-                >
-                    <i class="bi bi-printer me-1"></i>
-                    Export / Print
+                <button type="button"
+                        class="btn btn-primary rounded-pill px-4"
+                        onclick="printAttendanceReport()">
+                    <i class="bi bi-printer me-1"></i> Export / Print
                 </button>
-
             </div>
-
         </div>
-
     </div>
 
-
-    <!-- =========================================================
-         PRINT HEADER
-    ========================================================== -->
-
-    <div class="d-none d-print-block mb-4">
-
-        <div class="text-center">
-
-            <h2 class="fw-bold mb-1">
-                {{ current_user.company.name }}
-            </h2>
-
-            {% if current_user.company.address %}
-                <div>
-                    {{ current_user.company.address }}
-                </div>
-            {% endif %}
-
-            <div>
-
-                {% if current_user.company.phone %}
-                    {{ current_user.company.phone }}
-                {% endif %}
-
-                {% if current_user.company.email %}
-
-                    {% if current_user.company.phone %}
-                        &nbsp; | &nbsp;
-                    {% endif %}
-
-                    {{ current_user.company.email }}
-
-                {% endif %}
-
-            </div>
-
-            <hr>
-
-            <h4 class="fw-bold mb-1">
-                Staff Report
-            </h4>
-
-            <div>
-                Reporting period:
-                {{ start_date }} to {{ end_date }}
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =========================================================
-         DATE FILTER
-    ========================================================== -->
-
+    <!-- DATE FILTER -->
     <div class="card border-0 shadow-sm rounded-4 p-3 p-lg-4 mb-4 d-print-none">
-
-        <form
-            method="get"
-            action="{{ url_for('reports.staff_report') }}"
-        >
-
+        <form method="get" action="{{ url_for('reports.staff_report') }}">
             <div class="row g-3 align-items-end">
 
                 <div class="col-12 col-md-5 col-lg-4">
-
-                    <label class="form-label small fw-semibold">
-                        Start Date
-                    </label>
-
-                    <input
-                        type="date"
-                        name="start_date"
-                        value="{{ start_date }}"
-                        max="{{ end_date }}"
-                        class="form-control"
-                    >
-
+                    <label class="form-label small fw-semibold">Start Date</label>
+                    <input type="date"
+                           name="start_date"
+                           value="{{ start_date }}"
+                           max="{{ end_date }}"
+                           class="form-control">
                 </div>
 
                 <div class="col-12 col-md-5 col-lg-4">
-
-                    <label class="form-label small fw-semibold">
-                        End Date
-                    </label>
-
-                    <input
-                        type="date"
-                        name="end_date"
-                        value="{{ end_date }}"
-                        min="{{ start_date }}"
-                        class="form-control"
-                    >
-
+                    <label class="form-label small fw-semibold">End Date</label>
+                    <input type="date"
+                           name="end_date"
+                           value="{{ end_date }}"
+                           min="{{ start_date }}"
+                           class="form-control">
                 </div>
 
                 <div class="col-12 col-md-2">
-
-                    <button
-                        type="submit"
-                        class="btn btn-primary w-100 rounded-pill"
-                    >
-                        <i class="bi bi-funnel me-1"></i>
-                        Apply
+                    <button type="submit" class="btn btn-primary w-100 rounded-pill">
+                        <i class="bi bi-funnel me-1"></i> Apply
                     </button>
-
                 </div>
 
                 <div class="col-12 col-md-2">
-
-                    <a
-                        href="{{ url_for('reports.staff_report') }}"
-                        class="btn btn-outline-secondary w-100 rounded-pill"
-                    >
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>
-                        Reset
+                    <a href="{{ url_for('reports.staff_report') }}"
+                       class="btn btn-outline-secondary w-100 rounded-pill">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                     </a>
-
                 </div>
 
             </div>
-
         </form>
-
     </div>
 
-
-    <!-- =========================================================
-         REPORTING PERIOD
-    ========================================================== -->
-
-    <div class="alert alert-primary border-0 rounded-4 d-flex align-items-start gap-3 mb-4">
-
+    <!-- REPORTING PERIOD -->
+    <div class="alert alert-primary border-0 rounded-4 d-flex align-items-start gap-3 mb-4 d-print-none">
         <i class="bi bi-info-circle-fill fs-5"></i>
-
         <div>
-
-            <div class="fw-semibold">
-                Reporting Period
-            </div>
-
+            <div class="fw-semibold">Reporting Period</div>
             <div class="small mt-1">
-                Staff activity from
-                <strong>{{ start_date }}</strong>
-                to
-                <strong>{{ end_date }}</strong>.
+                Attendance from <strong>{{ start_date }}</strong>
+                to <strong>{{ end_date }}</strong>.
             </div>
-
+            <div class="small mt-1">{{ report_scope }}</div>
         </div>
-
     </div>
 
-
-    <!-- =========================================================
-         PRIMARY SUMMARY
-    ========================================================== -->
-
+    <!-- PRIMARY SUMMARY -->
     <div class="row g-4 mb-4">
 
-        <!-- STAFF -->
-
         <div class="col-12 col-sm-6 col-xl-3">
-
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
-
                         <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Total Staff
-                            </div>
-
-                            <div class="stats-card-value">
-                                {{ total_staff }}
-                            </div>
-
+                            <div class="stats-card-label">Total Staff</div>
+                            <div class="stats-card-value">{{ total_staff }}</div>
                             <div class="stats-card-meta text-muted">
-                                <span class="text-primary">
-                                    {{ active_staff_count }}
-                                </span>
-                                active
+                                {{ active_staff_count }} active staff
                             </div>
-
                         </div>
-
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
+                        <div class="d-print-none stats-card-icon bg-primary-subtle text-primary">
                             <i class="bi bi-people"></i>
                         </div>
-
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- SALES -->
-
         <div class="col-12 col-sm-6 col-xl-3">
-
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
-
                         <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Staff Sales
-                            </div>
-
-                            <div class="stats-card-value responsive-money">
-                                {{ format_currency(total_sales) }}
-                            </div>
-
-                            <div class="stats-card-meta text-muted">
-                                <span class="text-success">
-                                    {{ total_sales_count }}
-                                </span>
-                                sales
-                            </div>
-
+                            <div class="stats-card-label">Present</div>
+                            <div class="stats-card-value text-success">{{ present_count }}</div>
+                            <div class="stats-card-meta text-muted">Present attendance records</div>
                         </div>
-
-                        <div
-                            class="d-print-none stats-card-icon bg-success-subtle text-success"
-                        >
-                            <i class="bi bi-cart-check"></i>
+                        <div class="d-print-none stats-card-icon bg-success-subtle text-success">
+                            <i class="bi bi-check-circle"></i>
                         </div>
-
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- PAYMENTS -->
-
         <div class="col-12 col-sm-6 col-xl-3">
-
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
-
                         <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Sales Payments
-                            </div>
-
-                            <div class="stats-card-value responsive-money">
-                                {{ format_currency(total_payments) }}
-                            </div>
-
-                            <div class="stats-card-meta text-muted">
-                                <span class="text-info">
-                                    {{ total_payment_count }}
-                                </span>
-                                payment records
-                            </div>
-
+                            <div class="stats-card-label">Late</div>
+                            <div class="stats-card-value text-warning">{{ late_count }}</div>
+                            <div class="stats-card-meta text-muted">Late attendance records</div>
                         </div>
-
-                        <div
-                            class="d-print-none stats-card-icon bg-info-subtle text-info"
-                        >
-                            <i class="bi bi-credit-card"></i>
+                        <div class="d-print-none stats-card-icon bg-warning-subtle text-warning">
+                            <i class="bi bi-clock-history"></i>
                         </div>
-
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- TRANSACTIONS -->
-
         <div class="col-12 col-sm-6 col-xl-3">
-
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
                     <div class="stats-card-content">
-
                         <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Total Transactions
-                            </div>
-
-                            <div class="stats-card-value">
-                                {{ total_transactions }}
-                            </div>
-
-                            <div class="stats-card-meta text-muted">
-                                Sales, sales payments, and expenses
-                            </div>
-
+                            <div class="stats-card-label">Working Hours</div>
+                            <div class="stats-card-value">{{ "%.1f"|format(total_working_hours) }}</div>
+                            <div class="stats-card-meta text-muted">Recorded hours in this period</div>
                         </div>
-
-                        <div
-                            class="d-print-none stats-card-icon bg-primary-subtle text-primary"
-                        >
-                            <i class="bi bi-activity"></i>
+                        <div class="d-print-none stats-card-icon bg-info-subtle text-info">
+                            <i class="bi bi-hourglass-split"></i>
                         </div>
-
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
     </div>
 
-
-    <!-- =========================================================
-         SECONDARY SUMMARY
-    ========================================================== -->
-
+    <!-- SECONDARY SUMMARY -->
     <div class="row g-4 mb-4">
 
-        <!-- ACTIVE STAFF -->
-
-        <div class="col-12 col-md-4">
-
+        <div class="col-12 col-md-3">
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
-                    <div class="stats-card-content">
-
-                        <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Active Staff
-                            </div>
-
-                            <div class="stats-card-value text-success">
-                                {{ active_staff_count }}
-                            </div>
-
-                        </div>
-
-                    </div>
-
+                    <div class="stats-card-label">Recorded Absent</div>
+                    <div class="stats-card-value text-danger">{{ absent_count }}</div>
+                    <div class="stats-card-meta text-muted">Explicit absent records only</div>
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- INACTIVE STAFF -->
-
-        <div class="col-12 col-md-4">
-
+        <div class="col-12 col-md-3">
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
-                    <div class="stats-card-content">
-
-                        <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Inactive Staff
-                            </div>
-
-                            <div class="stats-card-value text-danger">
-                                {{ inactive_staff_count }}
-                            </div>
-
-                        </div>
-
-                    </div>
-
+                    <div class="stats-card-label">Incomplete</div>
+                    <div class="stats-card-value text-secondary">{{ incomplete_count }}</div>
+                    <div class="stats-card-meta text-muted">Attendance records requiring attention</div>
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- STAFF EXPENSES -->
-
-        <div class="col-12 col-md-4">
-
+        <div class="col-12 col-md-3">
             <div class="stats-card h-100">
-
                 <div class="stats-card-body">
-
-                    <div class="stats-card-content">
-
-                        <div class="stats-card-info">
-
-                            <div class="stats-card-label">
-                                Staff Expenses
-                            </div>
-
-                            <div class="stats-card-value responsive-money">
-                                {{ format_currency(total_expenses) }}
-                            </div>
-
-                            <div class="stats-card-meta text-muted">
-                                <span class="text-danger">
-                                    {{ total_expense_count }}
-                                </span>
-                                expense records
-                            </div>
-
-                        </div>
-
-                    </div>
-
+                    <div class="stats-card-label">Biometric Enrolled</div>
+                    <div class="stats-card-value text-success">{{ enrolled_staff_count }}</div>
+                    <div class="stats-card-meta text-muted">Staff with biometric enrollment</div>
                 </div>
-
             </div>
+        </div>
 
+        <div class="col-12 col-md-3">
+            <div class="stats-card h-100">
+                <div class="stats-card-body">
+                    <div class="stats-card-label">Pending Corrections</div>
+                    <div class="stats-card-value text-warning">{{ pending_correction_count }}</div>
+                    <div class="stats-card-meta text-muted">Awaiting administrator review</div>
+                </div>
+            </div>
         </div>
 
     </div>
 
-
-    <!-- =========================================================
-         CHARTS
-    ========================================================== -->
-
+    <!-- CHARTS -->
     <div class="row g-4 mb-4 d-print-none">
 
-        <!-- SALES PERFORMANCE -->
-
         <div class="col-12 col-lg-6">
-
             <div class="card border-0 shadow-sm rounded-4 h-100">
-
                 <div class="card-header bg-transparent border-0 p-4 pb-2">
-
-                    <h6 class="fw-bold mb-1">
-                        Staff Sales Performance
-                    </h6>
-
-                    <div class="small text-muted">
-                        Sales value recorded by staff
-                    </div>
-
+                    <h6 class="fw-bold mb-1">Attendance Status</h6>
+                    <div class="small text-muted">Distribution of recorded attendance statuses</div>
                 </div>
-
                 <div class="card-body p-4">
-
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
-                        <canvas id="staffSalesChart"></canvas>
+                    <div style="position: relative; height: 320px;">
+                        <canvas id="attendanceStatusChart"></canvas>
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
-
-        <!-- ACTIVITY -->
-
         <div class="col-12 col-lg-6">
-
             <div class="card border-0 shadow-sm rounded-4 h-100">
-
                 <div class="card-header bg-transparent border-0 p-4 pb-2">
-
-                    <h6 class="fw-bold mb-1">
-                        Staff Activity
-                    </h6>
-
-                    <div class="small text-muted">
-                        Number of transactions handled
-                    </div>
-
+                    <h6 class="fw-bold mb-1">Working Hours by Staff</h6>
+                    <div class="small text-muted">Total recorded working hours per employee</div>
                 </div>
-
                 <div class="card-body p-4">
-
-                    <div
-                        style="position: relative; height: 340px;"
-                    >
-                        <canvas id="staffActivityChart"></canvas>
+                    <div style="position: relative; height: 320px;">
+                        <canvas id="staffHoursChart"></canvas>
                     </div>
-
                 </div>
-
             </div>
-
         </div>
-
-
-        <!-- ROLES -->
 
         <div class="col-12">
-
             <div class="card border-0 shadow-sm rounded-4">
-
                 <div class="card-header bg-transparent border-0 p-4 pb-2">
-
-                    <h6 class="fw-bold mb-1">
-                        Staff by Role
-                    </h6>
-
-                    <div class="small text-muted">
-                        Current staff role distribution
-                    </div>
-
+                    <h6 class="fw-bold mb-1">Daily Attendance Trend</h6>
+                    <div class="small text-muted">Recorded attendance status across the selected period</div>
                 </div>
-
                 <div class="card-body p-4">
-
-                    <div
-                        style="position: relative; height: 320px;"
-                    >
-                        <canvas id="staffRoleChart"></canvas>
+                    <div style="position: relative; height: 320px;">
+                        <canvas id="dailyAttendanceChart"></canvas>
                     </div>
-
                 </div>
-
             </div>
-
         </div>
 
     </div>
 
+    <!-- STAFF BREAKDOWN -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 p-4">
+            <h5 class="fw-bold mb-1">Staff Attendance Breakdown</h5>
+            <div class="small text-muted">Attendance totals for each staff member in the selected period</div>
+        </div>
 
-    <!-- =========================================================
-         INFORMATION
-    ========================================================== -->
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Staff</th>
+                            <th>Employee No.</th>
+                            <th>Account</th>
+                            <th class="text-center">Present</th>
+                            <th class="text-center">Late</th>
+                            <th class="text-center">Absent</th>
+                            <th class="text-center">Incomplete</th>
+                            <th class="text-end">Hours</th>
+                            <th>Last Attendance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in staff_breakdown %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ row.username }}</div>
+                                <div class="small text-muted">{{ row.email or "—" }}</div>
+                            </td>
+                            <td class="text-primary">{{ row.employee_number or "—" }}</td>
+                            <td>
+                                {% if row.status == "active" %}
+                                    <span class="badge bg-success-subtle text-success">Active</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">Inactive</span>
+                                {% endif %}
+                                <div class="small text-muted mt-1">
+                                    {% if row.biometric_enrolled %}Biometric enrolled{% else %}Not enrolled{% endif %}
+                                </div>
+                            </td>
+                            <td class="text-center text-success">{{ row.present_count }}</td>
+                            <td class="text-center text-warning">{{ row.late_count }}</td>
+                            <td class="text-center text-danger">{{ row.absent_count }}</td>
+                            <td class="text-center text-secondary">{{ row.incomplete_count }}</td>
+                            <td class="text-end fw-semibold text-primary">{{ "%.2f"|format(row.total_hours) }}</td>
+                            <td>
+                                {% if row.last_attendance_date %}
+                                    <span class="text-info">{{ row.last_attendance_date }}</span>
+                                {% else %}
+                                   <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                No staff members found for this report scope.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
-    <div class="alert alert-secondary border-0 rounded-4 d-print-none mb-4">
+    <!-- DAILY SUMMARY -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 p-4">
+            <h5 class="fw-bold mb-1">Daily Attendance Summary</h5>
+            <div class="small text-muted">Daily totals based on attendance records</div>
+        </div>
 
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th class="text-center">Present</th>
+                            <th class="text-center">Late</th>
+                            <th class="text-center">Absent</th>
+                            <th class="text-center">Incomplete</th>
+                            <th class="text-end">Total Records</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for day in daily_attendance %}
+                        <tr>
+                            <td class="fw-semibold text-dark">{{ day.date }}</td>
+                            <td class="text-center text-success">{{ day.present }}</td>
+                            <td class="text-center text-warning">{{ day.late }}</td>
+                            <td class="text-center text-danger">{{ day.absent }}</td>
+                            <td class="text-center text-secondary">{{ day.incomplete }}</td>
+                            <td class="text-end text-dark">
+                                {{ day.present + day.late + day.absent + day.incomplete }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                No daily attendance records found.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ATTENDANCE RECORDS -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 p-4">
+            <h5 class="fw-bold mb-1">Detailed Attendance Records</h5>
+            <div class="small text-muted">Individual clock-in and clock-out records</div>
+        </div>
+
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Staff</th>
+                            <th>Branch</th>
+                            <th>Shift</th>
+                            <th>Clock In</th>
+                            <th>Clock Out</th>
+                            <th>Duration</th>
+                            <th>Status</th>
+                            <th>Verification</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for record in attendance_records %}
+                        <tr>
+                            <!-- Date -->
+                            <td class="text-dark">
+                                {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "—" }}
+                            </td>
+
+                            <!-- Staff -->
+                            <td class="text-dark">
+                                {{ record.user.username if record.user else "—" }}
+                            </td>
+
+                            <!-- Branch -->
+                            <td>
+                                <span class="badge text-bg-secondary">
+                                    {{ record.branch.name if record.branch else "—" }}
+                                </span>
+                            </td>
+
+                            <!-- Shift -->
+                            <td class="text-dark">
+                                {{ record.shift.name if record.shift else "—" }}
+                            </td>
+
+                            <!-- Clock In -->
+                            <td class="text-primary">
+                                {{ record.clock_in_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_in_at else "—" }}
+                            </td>
+
+                            <!-- Clock Out -->
+                            <td class="text-success">
+                                {{ record.clock_out_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_out_at else "—" }}
+                            </td>
+
+                            <!-- Duration -->
+                            <td>
+                                {% if record.total_minutes is not none %}
+                                    <span class="text-danger">
+                                        {{ record.total_minutes // 60 }}h
+                                        {{ record.total_minutes % 60 }}m
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Status -->
+                            <td>
+                                {% if record.status == "present" %}
+                                    <span class="badge bg-success-subtle text-success">
+                                        Present
+                                    </span>
+                                {% elif record.status == "late" %}
+                                    <span class="badge bg-warning-subtle text-warning">
+                                        Late
+                                    </span>
+                                {% elif record.status == "absent" %}
+                                    <span class="badge bg-danger-subtle text-danger">
+                                        Absent
+                                    </span>
+                                {% elif record.status == "incomplete" %}
+                                    <span class="badge bg-secondary-subtle text-secondary">
+                                        Incomplete
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">
+                                        {{ record.status|replace("_", " ")|title if record.status else "—" }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Verification -->
+                            <td>
+                                <code class="text-secondary">{{ record.verification_method|replace("_", " ")|title if record.verification_method else "—" }}</code>
+                            </td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                No attendance records found for this period.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- CORRECTION MONITORING -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-transparent border-0 p-4">
+            <h5 class="fw-bold mb-1">Attendance Correction Requests</h5>
+            <div class="small text-muted">Correction requests associated with attendance records in this reporting period</div>
+        </div>
+
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Requested</th>
+                            <th>Staff</th>
+                            <th>Attendance Date</th>
+                            <th>Reason</th>
+                            <th>Requested By</th>
+                            <th>Reviewed By</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for correction in correction_records %}
+                        <tr>
+                            <td class="text-dark">
+                                {{ correction.created_at.strftime("%d/%m/%Y %I:%M %p") if correction.created_at else "—" }}
+                            </td>
+                            <td class="text-dark">{{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}</td>
+                            <td class="text-primary">{{ correction.attendance.attendance_date if correction.attendance else "—" }}</td>
+                            <td class="text-dark">{{ correction.reason or "—" }}</td>
+                            <td class="text-warning">{{ correction.requester.username if correction.requester else "—" }}</td>
+                            <td class="text-dark">{{ correction.approver.username if correction.approver else "—" }}</td>
+                            <td>
+                                {% if correction.status == "approved" %}
+                                    <span class="badge bg-success-subtle text-success">Approved</span>
+                                {% elif correction.status == "rejected" %}
+                                    <span class="badge bg-danger-subtle text-danger">Rejected</span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning">Pending</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No correction requests found for this period.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- REPORT NOTE -->
+    <div class="alert alert-secondary border-0 rounded-4 d-print-none">
         <div class="d-flex align-items-start gap-3">
-
             <i class="bi bi-info-circle fs-5"></i>
-
             <div>
-
-                <div class="fw-semibold mb-1">
-                    Staff Report Note
-                </div>
-
+                <div class="fw-semibold mb-1">Attendance Report Note</div>
                 <div class="small">
-                    Staff activity is calculated from sales, payments
-                    and expense records created during the selected
-                    reporting period.
+                    This report is based on attendance records saved for the selected period.
+                    Absence totals include only records explicitly marked as absent.
+                    A missing attendance record is not automatically treated as an absence.
+                    Correction requests are shown separately and do not change the original
+                    attendance record unless an authorized reviewer approves the correction.
                 </div>
-
             </div>
-
         </div>
-
     </div>
 
-
-    <!-- =========================================================
-         EXPORT / PRINT ONLY
-    ========================================================== -->
-
-    <div
-        id="staffExportSection"
-        class="d-none"
-    >
-
+    <!-- PRINT / EXPORT -->
+    <div id="attendanceExportSection" class="d-none">
         <div class="container-fluid">
 
-            <!-- EXPORT HEADER -->
-
             <div class="text-center mb-4">
+                {% if not company_wide and report_branch %}
+                    <h2 class="fw-bold mb-1">{{ report_branch.name }}</h2>
+                    <div class="fw-semibold">{{ report_company.name }}</div>
+                {% else %}
+                    <h2 class="fw-bold mb-1">{{ report_company.name }}</h2>
+                {% endif %}
 
-                <h2 class="fw-bold">
-                    {{ current_user.company.name }}
-                </h2>
+                {% if report_address %}<div>{{ report_address }}</div>{% endif %}
 
-                {% if current_user.company.address %}
+                {% if report_city or report_state or report_country %}
                     <div>
-                        {{ current_user.company.address }}
+                        {% if report_city %}{{ report_city }}{% endif %}
+                        {% if report_state %}{% if report_city %}, {% endif %}{{ report_state }}{% endif %}
+                        {% if report_country %}{% if report_city or report_state %}, {% endif %}{{ report_country }}{% endif %}
                     </div>
                 {% endif %}
 
-                <div>
+                {% if report_phone or report_email %}
+                    <div>
+                        {{ report_phone or "" }}
+                        {% if report_phone and report_email %} | {% endif %}
+                        {{ report_email or "" }}
+                    </div>
+                {% endif %}
 
-                    {% if current_user.company.phone %}
-                        {{ current_user.company.phone }}
-                    {% endif %}
-
-                    {% if current_user.company.email %}
-
-                        {% if current_user.company.phone %}
-                            &nbsp; | &nbsp;
-                        {% endif %}
-
-                        {{ current_user.company.email }}
-
-                    {% endif %}
-
-                </div>
-
+                <div class="small mt-1">{{ report_scope }}</div>
                 <hr>
-
-                <h3 class="fw-bold">
-                    Staff Report
-                </h3>
-
-                <div>
-                    {{ start_date }} to {{ end_date }}
-                </div>
-
+                <h3 class="fw-bold mb-1">Attendance Report</h3>
+                <div>Reporting period: {{ start_date }} to {{ end_date }}</div>
             </div>
 
+            <h5 class="fw-bold mb-3">Report Summary</h5>
 
-            <!-- EXPORT SUMMARY -->
-
-            <div class="row mb-4">
-
+            <div class="row g-3 mb-4">
                 <div class="col-3">
-
-                    <div class="text-muted small">
-                        Total Staff
-                    </div>
-
-                    <div class="fs-5 fw-bold">
-                        {{ total_staff }}
-                    </div>
-
+                    <div class="small text-muted">Total Staff</div>
+                    <div class="fs-5 fw-bold">{{ total_staff }}</div>
+                    <div class="small">{{ active_staff_count }} active</div>
                 </div>
-
                 <div class="col-3">
-
-                    <div class="text-muted small">
-                        Total Sales
-                    </div>
-
-                    <div class="fs-5 fw-bold">
-                        {{ format_currency(total_sales) }}
-                    </div>
-
+                    <div class="small text-muted">Present</div>
+                    <div class="fs-5 fw-bold">{{ present_count }}</div>
                 </div>
-
                 <div class="col-3">
-
-                    <div class="text-muted small">
-                        Payments
-                    </div>
-
-                    <div class="fs-5 fw-bold">
-                        {{ format_currency(total_payments) }}
-                    </div>
-
+                    <div class="small text-muted">Late</div>
+                    <div class="fs-5 fw-bold">{{ late_count }}</div>
                 </div>
-
                 <div class="col-3">
-
-                    <div class="text-muted small">
-                        Transactions
-                    </div>
-
-                    <div class="fs-5 fw-bold">
-                        {{ total_transactions }}
-                    </div>
-
+                    <div class="small text-muted">Working Hours</div>
+                    <div class="fs-5 fw-bold">{{ "%.1f"|format(total_working_hours) }}</div>
                 </div>
-
             </div>
 
-
-            <!-- EXPORT CHARTS -->
-
-            <div class="row mb-4">
-
-                <div class="col-4">
-
-                    <h5 class="fw-bold mb-3">
-                        Staff Sales Performance
-                    </h5>
-
-                    <img
-                        id="staffSalesExportImage"
-                        class="img-fluid"
-                        alt="Staff Sales Performance"
-                    >
-
+            <div class="row g-3 mb-4">
+                <div class="col-3">
+                    <div class="small text-muted">Recorded Absent</div>
+                    <div class="fs-5 fw-bold">{{ absent_count }}</div>
                 </div>
-
-                <div class="col-4">
-
-                    <h5 class="fw-bold mb-3">
-                        Staff Activity
-                    </h5>
-
-                    <img
-                        id="staffActivityExportImage"
-                        class="img-fluid"
-                        alt="Staff Activity"
-                    >
-
+                <div class="col-3">
+                    <div class="small text-muted">Incomplete</div>
+                    <div class="fs-5 fw-bold">{{ incomplete_count }}</div>
                 </div>
-
-                <div class="col-4">
-
-                    <h5 class="fw-bold mb-3">
-                        Staff by Role
-                    </h5>
-
-                    <img
-                        id="staffRoleExportImage"
-                        class="img-fluid"
-                        alt="Staff by Role"
-                    >
-
+                <div class="col-3">
+                    <div class="small text-muted">Biometric Enrolled</div>
+                    <div class="fs-5 fw-bold">{{ enrolled_staff_count }}</div>
                 </div>
-
+                <div class="col-3">
+                    <div class="small text-muted">Pending Corrections</div>
+                    <div class="fs-5 fw-bold">{{ pending_correction_count }}</div>
+                </div>
             </div>
 
+            <h5 class="fw-bold mb-3">Staff Attendance Breakdown</h5>
+            <div class="table-responsive mb-4">
+                <table class="table table-bordered table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Staff</th>
+                            <th>Email</th>
+                            <th>Employee No.</th>
+                            <th>Account</th>
+                            <th>Present</th>
+                            <th>Late</th>
+                            <th>Absent</th>
+                            <th>Incomplete</th>
+                            <th>Hours</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in export_rows %}
+                        <tr>
+                            <td>{{ row.username }}</td>
+                            <td>{{ row.email or "—" }}</td>
+                            <td>{{ row.employee_number or "—" }}</td>
+                            <td>{{ row.status or "—" }}</td>
+                            <td>{{ row.present_count }}</td>
+                            <td>{{ row.late_count }}</td>
+                            <td>{{ row.absent_count }}</td>
+                            <td>{{ row.incomplete_count }}</td>
+                            <td>{{ "%.2f"|format(row.total_hours) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center">No staff records found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
-            <!-- =================================================
-                 STAFF TABLE — PRINT ONLY
-            ================================================== -->
+            <h5 class="fw-bold mb-3">Detailed Attendance Records</h5>
+            <div class="table-responsive mb-4">
+                <table class="table table-bordered table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Staff</th>
+                            <th>Branch</th>
+                            <th>Shift</th>
+                            <th>Clock In</th>
+                            <th>Clock Out</th>
+                            <th>Duration</th>
+                            <th>Status</th>
+                            <th>Verification</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in attendance_records %}
+                        <tr>
+                            <td>{{ record.attendance_date }}</td>
+                            <td>{{ record.user.username }}</td>
+                            <td>{{ record.branch.name if record.branch else "—" }}</td>
+                            <td>{{ record.shift.name if record.shift else "—" }}</td>
+                            <td>{{ record.clock_in_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_in_at else "—" }}</td>
+                            <td>{{ record.clock_out_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_out_at else "—" }}</td>
+                            <td>
+                                {% if record.total_minutes is not none %}
+                                    {{ record.total_minutes // 60 }}h {{ record.total_minutes % 60 }}m
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>{{ record.status|capitalize if record.status else "—" }}</td>
+                            <td>{{ record.verification_method or "—" }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="9" class="text-center">No attendance records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
-            <h5 class="fw-bold mb-3">
-                Detailed Staff Activity
-            </h5>
+            <h5 class="fw-bold mb-3">Correction Requests</h5>
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Requested</th>
+                            <th>Staff</th>
+                            <th>Attendance Date</th>
+                            <th>Reason</th>
+                            <th>Requested By</th>
+                            <th>Reviewed By</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for correction in correction_records %}
+                        <tr>
+                            <td>{{ correction.created_at.strftime("%d/%m/%Y %I:%M %p") if correction.created_at else "—" }}</td>
+                            <td>{{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}</td>
+                            <td>{{ correction.attendance.attendance_date if correction.attendance else "—" }}</td>
+                            <td>{{ correction.reason or "—" }}</td>
+                            <td>{{ correction.requester.username if correction.requester else "—" }}</td>
+                            <td>{{ correction.approver.username if correction.approver else "—" }}</td>
+                            <td>{{ correction.status|capitalize if correction.status else "—" }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center">No correction requests found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
-            <table class="table table-bordered align-middle">
-
-                <thead>
-
-                    <tr>
-
-                        <th>
-                            Staff
-                        </th>
-
-                        <th>
-                            Email
-                        </th>
-
-                        <th>
-                            Role
-                        </th>
-
-                        <th>
-                            Status
-                        </th>
-
-                        <th class="text-end">
-                            Sales
-                        </th>
-
-                        <th class="text-end">
-                            Sales Value
-                        </th>
-
-                        <th class="text-end">
-                            Payments
-                        </th>
-
-                        <th class="text-end">
-                            Payment Value
-                        </th>
-
-                        <th class="text-end">
-                            Expenses
-                        </th>
-
-                        <th class="text-end">
-                            Transactions
-                        </th>
-
-                        <th>
-                            Remark
-                        </th>
-
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    {% for row in export_rows %}
-
-                    <tr>
-
-                        <td>
-                            {{ row.username }}
-                        </td>
-
-                        <td>
-                            {{ row.email }}
-                        </td>
-
-                        <td>
-                            {{ row.role }}
-                        </td>
-
-                        <td>
-                            {{ row.status }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ row.sales_count }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.total_sales) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ row.payment_count }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.total_payments) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ format_currency(row.total_expenses) }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ row.total_transactions }}
-                        </td>
-
-                        <td>
-                        </td>
-
-                    </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
-
-            <!-- FOOTER -->
-
-            <div class="mt-4 small text-muted">
-
+            <div class="mt-4 small">
                 <strong>Report Note:</strong>
-
-                Staff activity is based on transactions recorded
-                during the selected reporting period.
-
+                Absence totals include only records explicitly marked absent.
+                Missing attendance records are not automatically counted as absences.
             </div>
 
             <div class="mt-5 pt-3 border-top d-flex justify-content-between">
-
-                <div>
-                    Prepared by:
-                    <strong>{{ current_user.username }}</strong>
-                </div>
-
-                <div>
-                    {{ end_date }}
-                </div>
-
+                <div>Prepared by: <strong>{{ current_user.username }}</strong></div>
+                <div>Reporting period ends: <strong>{{ end_date }}</strong></div>
             </div>
 
         </div>
-
     </div>
 
 </div>
 
-
-<!-- =============================================================
-     COMPANY SETTINGS FOR JAVASCRIPT
-============================================================= -->
-
-<script>
-
-window.BizFlowSettings = {
-    currencyCode:
-        {{ get_currency_code()|tojson }},
-
-    currencySymbol:
-        {{ get_currency_symbol()|tojson }},
-
-    decimalPlaces:
-        {{ get_decimal_places()|tojson }},
-
-    currencyPosition:
-        {{ get_currency_position()|tojson }},
-
-    dateFormat:
-        {{ get_date_format()|tojson }},
-
-    timeFormat:
-        {{ get_time_format()|tojson }},
-
-    timezone:
-        {{ get_company_timezone_name()|tojson }}
-};
-
-
-/* =============================================================
-   JAVASCRIPT CURRENCY FORMATTER
-============================================================= */
-
-function formatMoney(value) {
-
-    const numericValue =
-        Number(value || 0);
-
-    const decimalPlaces =
-        Number.isInteger(
-            Number(
-                window.BizFlowSettings.decimalPlaces
-            )
-        )
-            ? Number(
-                window.BizFlowSettings.decimalPlaces
-            )
-            : 2;
-
-    const formatted =
-        numericValue.toLocaleString(
-            undefined,
-            {
-                minimumFractionDigits:
-                    decimalPlaces,
-
-                maximumFractionDigits:
-                    decimalPlaces
-            }
-        );
-
-    const symbol =
-        window.BizFlowSettings.currencySymbol || "";
-
-    const position =
-        window.BizFlowSettings.currencyPosition || "before";
-
-    if (position === "after") {
-
-        return formatted + " " + symbol;
-
-    }
-
-    return symbol + formatted;
-}
-
-</script>
-
-
-<!-- =============================================================
-     CHART.JS
-============================================================= -->
-
+<!-- CHART.JS -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
+let attendanceStatusChartInstance = null;
+let staffHoursChartInstance = null;
+let dailyAttendanceChartInstance = null;
 
-document.addEventListener(
-    "DOMContentLoaded",
-    function () {
+document.addEventListener("DOMContentLoaded", function () {
 
-        const salesData =
-            {{ sales_chart | tojson }};
+    const statusData = {{ attendance_status_chart|tojson }};
+    const hoursData = {{ staff_hours_chart|tojson }};
+    const dailyData = {{ daily_chart|tojson }};
 
-        const activityData =
-            {{ activity_chart | tojson }};
-
-        const roleData =
-            {{ role_chart | tojson }};
-
-
-        /* =====================================================
-           SALES PERFORMANCE
-        ===================================================== */
-
-        const salesCanvas =
-            document.getElementById(
-                "staffSalesChart"
-            );
-
-        if (salesCanvas) {
-
-            new Chart(
-                salesCanvas,
-                {
-                    type: "bar",
-
-                    data: {
-
-                        labels: salesData.map(
-                            item => item.staff
-                        ),
-
-                        datasets: [
-                            {
-                                label: "Sales",
-
-                                data: salesData.map(
-                                    item => item.total
-                                ),
-
-                                backgroundColor: "#198754",
-
-                                borderRadius: 6
-                            }
-                        ]
-
-                    },
-
-                    options: {
-
-                        responsive: true,
-
-                        maintainAspectRatio: false,
-
-                        plugins: {
-
-                            legend: {
-                                display: false
-                            },
-
-                            tooltip: {
-
-                                callbacks: {
-
-                                    label: function(context) {
-
-                                        const value =
-                                            Number(
-                                                context.raw || 0
-                                            );
-
-                                        return "Sales: " +
-                                            formatMoney(value);
-
-                                    }
-
-                                }
-
-                            }
-
-                        },
-
-                        scales: {
-
-                            y: {
-
-                                beginAtZero: true,
-
-                                ticks: {
-
-                                    callback: function(value) {
-
-                                        return formatMoney(
-                                            Number(value)
-                                        );
-
-                                    }
-
-                                }
-
-                            }
-
-                        }
-
-                    }
-
-                }
-            );
-
-        }
-
-
-        /* =====================================================
-           STAFF ACTIVITY
-        ===================================================== */
-
-        const activityCanvas =
-            document.getElementById(
-                "staffActivityChart"
-            );
-
-        if (activityCanvas) {
-
-            new Chart(
-                activityCanvas,
-                {
-                    type: "bar",
-
-                    data: {
-
-                        labels: activityData.map(
-                            item => item.staff
-                        ),
-
-                        datasets: [
-                            {
-                                label: "Transactions",
-
-                                data: activityData.map(
-                                    item => item.transactions
-                                ),
-
-                                backgroundColor: "#0d6efd",
-
-                                borderRadius: 6
-                            }
-                        ]
-
-                    },
-
-                    options: {
-
-                        responsive: true,
-
-                        maintainAspectRatio: false,
-
-                        plugins: {
-
-                            legend: {
-                                display: false
-                            }
-
-                        },
-
-                        scales: {
-
-                            y: {
-
-                                beginAtZero: true
-
-                            }
-
-                        }
-
-                    }
-
-                }
-            );
-
-        }
-
-
-        /* =====================================================
-           ROLE DISTRIBUTION
-        ===================================================== */
-
-        const roleCanvas =
-            document.getElementById(
-                "staffRoleChart"
-            );
-
-        if (roleCanvas) {
-
-            new Chart(
-                roleCanvas,
-                {
-                    type: "doughnut",
-
-                    data: {
-
-                        labels: roleData.map(
-                            item => item.role
-                        ),
-
-                        datasets: [
-                            {
-                                data: roleData.map(
-                                    item => item.count
-                                ),
-
-                                backgroundColor: [
-                                    "#0d6efd",
-                                    "#198754",
-                                    "#ffc107",
-                                    "#dc3545",
-                                    "#6f42c1",
-                                    "#009999",
-                                    "#6c757d"
-                                ],
-
-                                borderWidth: 0
-                            }
-                        ]
-
-                    },
-
-                    options: {
-
-                        responsive: true,
-
-                        maintainAspectRatio: false,
-
-                        plugins: {
-
-                            legend: {
-                                position: "bottom"
-                            }
-
-                        }
-
-                    }
-
-                }
-            );
-
-        }
-
-    }
-);
-
-
-/* =============================================================
-   PREPARE EXPORT
-============================================================= */
-
-function prepareStaffExport() {
-
-    const salesCanvas =
-        document.getElementById(
-            "staffSalesChart"
-        );
-
-    const activityCanvas =
-        document.getElementById(
-            "staffActivityChart"
-        );
-
-    const roleCanvas =
-        document.getElementById(
-            "staffRoleChart"
-        );
-
-
-    if (salesCanvas) {
-
-        const image =
-            document.getElementById(
-                "staffSalesExportImage"
-            );
-
-        if (image) {
-
-            image.src =
-                salesCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
-        }
-
-    }
-
-
-    if (activityCanvas) {
-
-        const image =
-            document.getElementById(
-                "staffActivityExportImage"
-            );
-
-        if (image) {
-
-            image.src =
-                activityCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
-        }
-
-    }
-
-
-    if (roleCanvas) {
-
-        const image =
-            document.getElementById(
-                "staffRoleExportImage"
-            );
-
-        if (image) {
-
-            image.src =
-                roleCanvas.toDataURL(
-                    "image/png",
-                    1
-                );
-
-        }
-
-    }
-
-}
-
-
-/* =============================================================
-   PRINT REPORT
-============================================================= */
-
-function printStaffReport() {
-
-    prepareStaffExport();
-
-    const originalBody =
-        document.body.innerHTML;
-
-    const exportSection =
-        document.getElementById(
-            "staffExportSection"
-        );
-
-    if (!exportSection) {
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js could not be loaded.");
         return;
     }
 
-    document.body.innerHTML =
-        exportSection.innerHTML;
+    const statusCanvas = document.getElementById("attendanceStatusChart");
 
+    if (statusCanvas) {
+        attendanceStatusChartInstance = new Chart(statusCanvas, {
+            type: "doughnut",
+            data: {
+                labels: statusData.map(item => item.status),
+                datasets: [{
+                    data: statusData.map(item => item.count),
+                    backgroundColor: [
+                        "#198754",
+                        "#ffc107",
+                        "#dc3545",
+                        "#6c757d"
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: "bottom" }
+                }
+            }
+        });
+    }
+
+    const hoursCanvas = document.getElementById("staffHoursChart");
+
+    if (hoursCanvas) {
+        staffHoursChartInstance = new Chart(hoursCanvas, {
+            type: "bar",
+            data: {
+                labels: hoursData.map(item => item.staff),
+                datasets: [{
+                    label: "Working Hours",
+                    data: hoursData.map(item => item.hours),
+                    backgroundColor: "#0d6efd",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: "Hours"
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const dailyCanvas = document.getElementById("dailyAttendanceChart");
+
+    if (dailyCanvas) {
+        dailyAttendanceChartInstance = new Chart(dailyCanvas, {
+            type: "line",
+            data: {
+                labels: dailyData.map(item => item.date),
+                datasets: [
+                    {
+                        label: "Present",
+                        data: dailyData.map(item => item.present),
+                        borderColor: "#198754",
+                        backgroundColor: "#198754",
+                        tension: 0.3
+                    },
+                    {
+                        label: "Late",
+                        data: dailyData.map(item => item.late),
+                        borderColor: "#ffc107",
+                        backgroundColor: "#ffc107",
+                        tension: 0.3
+                    },
+                    {
+                        label: "Absent",
+                        data: dailyData.map(item => item.absent),
+                        borderColor: "#dc3545",
+                        backgroundColor: "#dc3545",
+                        tension: 0.3
+                    },
+                    {
+                        label: "Incomplete",
+                        data: dailyData.map(item => item.incomplete),
+                        borderColor: "#6c757d",
+                        backgroundColor: "#6c757d",
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: "bottom" }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+});
+
+function printAttendanceReport() {
     window.print();
+}
+</script>
 
-    document.body.innerHTML =
-        originalBody;
-
-    window.location.reload();
-
+<style>
+@page {
+    size: A4 landscape;
+    margin: 12mm;
 }
 
-</script>
+@media print {
+    html,
+    body {
+        background: #fff !important;
+        color: #000 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #attendanceExportSection,
+    #attendanceExportSection * {
+        visibility: visible !important;
+    }
+
+    #attendanceExportSection {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000 !important;
+    }
+
+    #attendanceExportSection .container-fluid {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #attendanceExportSection table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 8px !important;
+        color: #000 !important;
+    }
+
+    #attendanceExportSection th,
+    #attendanceExportSection td {
+        border: 1px solid #777 !important;
+        padding: 5px !important;
+        color: #000 !important;
+        vertical-align: middle !important;
+    }
+
+    #attendanceExportSection thead {
+        display: table-header-group !important;
+    }
+
+    #attendanceExportSection tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    #attendanceExportSection h2,
+    #attendanceExportSection h3,
+    #attendanceExportSection h5,
+    #attendanceExportSection strong {
+        color: #000 !important;
+    }
+
+    #attendanceExportSection .text-muted,
+    #attendanceExportSection .small {
+        color: #333 !important;
+    }
+
+    #attendanceExportSection .table-responsive {
+        overflow: visible !important;
+    }
+
+    #attendanceExportSection .border-top {
+        border-top: 1px solid #777 !important;
+    }
+
+    a {
+        text-decoration: none !important;
+        color: #000 !important;
+    }
+}
+</style>
 
 {% endblock %}
