@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
@@ -23,7 +24,7 @@
             </h1>
 
             <p class="page-subtitle">
-                Add product information, pricing and stock settings.
+                Add product information, classification, pricing and stock settings.
             </p>
 
         </div>
@@ -51,16 +52,13 @@
 
         {{ form.hidden_tag() }}
 
-
         <div class="row g-4">
-
 
             <!-- =================================================
                  LEFT COLUMN
             ================================================== -->
 
             <div class="col-xl-8">
-
 
                 <!-- =============================================
                      BASIC INFORMATION
@@ -80,11 +78,9 @@
 
                     </div>
 
-
                     <div class="card-body p-4">
 
                         <div class="row g-4">
-
 
                             <!-- NAME -->
 
@@ -124,6 +120,77 @@
                                 ) }}
 
                                 {% for error in form.unit.errors %}
+
+                                    <div class="text-danger small mt-1">
+                                        {{ error }}
+                                    </div>
+
+                                {% endfor %}
+
+                            </div>
+
+
+                            <!-- PRODUCT CLASSIFICATION -->
+
+                            <div class="col-md-6">
+
+                                {{ form.classification.label(
+                                    class="form-label fw-semibold"
+                                ) }}
+
+                                {{ form.classification(
+                                    class="form-select"
+                                ) }}
+
+                                <div class="form-text text-muted">
+
+                                    Choose how this product is used in your business.
+
+                                    <ul class="mt-2 mb-0 ps-3">
+
+                                        <li>
+                                            <strong>Standard Product:</strong>
+                                            Ordinary products for existing inventory operations.
+                                        </li>
+
+                                        <li>
+                                            <strong>Raw Material:</strong>
+                                            Materials consumed during production.
+                                        </li>
+
+                                        <li>
+                                            <strong>Finished Good:</strong>
+                                            Products created through production.
+                                        </li>
+
+                                    </ul>
+
+                                </div>
+
+                                {% for error in form.classification.errors %}
+
+                                    <div class="text-danger small mt-1">
+                                        {{ error }}
+                                    </div>
+
+                                {% endfor %}
+
+                            </div>
+
+
+                            <!-- CATEGORY -->
+
+                            <div class="col-md-6">
+
+                                {{ form.category_id.label(
+                                    class="form-label fw-semibold"
+                                ) }}
+
+                                {{ form.category_id(
+                                    class="form-select"
+                                ) }}
+
+                                {% for error in form.category_id.errors %}
 
                                     <div class="text-danger small mt-1">
                                         {{ error }}
@@ -186,29 +253,6 @@
                             </div>
 
 
-                            <!-- CATEGORY -->
-
-                            <div class="col-md-6">
-
-                                {{ form.category_id.label(
-                                    class="form-label fw-semibold"
-                                ) }}
-
-                                {{ form.category_id(
-                                    class="form-select"
-                                ) }}
-
-                                {% for error in form.category_id.errors %}
-
-                                    <div class="text-danger small mt-1">
-                                        {{ error }}
-                                    </div>
-
-                                {% endfor %}
-
-                            </div>
-
-
                             <!-- DESCRIPTION -->
 
                             <div class="col-12">
@@ -258,11 +302,9 @@
 
                     </div>
 
-
                     <div class="card-body p-4">
 
                         <div class="row g-4">
-
 
                             <!-- PURCHASE PRICE -->
 
@@ -352,7 +394,6 @@
 
             <div class="col-xl-4">
 
-
                 <!-- =============================================
                      INVENTORY
                 ============================================== -->
@@ -371,9 +412,7 @@
 
                     </div>
 
-
                     <div class="card-body p-4">
-
 
                         <!-- OPENING STOCK -->
 
@@ -459,7 +498,6 @@
                             {{ form.submit.label.text }}
 
                         </button>
-
 
                         <a
                             href="{{ url_for('products.products') }}"
