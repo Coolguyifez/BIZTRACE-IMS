@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 
@@ -8,50 +9,131 @@ from flask import (
     url_for,
     flash,
     request,
-    current_app
+    current_app,
+    g,
+    session,
 )
 
-from flask_login import (
-    login_required,
-    current_user
-)
+from flask_login import login_required, current_user
 
-from app.company_admin.decorators import (
-    company_permission_required
-)
-
+from app.company_admin.decorators import company_permission_required
 from app.extensions import db
 
-from app.models import (
-    Expense,
-    ExpenseCategory
-)
+from app.models import Expense, ExpenseCategory
 
 from app.notifications.service import (
     notify_success,
-    check_financial_alerts
+    check_financial_alerts,
 )
 
 from app.utils.company_settings import (
     format_currency,
-    get_company_timezone
+    get_company_timezone,
 )
 
-from app.utils.document_numbers import (
-    generate_expense_number
-)
+from app.utils.document_numbers import generate_expense_number
 
-from .forms import (
-    ExpenseForm,
-    ExpenseCategoryForm
-)
+from .forms import ExpenseForm, ExpenseCategoryForm
 
 
 expenses_bp = Blueprint(
     "expenses",
     __name__,
-    url_prefix="/expenses"
+    url_prefix="/expenses",
 )
+
+
+# =========================================================
+# BRANCH AND COMPANY-WIDE VIEW HELPERS
+# =========================================================
+
+def get_expense_company():
+    """Return the currently selected company."""
+    return getattr(g, "current_company", None)
+
+
+def get_expense_branch():
+    """Return the currently selected branch."""
+    return getattr(g, "current_branch", None)
+
+
+def is_company_wide_view():
+    """Check whether the user is in Company-Wide View."""
+    return session.get("active_view", "branch") == "company"
+
+
+def require_expense_branch():
+    """
+    Ensure that the user is operating inside a valid branch.
+
+    Expense creation, editing and deletion are branch-level
+    operations and cannot be performed in Company-Wide View.
+    """
+
+    company = get_expense_company()
+    branch = get_expense_branch()
+
+    if not company:
+        flash(
+            "Please select a company first.",
+            "warning",
+        )
+
+        return None, None, redirect(
+            url_for("dashboard.index")
+        )
+
+    if is_company_wide_view():
+        flash(
+            "Select a specific branch before performing this expense operation.",
+            "warning",
+        )
+
+        return company, None, redirect(
+            url_for("expenses.expenses")
+        )
+
+    if not branch or branch.company_id != company.id:
+        flash(
+            "Please select a valid branch before performing this expense operation.",
+            "warning",
+        )
+
+        return company, None, redirect(
+            url_for("expenses.expenses")
+        )
+
+    return company, branch, None
+
+
+def get_expense_or_404(expense_id, company_id):
+    """
+    Retrieve an expense belonging to the active company.
+
+    In Branch View, restrict access to expenses belonging
+    to the currently selected branch.
+
+    In Company-Wide View, allow access to all expenses
+    belonging to the active company.
+    """
+
+    query = Expense.query.filter(
+        Expense.id == expense_id,
+        Expense.company_id == company_id,
+    )
+
+    if not is_company_wide_view():
+        branch = get_expense_branch()
+
+        if not branch or branch.company_id != company_id:
+            from flask import abort
+            abort(404)
+
+        query = query.filter(
+            Expense.branch_id == branch.id
+        )
+
+    return query.first_or_404()
 
 
 # =========================================================
@@ -59,22 +141,13 @@ expenses_bp = Blueprint(
 # =========================================================
 
 def now_utc():
-    """
-    Return the current timezone-aware UTC datetime.
-
-    Database timestamps remain stored in UTC.
-    """
+    """Return the current timezone-aware UTC datetime."""
     return datetime.now(timezone.utc)
 
 
 def now_company():
-    """
-    Return the current datetime using the current company's
-    configured timezone.
-    """
-    return datetime.now(
-        get_company_timezone()
-    )
+    """Return the current datetime in the company's timezone."""
+    return datetime.now(get_company_timezone())
 
 
 def ensure_utc(value):
@@ -82,38 +155,20 @@ def ensure_utc(value):
     Normalize a datetime to timezone-aware UTC.
 
     SQLite may return naive datetime values.
-    In BizFlow, naive database timestamps are treated as UTC.
+    Naive database timestamps are treated as UTC.
     """
 
     if value is None:
         return None
 
     if value.tzinfo is None:
-        return value.replace(
-            tzinfo=timezone.utc
-        )
+        return value.replace(tzinfo=timezone.utc)
 
-    return value.astimezone(
-        timezone.utc
-    )
+    return value.astimezone(timezone.utc)
 
 
 def company_date_to_utc(value):
-    """
-    Convert a company-local date into the beginning of that
-    date in UTC.
-
-    Example:
-
-        Company timezone:
-            Africa/Lagos
-
-        Local date:
-            2026-09-25
-
-        Stored timestamp:
-            2026-09-24 23:00:00 UTC
-    """
+    """Convert a company-local date into the beginning of that date in UTC."""
 
     if value is None:
         return None
@@ -122,65 +177,41 @@ def company_date_to_utc(value):
 
     local_datetime = datetime.combine(
         value,
-        datetime.min.time()
-    ).replace(
-        tzinfo=company_tz
-    )
+        datetime.min.time(),
+    ).replace(tzinfo=company_tz)
 
-    return local_datetime.astimezone(
-        timezone.utc
-    )
+    return local_datetime.astimezone(timezone.utc)
 
 
 def company_day_boundaries(value=None):
     """
     Return the beginning and end of a company-local calendar
     day, converted to UTC.
-
-    If no date is supplied, today's company-local date is used.
     """
 
     company_tz = get_company_timezone()
 
     if value is None:
-
-        current_company = datetime.now(
-            company_tz
-        )
-
+        current_company = datetime.now(company_tz)
         local_date = current_company.date()
-
     else:
-
         local_date = value
 
     start_company = datetime.combine(
         local_date,
-        datetime.min.time()
-    ).replace(
-        tzinfo=company_tz
-    )
+        datetime.min.time(),
+    ).replace(tzinfo=company_tz)
 
-    end_company = (
-        start_company +
-        timedelta(days=1)
-    )
+    end_company = start_company + timedelta(days=1)
 
     return (
-        start_company.astimezone(
-            timezone.utc
-        ),
-        end_company.astimezone(
-            timezone.utc
-        )
+        start_company.astimezone(timezone.utc),
+        end_company.astimezone(timezone.utc),
     )
 
 
 def company_month_boundaries(year, month):
-    """
-    Return the beginning and end of a company-local month
-    converted to UTC.
-    """
+    """Return company-local month boundaries converted to UTC."""
 
     company_tz = get_company_timezone()
 
@@ -188,42 +219,32 @@ def company_month_boundaries(year, month):
         year,
         month,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     if month == 12:
-
         end_company = datetime(
             year + 1,
             1,
             1,
-            tzinfo=company_tz
+            tzinfo=company_tz,
         )
-
     else:
-
         end_company = datetime(
             year,
             month + 1,
             1,
-            tzinfo=company_tz
+            tzinfo=company_tz,
         )
 
     return (
-        start_company.astimezone(
-            timezone.utc
-        ),
-        end_company.astimezone(
-            timezone.utc
-        )
+        start_company.astimezone(timezone.utc),
+        end_company.astimezone(timezone.utc),
     )
 
 
 def company_year_boundaries(year):
-    """
-    Return the beginning and end of a company-local year
-    converted to UTC.
-    """
+    """Return company-local year boundaries converted to UTC."""
 
     company_tz = get_company_timezone()
 
@@ -231,40 +252,31 @@ def company_year_boundaries(year):
         year,
         1,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     end_company = datetime(
         year + 1,
         1,
         1,
-        tzinfo=company_tz
+        tzinfo=company_tz,
     )
 
     return (
-        start_company.astimezone(
-            timezone.utc
-        ),
-        end_company.astimezone(
-            timezone.utc
-        )
+        start_company.astimezone(timezone.utc),
+        end_company.astimezone(timezone.utc),
     )
 
 
 def company_week_boundaries():
     """
     Return the beginning and end of the current company-local
-    week.
-
-    Sunday remains the first day of the week to preserve
-    the existing application behavior.
+    week. Sunday remains the first day of the week.
     """
 
     company_tz = get_company_timezone()
 
-    current_company = datetime.now(
-        company_tz
-    )
+    current_company = datetime.now(company_tz)
 
     days_since_sunday = (
         current_company.weekday() + 1
@@ -274,28 +286,21 @@ def company_week_boundaries():
         hour=0,
         minute=0,
         second=0,
-        microsecond=0
+        microsecond=0,
     )
 
     week_start_company = (
-        today_start_company -
-        timedelta(
-            days=days_since_sunday
-        )
+        today_start_company
+        - timedelta(days=days_since_sunday)
     )
 
     week_end_company = (
-        week_start_company +
-        timedelta(days=7)
+        week_start_company + timedelta(days=7)
     )
 
     return (
-        week_start_company.astimezone(
-            timezone.utc
-        ),
-        week_end_company.astimezone(
-            timezone.utc
-        )
+        week_start_company.astimezone(timezone.utc),
+        week_end_company.astimezone(timezone.utc),
     )
 
 
@@ -303,59 +308,47 @@ def company_week_boundaries():
 # FINANCIAL NOTIFICATION HELPER
 # =========================================================
 
-def run_expense_financial_alerts(
-    expense,
-    user_id=None
-):
+def run_expense_financial_alerts(expense, user_id=None):
     """
-    Run financial loss checks for the company-local date
+    Run financial checks for the company-local date
     associated with an expense.
 
-    Database timestamps remain UTC while the calendar day
-    follows the company's configured timezone.
+    These financial alerts remain company-wide.
     """
+
+    company = get_expense_company()
+
+    if not company:
+        raise ValueError(
+            "No active company is selected."
+        )
 
     expense_date = expense.expense_date
 
-    if hasattr(
-        expense_date,
-        "astimezone"
-    ):
-
+    if hasattr(expense_date, "astimezone"):
         expense_date = ensure_utc(
             expense_date
         ).astimezone(
             get_company_timezone()
         )
 
-        financial_date = (
-            expense_date.date()
-        )
+        financial_date = expense_date.date()
 
-    elif hasattr(
-        expense_date,
-        "date"
-    ):
-
-        financial_date = (
-            expense_date.date()
-        )
+    elif hasattr(expense_date, "date"):
+        financial_date = expense_date.date()
 
     else:
-
         financial_date = expense_date
 
-    start_datetime, end_datetime = (
-        company_day_boundaries(
-            financial_date
-        )
+    start_datetime, end_datetime = company_day_boundaries(
+        financial_date
     )
 
     return check_financial_alerts(
-        company_id=current_user.company_id,
+        company_id=company.id,
         start_datetime=start_datetime,
         end_datetime=end_datetime,
-        user_id=user_id
+        user_id=user_id,
     )
 
 
@@ -371,39 +364,78 @@ def expenses():
     search = request.args.get(
         "q",
         "",
-        type=str
+        type=str,
     ).strip()
 
     period = request.args.get(
         "period",
         "all",
-        type=str
+        type=str,
     )
 
     month = request.args.get(
         "month",
-        type=int
+        type=int,
     )
 
     year = request.args.get(
         "year",
-        type=int
+        type=int,
     )
 
-    query = (
-        Expense.query
-        .filter(
-            Expense.company_id ==
-            current_user.company_id
+    # -----------------------------------------------------
+    # ACTIVE COMPANY AND VIEW
+    # -----------------------------------------------------
+
+    company = get_expense_company()
+
+    if not company:
+        flash(
+            "Please select a company first.",
+            "warning",
         )
+
+        return redirect(
+            url_for("dashboard.index")
+        )
+
+    company_id = company.id
+    company_wide = is_company_wide_view()
+    branch = get_expense_branch()
+
+    # -----------------------------------------------------
+    # BASE EXPENSE QUERY
+    # -----------------------------------------------------
+
+    query = Expense.query.filter(
+        Expense.company_id == company_id
     )
+
+    # -----------------------------------------------------
+    # BRANCH VIEW
+    # -----------------------------------------------------
+
+    if not company_wide:
+
+        if not branch or branch.company_id != company_id:
+            flash(
+                "Please select a valid branch to view expenses.",
+                "warning",
+            )
+
+            return redirect(
+                url_for("dashboard.index")
+            )
+
+        query = query.filter(
+            Expense.branch_id == branch.id
+        )
 
     # -----------------------------------------------------
     # SEARCH
     # -----------------------------------------------------
 
     if search:
-
         query = query.filter(
             db.or_(
                 Expense.expense_number.ilike(
@@ -414,25 +446,18 @@ def expenses():
                 ),
                 Expense.reference.ilike(
                     f"%{search}%"
-                )
+                ),
             )
         )
 
     # -----------------------------------------------------
-    # COMPANY LOCAL DATE
+    # COMPANY-LOCAL DATE
     # -----------------------------------------------------
 
     current_company = now_company()
 
-    selected_month = (
-        month
-        or current_company.month
-    )
-
-    selected_year = (
-        year
-        or current_company.year
-    )
+    selected_month = month or current_company.month
+    selected_year = year or current_company.year
 
     # -----------------------------------------------------
     # PERIOD FILTER
@@ -440,69 +465,52 @@ def expenses():
 
     if period == "daily":
 
-        start_date, end_date = (
-            company_day_boundaries()
-        )
+        start_date, end_date = company_day_boundaries()
 
         query = query.filter(
             Expense.expense_date >= start_date,
-            Expense.expense_date < end_date
+            Expense.expense_date < end_date,
         )
 
     elif period == "weekly":
 
-        start_date, end_date = (
-            company_week_boundaries()
-        )
+        start_date, end_date = company_week_boundaries()
 
         query = query.filter(
             Expense.expense_date >= start_date,
-            Expense.expense_date < end_date
+            Expense.expense_date < end_date,
         )
 
     elif period == "monthly":
 
         if not 1 <= selected_month <= 12:
-
-            selected_month = (
-                current_company.month
-            )
+            selected_month = current_company.month
 
         if not 2000 <= selected_year <= 2100:
+            selected_year = current_company.year
 
-            selected_year = (
-                current_company.year
-            )
-
-        start_date, end_date = (
-            company_month_boundaries(
-                selected_year,
-                selected_month
-            )
+        start_date, end_date = company_month_boundaries(
+            selected_year,
+            selected_month,
         )
 
         query = query.filter(
             Expense.expense_date >= start_date,
-            Expense.expense_date < end_date
+            Expense.expense_date < end_date,
         )
 
     elif period == "yearly":
 
         if not 2000 <= selected_year <= 2100:
+            selected_year = current_company.year
 
-            selected_year = (
-                current_company.year
-            )
-
-        start_date, end_date = (
-            company_year_boundaries(
-                selected_year
-            )
+        start_date, end_date = company_year_boundaries(
+            selected_year
         )
 
         query = query.filter(
             Expense.expense_date >= start_date,
-            Expense.expense_date < end_date
+            Expense.expense_date < end_date,
         )
 
     # -----------------------------------------------------
@@ -513,19 +521,17 @@ def expenses():
         query
         .order_by(
             Expense.expense_date.desc(),
-            Expense.id.desc()
+            Expense.id.desc(),
         )
         .all()
     )
 
     total_amount = sum(
         (
-            Decimal(
-                str(expense.amount or 0)
-            )
+            Decimal(str(expense.amount or 0))
             for expense in expenses_list
         ),
-        Decimal("0.00")
+        Decimal("0.00"),
     )
 
     # -----------------------------------------------------
@@ -534,25 +540,24 @@ def expenses():
 
     years = range(
         current_company.year - 5,
-        current_company.year + 1
+        current_company.year + 1,
     )
+
+    # -----------------------------------------------------
+    # RENDER
+    # -----------------------------------------------------
 
     return render_template(
         "expenses/expenses.html",
-
         expenses=expenses_list,
-
         total_amount=total_amount,
-
         search=search,
-
         period=period,
-
         month=selected_month,
-
         year=selected_year,
-
-        years=years
+        years=years,
+        company_wide=company_wide,
+        current_branch=branch,
     )
 
 
@@ -562,19 +567,31 @@ def expenses():
 
 @expenses_bp.route(
     "/new",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("manage_expenses")
 def new_expense():
 
+    # -----------------------------------------------------
+    # REQUIRE SELECTED BRANCH
+    # -----------------------------------------------------
+
+    company, branch, error_response = require_expense_branch()
+
+    if error_response:
+        return error_response
+
     form = ExpenseForm()
+
+    # -----------------------------------------------------
+    # COMPANY-WIDE EXPENSE CATEGORIES
+    # -----------------------------------------------------
 
     categories = (
         ExpenseCategory.query
         .filter(
-            ExpenseCategory.company_id ==
-            current_user.company_id
+            ExpenseCategory.company_id == company.id
         )
         .order_by(
             ExpenseCategory.name.asc()
@@ -583,12 +600,13 @@ def new_expense():
     )
 
     form.category_id.choices = [
-        (
-            category.id,
-            category.name
-        )
+        (category.id, category.name)
         for category in categories
     ]
+
+    # -----------------------------------------------------
+    # SAVE EXPENSE
+    # -----------------------------------------------------
 
     if form.validate_on_submit():
 
@@ -597,155 +615,115 @@ def new_expense():
         )
 
         expense = Expense(
-            company_id=current_user.company_id,
-
+            company_id=company.id,
+            branch_id=branch.id,
             category_id=form.category_id.data,
-
             expense_number=generate_expense_number(),
-
             description=form.description.data.strip(),
-
             amount=form.amount.data,
-
             payment_method=form.payment_method.data,
-
             expense_date=expense_date,
-
             reference=(
                 form.reference.data.strip()
                 if form.reference.data
                 else None
             ),
-
             notes=(
                 form.notes.data.strip()
                 if form.notes.data
                 else None
             ),
-
-            created_by=current_user.id
+            created_by=current_user.id,
         )
 
-        db.session.add(
-            expense
-        )
+        db.session.add(expense)
 
         # -------------------------------------------------
-        # COMMIT EXPENSE
+        # COMMIT
         # -------------------------------------------------
 
         try:
-
             db.session.commit()
 
         except Exception as exc:
-
             db.session.rollback()
 
             current_app.logger.exception(
                 "EXPENSE SAVE ERROR: %s",
-                exc
+                exc,
             )
 
             flash(
-                "Unable to save the expense. "
-                "Please try again.",
-                "danger"
+                "Unable to save the expense. Please try again.",
+                "danger",
             )
 
             return render_template(
                 "expenses/expense_form.html",
                 form=form,
-                expense=None
+                expense=None,
+                current_branch=branch,
             )
 
-        # =================================================
-        # NOTIFICATIONS
-        # =================================================
+        # -------------------------------------------------
+        # BRANCH-SPECIFIC NOTIFICATION
+        # -------------------------------------------------
 
         try:
-
-            # ------------------------------------------------
-            # EXPENSE SUCCESS NOTIFICATION
-            # ------------------------------------------------
-            #
-            # DELIVERY CATEGORY:
-            #     expense
-            #
-            # SOUND:
-            #     success
-            #
-            # notify_success() automatically sets the sound
-            # to "success".
-            #
-            # NotificationAssignment controls who receives
-            # this notification.
-            #
-            # User sound preferences only control whether
-            # the success sound plays.
-            # ------------------------------------------------
-
             notify_success(
-                company_id=current_user.company_id,
-
+                company_id=company.id,
+                branch_id=expense.branch_id,
                 title="Expense Recorded",
-
                 message=(
-                    f"Expense "
-                    f"{expense.expense_number} "
-                    f"was recorded successfully "
-                    f"for "
+                    f"Expense {expense.expense_number} "
+                    f"was recorded successfully for "
                     f"{format_currency(expense.amount)}."
                 ),
-
                 notification_category="expense",
-
                 user_id=current_user.id,
-
                 link=url_for(
                     "expenses.view_expense",
-                    expense_id=expense.id
+                    expense_id=expense.id,
                 ),
-
                 reference_type="Expense",
-
-                reference_id=expense.id
+                reference_id=expense.id,
             )
 
-            # ------------------------------------------------
-            # FINANCIAL ALERTS
-            # ------------------------------------------------
-
+            # Financial alerts remain company-wide.
             run_expense_financial_alerts(
                 expense=expense,
-                user_id=current_user.id
+                user_id=current_user.id,
             )
 
         except Exception as notification_error:
-
             current_app.logger.exception(
-                "Notification processing failed "
-                "after expense %s: %s",
+                "Notification processing failed after "
+                "expense %s: %s",
                 expense.expense_number,
-                notification_error
+                notification_error,
             )
 
         flash(
             "Expense recorded successfully.",
-            "success"
+            "success",
         )
 
         return redirect(
             url_for(
                 "expenses.view_expense",
-                expense_id=expense.id
+                expense_id=expense.id,
             )
         )
+
+    # -----------------------------------------------------
+    # RENDER FORM
+    # -----------------------------------------------------
 
     return render_template(
         "expenses/expense_form.html",
         form=form,
-        expense=None
+        expense=None,
+        current_branch=branch,
     )
 
 
@@ -753,29 +731,33 @@ def new_expense():
 # VIEW EXPENSE
 # =========================================================
 
-@expenses_bp.route(
-    "/<int:expense_id>"
-)
+@expenses_bp.route("/<int:expense_id>")
 @login_required
 @company_permission_required("view_expenses")
-def view_expense(
-    expense_id
-):
+def view_expense(expense_id):
 
-    expense = (
-        Expense.query
-        .filter(
-            Expense.id == expense_id,
+    company = get_expense_company()
 
-            Expense.company_id ==
-            current_user.company_id
+    if not company:
+        flash(
+            "Please select a company first.",
+            "warning",
         )
-        .first_or_404()
+
+        return redirect(
+            url_for("dashboard.index")
+        )
+
+    expense = get_expense_or_404(
+        expense_id,
+        company.id,
     )
 
     return render_template(
         "expenses/expense_view.html",
-        expense=expense
+        expense=expense,
+        company_wide=is_company_wide_view(),
+        current_branch=get_expense_branch(),
     )
 
 
@@ -785,32 +767,40 @@ def view_expense(
 
 @expenses_bp.route(
     "/<int:expense_id>/edit",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("manage_expenses")
-def edit_expense(
-    expense_id
-):
+def edit_expense(expense_id):
 
-    expense = (
-        Expense.query
-        .filter(
-            Expense.id == expense_id,
+    # -----------------------------------------------------
+    # REQUIRE SELECTED BRANCH
+    # -----------------------------------------------------
 
-            Expense.company_id ==
-            current_user.company_id
-        )
-        .first_or_404()
+    company, branch, error_response = require_expense_branch()
+
+    if error_response:
+        return error_response
+
+    # -----------------------------------------------------
+    # BRANCH-SCOPED EXPENSE
+    # -----------------------------------------------------
+
+    expense = get_expense_or_404(
+        expense_id,
+        company.id,
     )
 
     form = ExpenseForm()
 
+    # -----------------------------------------------------
+    # COMPANY-WIDE CATEGORIES
+    # -----------------------------------------------------
+
     categories = (
         ExpenseCategory.query
         .filter(
-            ExpenseCategory.company_id ==
-            current_user.company_id
+            ExpenseCategory.company_id == company.id
         )
         .order_by(
             ExpenseCategory.name.asc()
@@ -819,99 +809,54 @@ def edit_expense(
     )
 
     form.category_id.choices = [
-        (
-            category.id,
-            category.name
-        )
+        (category.id, category.name)
         for category in categories
     ]
 
-    # =====================================================
+    # -----------------------------------------------------
     # GET
-    # =====================================================
+    # -----------------------------------------------------
 
     if request.method == "GET":
 
-        form.category_id.data = (
-            expense.category_id
-        )
-
-        form.description.data = (
-            expense.description
-        )
-
-        form.amount.data = (
-            expense.amount
-        )
-
-        form.payment_method.data = (
-            expense.payment_method
-        )
-
-        # Convert stored UTC timestamp back to the
-        # company's local calendar date.
+        form.category_id.data = expense.category_id
+        form.description.data = expense.description
+        form.amount.data = expense.amount
+        form.payment_method.data = expense.payment_method
 
         if expense.expense_date:
-
             local_expense_date = (
-                ensure_utc(
-                    expense.expense_date
-                )
-                .astimezone(
-                    get_company_timezone()
-                )
+                ensure_utc(expense.expense_date)
+                .astimezone(get_company_timezone())
             )
 
-            form.expense_date.data = (
-                local_expense_date.date()
-            )
+            form.expense_date.data = local_expense_date.date()
 
-        form.reference.data = (
-            expense.reference
-        )
+        form.reference.data = expense.reference
+        form.notes.data = expense.notes
 
-        form.notes.data = (
-            expense.notes
-        )
-
-    # =====================================================
+    # -----------------------------------------------------
     # POST
-    # =====================================================
+    # -----------------------------------------------------
 
     if form.validate_on_submit():
 
-        # -------------------------------------------------
-        # SAVE ORIGINAL DATE
-        # -------------------------------------------------
-
-        original_expense_date = (
-            expense.expense_date
-        )
+        original_expense_date = expense.expense_date
 
         # -------------------------------------------------
-        # UPDATE
+        # UPDATE EXPENSE
         # -------------------------------------------------
 
-        expense.category_id = (
-            form.category_id.data
-        )
+        expense.category_id = form.category_id.data
 
-        expense.description = (
-            form.description.data.strip()
-        )
+        expense.description = form.description.data.strip()
 
-        expense.amount = (
-            form.amount.data
-        )
+        expense.amount = form.amount.data
 
-        expense.payment_method = (
-            form.payment_method.data
-        )
+        expense.payment_method = form.payment_method.data
 
-        expense.expense_date = (
-            company_date_to_utc(
-                form.expense_date.data
-            )
+        expense.expense_date = company_date_to_utc(
+            form.expense_date.data
         )
 
         expense.reference = (
@@ -926,68 +871,57 @@ def edit_expense(
             else None
         )
 
+        # branch_id is deliberately not changed.
+        # An expense remains assigned to its original branch.
+
         # -------------------------------------------------
         # COMMIT
         # -------------------------------------------------
 
         try:
-
             db.session.commit()
 
         except Exception as exc:
-
             db.session.rollback()
 
             current_app.logger.exception(
                 "EXPENSE EDIT ERROR: %s",
-                exc
+                exc,
             )
 
             flash(
-                "Unable to update the expense. "
-                "Please try again.",
-                "danger"
+                "Unable to update the expense. Please try again.",
+                "danger",
             )
 
             return render_template(
                 "expenses/expense_form.html",
                 form=form,
-                expense=expense
+                expense=expense,
+                current_branch=branch,
             )
 
-        # =================================================
-        # NOTIFICATIONS
-        # =================================================
+        # -------------------------------------------------
+        # BRANCH-SPECIFIC NOTIFICATION
+        # -------------------------------------------------
 
         try:
-
-            # ------------------------------------------------
-            # EXPENSE UPDATE NOTIFICATION
-            # ------------------------------------------------
-
             notify_success(
-                company_id=current_user.company_id,
-
+                company_id=company.id,
+                branch_id=expense.branch_id,
                 title="Expense Updated",
-
                 message=(
-                    f"Expense "
-                    f"{expense.expense_number} "
+                    f"Expense {expense.expense_number} "
                     "was updated successfully."
                 ),
-
                 notification_category="expense",
-
                 user_id=current_user.id,
-
                 link=url_for(
                     "expenses.view_expense",
-                    expense_id=expense.id
+                    expense_id=expense.id,
                 ),
-
                 reference_type="Expense",
-
-                reference_id=expense.id
+                reference_id=expense.id,
             )
 
             # ------------------------------------------------
@@ -996,24 +930,22 @@ def edit_expense(
 
             run_expense_financial_alerts(
                 expense=expense,
-                user_id=current_user.id
+                user_id=current_user.id,
             )
 
             # ------------------------------------------------
-            # IF DATE CHANGED, ALSO CHECK ORIGINAL DATE
+            # CHECK ORIGINAL DATE IF DATE CHANGED
             # ------------------------------------------------
 
             if (
                 original_expense_date
                 and expense.expense_date
-                and
-                ensure_utc(
+                and ensure_utc(
                     original_expense_date
                 ).astimezone(
                     get_company_timezone()
                 ).date()
-                !=
-                ensure_utc(
+                != ensure_utc(
                     expense.expense_date
                 ).astimezone(
                     get_company_timezone()
@@ -1021,61 +953,55 @@ def edit_expense(
             ):
 
                 original_financial_date = (
-                    ensure_utc(
-                        original_expense_date
-                    )
-                    .astimezone(
-                        get_company_timezone()
-                    )
+                    ensure_utc(original_expense_date)
+                    .astimezone(get_company_timezone())
                     .date()
                 )
 
                 (
                     original_start_datetime,
-                    original_end_datetime
+                    original_end_datetime,
                 ) = company_day_boundaries(
                     original_financial_date
                 )
 
+                # Financial alerts remain company-wide.
                 check_financial_alerts(
-                    company_id=current_user.company_id,
-
-                    start_datetime=(
-                        original_start_datetime
-                    ),
-
-                    end_datetime=(
-                        original_end_datetime
-                    ),
-
-                    user_id=current_user.id
+                    company_id=company.id,
+                    start_datetime=original_start_datetime,
+                    end_datetime=original_end_datetime,
+                    user_id=current_user.id,
                 )
 
         except Exception as notification_error:
-
             current_app.logger.exception(
-                "Notification processing failed "
-                "after expense update %s: %s",
+                "Notification processing failed after "
+                "expense update %s: %s",
                 expense.expense_number,
-                notification_error
+                notification_error,
             )
 
         flash(
             "Expense updated successfully.",
-            "success"
+            "success",
         )
 
         return redirect(
             url_for(
                 "expenses.view_expense",
-                expense_id=expense.id
+                expense_id=expense.id,
             )
         )
+
+    # -----------------------------------------------------
+    # RENDER FORM
+    # -----------------------------------------------------
 
     return render_template(
         "expenses/expense_form.html",
         form=form,
-        expense=expense
+        expense=expense,
+        current_branch=branch,
     )
 
 
@@ -1085,172 +1011,131 @@ def edit_expense(
 
 @expenses_bp.route(
     "/<int:expense_id>/delete",
-    methods=["POST"]
+    methods=["POST"],
 )
 @login_required
 @company_permission_required("manage_expenses")
-def delete_expense(
-    expense_id
-):
+def delete_expense(expense_id):
 
-    expense = (
-        Expense.query
-        .filter(
-            Expense.id == expense_id,
+    # -----------------------------------------------------
+    # REQUIRE SELECTED BRANCH
+    # -----------------------------------------------------
 
-            Expense.company_id ==
-            current_user.company_id
-        )
-        .first_or_404()
+    company, branch, error_response = require_expense_branch()
+
+    if error_response:
+        return error_response
+
+    # -----------------------------------------------------
+    # BRANCH-SCOPED EXPENSE
+    # -----------------------------------------------------
+
+    expense = get_expense_or_404(
+        expense_id,
+        company.id,
     )
 
     # -----------------------------------------------------
     # SAVE VALUES BEFORE DELETE
     # -----------------------------------------------------
 
-    expense_number = (
-        expense.expense_number
-    )
-
-    expense_date = (
-        expense.expense_date
-    )
+    expense_number = expense.expense_number
+    expense_date = expense.expense_date
+    expense_branch_id = expense.branch_id
 
     expense_amount = Decimal(
-        str(
-            expense.amount or 0
-        )
+        str(expense.amount or 0)
     )
 
     # -----------------------------------------------------
     # DELETE
     # -----------------------------------------------------
 
-    db.session.delete(
-        expense
-    )
+    db.session.delete(expense)
 
     try:
-
         db.session.commit()
 
     except Exception as exc:
-
         db.session.rollback()
 
         current_app.logger.exception(
             "EXPENSE DELETE ERROR: %s",
-            exc
+            exc,
         )
 
         flash(
-            "Unable to delete the expense. "
-            "Please try again.",
-            "danger"
+            "Unable to delete the expense. Please try again.",
+            "danger",
         )
 
         return redirect(
-            url_for(
-                "expenses.view_expense",
-                expense_id=expense_id
-            )
+            url_for("expenses.expenses")
         )
 
-    # =====================================================
-    # NOTIFICATIONS
-    # =====================================================
+    # -----------------------------------------------------
+    # BRANCH-SPECIFIC NOTIFICATION
+    # -----------------------------------------------------
 
     try:
-
-        # ------------------------------------------------
-        # EXPENSE DELETE NOTIFICATION
-        # ------------------------------------------------
-        #
-        # Delivery category = expense
-        # Sound = success
-        #
-        # The notification assignment determines who
-        # receives this notification.
-        # ------------------------------------------------
-
         notify_success(
-            company_id=current_user.company_id,
-
+            company_id=company.id,
+            branch_id=expense_branch_id,
             title="Expense Deleted",
-
             message=(
-                f"Expense "
-                f"{expense_number} "
-                f"was deleted successfully. "
-
+                f"Expense {expense_number} was deleted successfully. "
                 f"{format_currency(expense_amount)} "
                 "was removed from expenses."
             ),
-
             notification_category="expense",
-
             user_id=current_user.id,
-
-            link=url_for(
-                "expenses.expenses"
-            ),
-
+            link=url_for("expenses.expenses"),
             reference_type="Expense",
-
-            reference_id=expense_id
+            reference_id=expense_id,
         )
 
-        # ------------------------------------------------
+        # -------------------------------------------------
         # FINANCIAL ALERTS
-        # ------------------------------------------------
+        # -------------------------------------------------
 
         if expense_date:
 
             expense_local_date = (
-                ensure_utc(
-                    expense_date
-                )
-                .astimezone(
-                    get_company_timezone()
-                )
+                ensure_utc(expense_date)
+                .astimezone(get_company_timezone())
                 .date()
             )
 
             (
                 start_datetime,
-                end_datetime
+                end_datetime,
             ) = company_day_boundaries(
                 expense_local_date
             )
 
+            # Financial alerts remain company-wide.
             check_financial_alerts(
-                company_id=current_user.company_id,
-
+                company_id=company.id,
                 start_datetime=start_datetime,
-
                 end_datetime=end_datetime,
-
-                user_id=current_user.id
+                user_id=current_user.id,
             )
 
     except Exception as notification_error:
-
         current_app.logger.exception(
-            "Notification processing failed "
-            "after expense deletion %s: %s",
+            "Notification processing failed after "
+            "expense deletion %s: %s",
             expense_number,
-            notification_error
+            notification_error,
         )
 
     flash(
         "Expense deleted successfully.",
-        "success"
+        "success",
     )
 
     return redirect(
-        url_for(
-            "expenses.expenses"
-        )
+        url_for("expenses.expenses")
     )
 
 
@@ -1260,76 +1145,84 @@ def delete_expense(
 
 @expenses_bp.route(
     "/categories",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("manage_expenses")
 def categories():
 
+    company = get_expense_company()
+
+    if not company:
+        flash(
+            "Please select a company first.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("dashboard.index")
+        )
+
     form = ExpenseCategoryForm()
+
+    # -----------------------------------------------------
+    # CREATE CATEGORY
+    # -----------------------------------------------------
 
     if form.validate_on_submit():
 
         category = ExpenseCategory(
-            company_id=current_user.company_id,
-
+            company_id=company.id,
             name=form.name.data.strip(),
-
             description=(
                 form.description.data.strip()
                 if form.description.data
                 else None
-            )
+            ),
         )
 
-        db.session.add(
-            category
-        )
+        db.session.add(category)
 
         try:
-
             db.session.commit()
 
             flash(
                 "Expense category created successfully.",
-                "success"
+                "success",
             )
 
             return redirect(
-                url_for(
-                    "expenses.categories"
-                )
+                url_for("expenses.categories")
             )
 
         except Exception as exc:
-
             db.session.rollback()
 
             current_app.logger.exception(
                 "EXPENSE CATEGORY CREATE ERROR: %s",
-                exc
+                exc,
             )
 
             flash(
                 "Unable to create the expense category.",
-                "danger"
+                "danger",
             )
 
-    categories = (
+    # -----------------------------------------------------
+    # COMPANY CATEGORIES
+    # -----------------------------------------------------
+
+    categories_list = (
         ExpenseCategory.query
-        .filter_by(
-            company_id=current_user.company_id
-        )
-        .order_by(
-            ExpenseCategory.name.asc()
-        )
+        .filter_by(company_id=company.id)
+        .order_by(ExpenseCategory.name.asc())
         .all()
     )
 
     return render_template(
         "expenses/expense_categories.html",
         form=form,
-        categories=categories
+        categories=categories_list,
     )
 
 
@@ -1339,68 +1232,75 @@ def categories():
 
 @expenses_bp.route(
     "/categories/<int:category_id>/delete",
-    methods=["POST"]
+    methods=["POST"],
 )
 @login_required
 @company_permission_required("manage_expenses")
-def delete_category(
-    category_id
-):
+def delete_category(category_id):
+
+    company = get_expense_company()
+
+    if not company:
+        flash(
+            "Please select a company first.",
+            "warning",
+        )
+
+        return redirect(
+            url_for("dashboard.index")
+        )
+
+    # -----------------------------------------------------
+    # COMPANY-SCOPED CATEGORY
+    # -----------------------------------------------------
 
     category = (
         ExpenseCategory.query
         .filter(
             ExpenseCategory.id == category_id,
-
-            ExpenseCategory.company_id ==
-            current_user.company_id
+            ExpenseCategory.company_id == company.id,
         )
         .first_or_404()
     )
 
-    if category.expenses:
+    # -----------------------------------------------------
+    # PREVENT DELETING USED CATEGORY
+    # -----------------------------------------------------
 
+    if category.expenses:
         flash(
             "This category cannot be deleted because "
             "it is already used by an expense.",
-            "warning"
+            "warning",
         )
 
         return redirect(
-            url_for(
-                "expenses.categories"
-            )
+            url_for("expenses.categories")
         )
 
-    db.session.delete(
-        category
-    )
+    db.session.delete(category)
 
     try:
-
         db.session.commit()
 
         flash(
             "Expense category deleted successfully.",
-            "success"
+            "success",
         )
 
     except Exception as exc:
-
         db.session.rollback()
 
         current_app.logger.exception(
             "EXPENSE CATEGORY DELETE ERROR: %s",
-            exc
+            exc,
         )
 
         flash(
             "Unable to delete the expense category.",
-            "danger"
+            "danger",
         )
 
     return redirect(
-        url_for(
-            "expenses.categories"
-        )
+        url_for("expenses.categories")
     )
