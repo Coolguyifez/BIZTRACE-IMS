@@ -1,3 +1,4 @@
+
 from datetime import datetime, date, time
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
@@ -23,17 +24,54 @@ DEFAULT_WEEK_STARTS = "Monday"
 
 
 # ============================================================
+# COMPANY SETTINGS BY COMPANY ID OR COMPANY OBJECT
+# ============================================================
+
+def get_company_settings(company_id):
+    """
+    Get settings for a specific company.
+
+    Accepts either:
+        - A company ID
+        - A Company model instance
+
+    Useful for public storefronts and background operations
+    where current_user may not belong to the target company.
+    """
+
+    if not company_id:
+        return None
+
+    # Allow passing a Company object instead of its ID.
+    company_id = getattr(
+        company_id,
+        "id",
+        company_id
+    )
+
+    return CompanySetting.query.filter_by(
+        company_id=company_id
+    ).first()
+
+
+# ============================================================
 # CURRENT COMPANY SETTINGS
 # ============================================================
 
-def get_current_company_settings():
+def get_current_company_settings(company=None):
     """
-    Return settings belonging to the currently
-    authenticated user's company.
+    Return settings belonging to the specified company.
 
-    System Administrators have no company_id,
-    so None is returned for them.
+    If a company is supplied, its settings are returned.
+
+    Otherwise, use the authenticated user's company.
+
+    System Administrators without a company_id receive
+    default settings unless a company is explicitly supplied.
     """
+
+    if company is not None:
+        return get_company_settings(company)
 
     if not current_user.is_authenticated:
         return None
@@ -47,38 +85,16 @@ def get_current_company_settings():
     if not company_id:
         return None
 
-    return CompanySetting.query.filter_by(
-        company_id=company_id
-    ).first()
-
-
-# ============================================================
-# COMPANY SETTINGS BY COMPANY ID
-# ============================================================
-
-def get_company_settings(company_id):
-    """
-    Get settings for a specific company.
-
-    Useful when processing data for a company
-    outside the current-user context.
-    """
-
-    if not company_id:
-        return None
-
-    return CompanySetting.query.filter_by(
-        company_id=company_id
-    ).first()
+    return get_company_settings(company_id)
 
 
 # ============================================================
 # CURRENCY
 # ============================================================
 
-def get_currency_code():
+def get_currency_code(company=None):
 
-    settings = get_current_company_settings()
+    settings = get_current_company_settings(company)
 
     if settings and settings.currency_code:
         return settings.currency_code
@@ -86,9 +102,9 @@ def get_currency_code():
     return DEFAULT_CURRENCY_CODE
 
 
-def get_currency_symbol():
+def get_currency_symbol(company=None):
 
-    settings = get_current_company_settings()
+    settings = get_current_company_settings(company)
 
     if settings and settings.currency_symbol:
         return settings.currency_symbol
@@ -96,22 +112,31 @@ def get_currency_symbol():
     return DEFAULT_CURRENCY_SYMBOL
 
 
-def get_decimal_places():
+def get_decimal_places(company=None):
 
-    settings = get_current_company_settings()
+    settings = get_current_company_settings(company)
 
     if settings and settings.decimal_places is not None:
-        return settings.decimal_places
+        try:
+            return max(
+                0,
+                min(6, int(settings.decimal_places))
+            )
+        except (ValueError, TypeError):
+            pass
 
     return DEFAULT_DECIMAL_PLACES
 
 
-def get_currency_position():
+def get_currency_position(company=None):
 
-    settings = get_current_company_settings()
+    settings = get_current_company_settings(company)
 
     if settings and settings.currency_position:
-        return settings.currency_position
+        position = settings.currency_position.lower().strip()
+
+        if position in ("before", "after"):
+            return position
 
     return DEFAULT_CURRENCY_POSITION
 
@@ -120,16 +145,28 @@ def get_currency_position():
 # FORMAT CURRENCY
 # ============================================================
 
-def format_currency(amount):
+def format_currency(amount, company=None):
     """
-    Format a financial amount according to the
-    current company's currency settings.
+    Format a financial amount according to company currency settings.
+
+    Args:
+        amount: Financial amount.
+        company: Optional Company model instance or company ID.
 
     Examples:
+        format_currency(1500)
+            -> ₦1,500.00
 
-        ₦1,500.00
-        $1,500.00
-        1,500.00 €
+        format_currency(1500, company)
+            -> Uses that company's configured currency.
+
+    Supports:
+        - Currency symbol
+        - Decimal places
+        - Currency symbol position
+        - Public storefronts
+        - Authenticated company users
+        - System administrators processing another company
     """
 
     if amount is None:
@@ -138,6 +175,9 @@ def format_currency(amount):
     try:
         amount = Decimal(str(amount))
 
+        if not amount.is_finite():
+            amount = Decimal("0")
+
     except (
         InvalidOperation,
         ValueError,
@@ -145,9 +185,9 @@ def format_currency(amount):
     ):
         amount = Decimal("0")
 
-    decimal_places = get_decimal_places()
-    symbol = get_currency_symbol()
-    position = get_currency_position()
+    decimal_places = get_decimal_places(company)
+    symbol = get_currency_symbol(company)
+    position = get_currency_position(company)
 
     formatted_amount = (
         f"{amount:,.{decimal_places}f}"
@@ -236,7 +276,7 @@ def normalize_datetime(value):
     """
     Convert a database datetime into an aware UTC datetime.
 
-    BizFlow stores timestamps using UTC.
+    BizTrace IMS stores timestamps using UTC.
     """
 
     if not isinstance(value, datetime):

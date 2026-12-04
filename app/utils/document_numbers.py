@@ -17,29 +17,37 @@ from app.models import (
 # COMPANY SETTINGS
 # ============================================================
 
-def get_company_settings():
+def get_company_settings(company_id=None):
     """
-    Get the settings for the currently logged-in company.
+    Get settings for a specific company.
 
-    If the company does not have a settings record yet,
-    create one using the model defaults.
+    If company_id is omitted, use the currently logged-in
+    user's company.
+
+    Create default settings when none exist.
     """
+
+    if company_id is None:
+        company_id = current_user.company_id
+
+    if company_id is None:
+        raise ValueError(
+            "A company ID is required to retrieve company settings."
+        )
 
     settings = CompanySetting.query.filter_by(
-        company_id=current_user.company_id
+        company_id=company_id
     ).first()
 
     if not settings:
-
         settings = CompanySetting(
-            company_id=current_user.company_id
+            company_id=company_id
         )
 
         db.session.add(settings)
         db.session.flush()
 
     return settings
-
 
 # ============================================================
 # COMPANY LOCAL TIME
@@ -201,8 +209,7 @@ def generate_document_number(
     # --------------------------------------------------------
 
     query = model.query.filter(
-        model.company_id ==
-        current_user.company_id
+        model.company_id == settings.company_id
     )
 
     query = query.filter(
@@ -272,6 +279,25 @@ def generate_document_number(
         f"{sequence}"
     )
 
+def generate_company_invoice_number(company_id):
+    """
+    Generate an invoice number using the settings
+    of the company that owns the sale.
+    """
+
+    settings = get_company_settings(company_id)
+
+    if not settings:
+        raise ValueError(
+            "Company settings could not be found."
+        )
+
+    return generate_document_number(
+        model=Sale,
+        number_field="invoice_number",
+        prefix=settings.invoice_prefix,
+        settings=settings
+    )
 
 # ============================================================
 # INVOICE
