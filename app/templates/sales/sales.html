@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Sales{% endblock %}
@@ -28,6 +29,7 @@
 
         </div>
 
+        {% if not company_wide_view %}
         <div>
 
             <a
@@ -41,6 +43,7 @@
             </a>
 
         </div>
+        {% endif %}
 
     </div>
 
@@ -377,6 +380,12 @@
                                     Date
                                 </th>
 
+                                {% if company_wide_view %}
+                                <th>
+                                    Branch
+                                </th>
+                                {% endif %}
+
                                 <th>
                                     Customer
                                 </th>
@@ -454,6 +463,33 @@
                                     </div>
 
                                 </td>
+
+
+                                <!-- =================================================
+                                     BRANCH (COMPANY-WIDE VIEW)
+                                     ================================================= -->
+
+                                {% if company_wide_view %}
+
+                                <td>
+
+                                    {% if sale.branch %}
+
+                                        <span class="text-dark">
+                                            {{ sale.branch.name }}
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Historical / Unassigned
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                {% endif %}
 
 
                                 <!-- =================================================
@@ -630,6 +666,8 @@
                                             </li>
 
 
+                                            {% if not company_wide_view %}
+
                                             <!-- EDIT -->
 
                                             <li>
@@ -685,6 +723,8 @@
                                                 </form>
 
                                             </li>
+
+                                            {% endif %}
 
                                         </ul>
 
@@ -751,6 +791,8 @@
                     {% endif %}
 
 
+                    {% if not company_wide_view %}
+
                     <a
                         href="{{ url_for('sales.new_sale') }}"
                         class="btn btn-primary rounded-pill px-4"
@@ -761,6 +803,8 @@
                         Create First Sale
 
                     </a>
+
+                    {% endif %}
 
                 </div>
 

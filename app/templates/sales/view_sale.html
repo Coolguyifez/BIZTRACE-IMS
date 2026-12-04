@@ -4,6 +4,19 @@
 
 {% block content %}
 
+{# =========================================================
+   ACTIVE COMPANY AND STOREFRONT CONTEXT
+   ========================================================= #}
+
+{% set active_company = g.current_company if g.current_company is defined else none %}
+{% set sale_branch = sale.branch %}
+{% set company_storefront = active_company.storefront if active_company and active_company.storefront is defined else none %}
+
+{% set storefront_url = none %}
+{% if company_storefront and company_storefront.slug %}
+    {% set storefront_url = request.url_root.rstrip('/') ~ '/store/' ~ company_storefront.slug %}
+{% endif %}
+
 <div class="container-fluid py-3 py-md-4 sale-page">
 
     <!-- =========================================================
@@ -11,9 +24,6 @@
     ========================================================== -->
     <div class="screen-sale">
 
-        <!-- =====================================================
-             PAGE HEADER
-        ====================================================== -->
         <div class="sale-page-header mb-3 mb-md-4">
 
             <div class="sale-page-heading">
@@ -32,7 +42,6 @@
 
             </div>
 
-
             <div class="sale-actions">
 
                 <button
@@ -43,7 +52,6 @@
                     <i class="bi bi-printer me-2"></i>
                     Print Invoice
                 </button>
-
 
                 <a
                     href="{{ url_for('sales.sales') }}"
@@ -57,20 +65,14 @@
 
         </div>
 
-
-        <!-- =====================================================
-             SALE CARD
-        ====================================================== -->
+        <!-- SALE CARD -->
         <div class="card border-0 shadow-sm sale-view-card">
 
             <div class="card-body sale-card-body">
 
-                <!-- =================================================
-                     SALE INFORMATION
-                ================================================== -->
+                <!-- SALE INFORMATION -->
                 <div class="sale-info-grid mb-4">
 
-                    <!-- CUSTOMER -->
                     <div class="sale-info-item">
 
                         <div class="info-label text-muted">
@@ -78,50 +80,37 @@
                         </div>
 
                         <div class="fw-semibold sale-value">
-
                             {% if sale.customer %}
                                 {{ sale.customer.name }}
                             {% else %}
                                 Walk-in Customer
                             {% endif %}
-
                         </div>
-
 
                         {% if sale.customer %}
 
                             {% if sale.customer.phone %}
-
-                            <div class="text-secondary small mt-1">
-                                {{ sale.customer.phone }}
-                            </div>
-
+                                <div class="text-secondary small mt-1">
+                                    {{ sale.customer.phone }}
+                                </div>
                             {% endif %}
-
 
                             {% if sale.customer.email %}
-
-                            <div class="text-secondary small">
-                                {{ sale.customer.email }}
-                            </div>
-
+                                <div class="text-secondary small">
+                                    {{ sale.customer.email }}
+                                </div>
                             {% endif %}
 
-
                             {% if sale.customer.address %}
-
-                            <div class="text-secondary small sale-break-text">
-                                {{ sale.customer.address }}
-                            </div>
-
+                                <div class="text-secondary small sale-break-text">
+                                    {{ sale.customer.address }}
+                                </div>
                             {% endif %}
 
                         {% endif %}
 
                     </div>
 
-
-                    <!-- DATE -->
                     <div class="sale-info-item">
 
                         <div class="info-label text-muted">
@@ -134,14 +123,11 @@
 
                     </div>
 
-
-                    <!-- STATUS -->
                     <div class="sale-info-item">
 
                         <div class="info-label text-muted">
                             PAYMENT STATUS
                         </div>
-
 
                         {% if sale.payment_status == "Paid" %}
 
@@ -165,12 +151,29 @@
 
                     </div>
 
+                    <div class="sale-info-item">
+
+                        <div class="info-label text-muted">
+                            BRANCH
+                        </div>
+
+                        <div class="fw-semibold sale-value">
+
+                            {% if sale.branch %}
+                                {{ sale.branch.name }}
+                            {% else %}
+                                <span class="text-secondary">
+                                    Historical / Unassigned
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
                 </div>
 
-
-                <!-- =================================================
-                     ITEMS
-                ================================================== -->
+                <!-- ITEMS -->
                 <div class="sale-items-wrapper">
 
                     <div class="table-responsive sale-table-scroll">
@@ -178,37 +181,15 @@
                         <table class="table align-middle mb-0 sale-items-table">
 
                             <thead>
-
                                 <tr>
-
-                                    <th class="sale-number-col">
-                                        #
-                                    </th>
-
-                                    <th>
-                                        Item
-                                    </th>
-
-                                    <th class="sale-type-col">
-                                        Type
-                                    </th>
-
-                                    <th class="text-end sale-qty-col">
-                                        Qty
-                                    </th>
-
-                                    <th class="text-end sale-price-col">
-                                        Unit Price
-                                    </th>
-
-                                    <th class="text-end sale-total-col">
-                                        Total
-                                    </th>
-
+                                    <th class="sale-number-col">#</th>
+                                    <th>Item</th>
+                                    <th class="sale-type-col">Type</th>
+                                    <th class="text-end sale-qty-col">Qty</th>
+                                    <th class="text-end sale-price-col">Unit Price</th>
+                                    <th class="text-end sale-total-col">Total</th>
                                 </tr>
-
                             </thead>
-
 
                             <tbody>
 
@@ -220,35 +201,30 @@
                                         {{ loop.index }}
                                     </td>
 
-
-                                    <!-- ITEM -->
                                     <td>
 
                                         <div class="fw-semibold sale-product-name">
                                             {{ item.item_name }}
                                         </div>
 
-
                                         {% if item.item_code %}
 
-                                        <div class="small text-body-secondary">
+                                            <div class="small text-body-secondary">
 
-                                            {% if item.item_type == "product" %}
-                                                SKU:
-                                            {% else %}
-                                                Code:
-                                            {% endif %}
+                                                {% if item.item_type == "product" %}
+                                                    SKU:
+                                                {% else %}
+                                                    Code:
+                                                {% endif %}
 
-                                            <code>{{ item.item_code }}</code>
+                                                <code>{{ item.item_code }}</code>
 
-                                        </div>
+                                            </div>
 
                                         {% endif %}
 
                                     </td>
 
-
-                                    <!-- TYPE -->
                                     <td class="sale-type-col">
 
                                         {% if item.item_type == "service" %}
@@ -269,8 +245,6 @@
 
                                     </td>
 
-
-                                    <!-- QUANTITY -->
                                     <td class="text-end sale-qty-col">
 
                                         {{ "{:,.1f}".format(item.quantity) }}
@@ -291,20 +265,12 @@
 
                                     </td>
 
-
-                                    <!-- UNIT PRICE -->
                                     <td class="text-end sale-price-col">
-
                                         {{ format_currency(item.unit_price) }}
-
                                     </td>
 
-
-                                    <!-- TOTAL -->
                                     <td class="text-end fw-semibold sale-total-col">
-
                                         {{ format_currency(item.total) }}
-
                                     </td>
 
                                 </tr>
@@ -319,102 +285,52 @@
 
                 </div>
 
-
-                <!-- =================================================
-                     TOTALS
-                ================================================== -->
+                <!-- TOTALS -->
                 <div class="sale-total-area">
 
                     <div class="sale-summary">
 
                         <div class="summary-row">
-
-                            <span>
-                                Subtotal
-                            </span>
-
-                            <span>
-                                {{ format_currency(sale.subtotal) }}
-                            </span>
-
+                            <span>Subtotal</span>
+                            <span>{{ format_currency(sale.subtotal) }}</span>
                         </div>
-
 
                         <div class="summary-row">
-
-                            <span>
-                                Discount
-                            </span>
-
-                            <span>
-                                {{ format_currency(sale.discount) }}
-                            </span>
-
+                            <span>Discount</span>
+                            <span>{{ format_currency(sale.discount) }}</span>
                         </div>
-
 
                         <div class="summary-row">
-
-                            <span>
-                                Tax
-                            </span>
-
-                            <span>
-                                {{ format_currency(sale.tax) }}
-                            </span>
-
+                            <span>Tax</span>
+                            <span>{{ format_currency(sale.tax) }}</span>
                         </div>
-
 
                         <hr>
 
-
                         <div class="summary-row summary-total">
-
-                            <span>
-                                Total
-                            </span>
-
-                            <span>
-                                {{ format_currency(sale.total) }}
-                            </span>
-
+                            <span>Total</span>
+                            <span>{{ format_currency(sale.total) }}</span>
                         </div>
 
-
                         <div class="summary-row">
-
-                            <span>
-                                Paid
-                            </span>
-
+                            <span>Paid</span>
                             <span class="text-success">
                                 {{ format_currency(sale.paid_amount) }}
                             </span>
-
                         </div>
 
-
                         <div class="summary-row">
-
-                            <span>
-                                Balance
-                            </span>
-
+                            <span>Balance</span>
                             <span class="text-danger">
                                 {{ format_currency(sale.balance) }}
                             </span>
-
                         </div>
 
                     </div>
 
                 </div>
 
-
-                <!-- =================================================
-                     PAYMENT DETAILS
-                ================================================== -->
+                <!-- PAYMENT DETAILS -->
                 {% if sale.payments %}
 
                 <div class="sale-section">
@@ -423,164 +339,112 @@
                         Payment Details
                     </div>
 
-
                     {% for payment in sale.payments %}
 
                     <div class="screen-payment">
 
                         <div class="payment-grid">
 
-                            <!-- METHOD -->
                             <div>
-
                                 <div class="small text-body-secondary">
                                     Method
                                 </div>
-
                                 <div class="fw-semibold">
                                     {{ payment.method }}
                                 </div>
-
                             </div>
 
-
-                            <!-- AMOUNT -->
                             <div>
-
                                 <div class="small text-body-secondary">
                                     Amount
                                 </div>
-
                                 <div class="fw-semibold">
                                     {{ format_currency(payment.amount) }}
                                 </div>
-
                             </div>
 
-
-                            <!-- DATE -->
                             <div>
-
                                 <div class="small text-body-secondary">
                                     Date
                                 </div>
-
                                 <div class="sale-break-text">
                                     {{ format_company_datetime(payment.payment_date) }}
                                 </div>
-
                             </div>
 
-
-                            <!-- BANK TRANSFER -->
                             {% if payment.method == "Bank Transfer" %}
 
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         Bank Paid Into
                                     </div>
-
                                     <div class="sale-break-text">
                                         {{ payment.bank_name or "None" }}
                                     </div>
-
                                 </div>
 
-
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         Account Name
                                     </div>
-
                                     <div class="sale-break-text">
                                         {{ payment.account_name or "None" }}
                                     </div>
-
                                 </div>
 
-
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         Account Number
                                     </div>
-
                                     <div class="sale-break-text">
                                         {{ payment.account_number or "None" }}
                                     </div>
-
                                 </div>
 
-
                                 {% if payment.reference %}
-
                                 <div class="payment-reference">
-
                                     <div class="small text-body-secondary">
                                         Transfer Reference
                                     </div>
-
                                     <div class="fw-semibold sale-break-text">
                                         {{ payment.reference }}
                                     </div>
-
                                 </div>
-
                                 {% endif %}
 
-
-                            <!-- POS -->
                             {% elif payment.method == "POS" %}
 
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         Bank Paid Into
                                     </div>
-
                                     <div class="sale-break-text">
                                         {{ payment.bank_name or "None" }}
                                     </div>
-
                                 </div>
 
-
                                 {% if payment.reference %}
-
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         POS Reference
                                     </div>
-
                                     <div class="fw-semibold sale-break-text">
                                         {{ payment.reference }}
                                     </div>
-
                                 </div>
-
                                 {% endif %}
 
-
-                            <!-- OTHER METHODS -->
                             {% else %}
 
                                 {% if payment.reference %}
-
                                 <div>
-
                                     <div class="small text-body-secondary">
                                         Reference
                                     </div>
-
                                     <div class="fw-semibold sale-break-text">
                                         {{ payment.reference }}
                                     </div>
-
                                 </div>
-
                                 {% endif %}
 
                             {% endif %}
@@ -595,10 +459,7 @@
 
                 {% endif %}
 
-
-                <!-- =================================================
-                     NOTES
-                ================================================== -->
+                <!-- NOTES -->
                 {% if sale.notes %}
 
                 <div class="sale-section">
@@ -615,10 +476,7 @@
 
                 {% endif %}
 
-
-                <!-- =================================================
-                     SOLD BY
-                ================================================== -->
+                <!-- SOLD BY -->
                 <div class="sale-section">
 
                     <div class="info-label text-muted">
@@ -642,19 +500,13 @@
                             {% endfor %}
 
                             {% if active_roles %}
-
                                 <br>
-
-                                <code>
-                                    {{ active_roles | join(', ') }}
-                                </code>
-
+                                <code>{{ active_roles | join(', ') }}</code>
                             {% endif %}
 
                         {% endif %}
 
                     </div>
-
 
                     {% if sale.created_by_user and sale.created_by_user.email %}
 
@@ -678,69 +530,87 @@
     ========================================================== -->
     <div class="print-invoice">
 
-        <!-- COMPANY -->
+        <!-- COMPANY HEADER -->
         <header class="receipt-header">
 
             <h1 class="receipt-company-name">
-                {{ current_user.company.name }}
+                {{ active_company.name if active_company else "Company" }}
             </h1>
 
             <div class="receipt-document-title">
                 SALES INVOICE
             </div>
 
+            {% if sale_branch %}
+
+                <div class="receipt-branch-contact">
+
+                    <strong>{{ sale_branch.name }}</strong>
+
+                    {% if sale_branch.address %}
+                        <div>{{ sale_branch.address }}</div>
+                    {% endif %}
+
+                    {% set branch_location = [] %}
+
+                    {% if sale_branch.city %}
+                        {% set _ = branch_location.append(sale_branch.city) %}
+                    {% endif %}
+
+                    {% if sale_branch.state %}
+                        {% set _ = branch_location.append(sale_branch.state) %}
+                    {% endif %}
+
+                    {% if sale_branch.country %}
+                        {% set _ = branch_location.append(sale_branch.country) %}
+                    {% endif %}
+
+                    {% if branch_location %}
+                        <div>{{ branch_location | join(', ') }}</div>
+                    {% endif %}
+
+                    {% if sale_branch.phone %}
+                        <div>Phone: {{ sale_branch.phone }}</div>
+                    {% endif %}
+
+                </div>
+
+            {% endif %}
+
         </header>
 
-
-        <!-- =====================================================
-             INVOICE META
-        ====================================================== -->
+        <!-- INVOICE META -->
         <section class="receipt-meta">
 
             <div class="receipt-meta-row">
-
-                <span>
-                    Invoice
-                </span>
-
-                <strong>
-                    {{ sale.invoice_number }}
-                </strong>
-
+                <span>Invoice</span>
+                <strong>{{ sale.invoice_number }}</strong>
             </div>
 
+            <div class="receipt-meta-row">
+                <span>Date</span>
+                <strong>{{ format_company_date(sale.sale_date) }}</strong>
+            </div>
+
+            <div class="receipt-meta-row">
+                <span>Status</span>
+                <strong>{{ sale.payment_status }}</strong>
+            </div>
+
+            <div class="receipt-meta-row">
+                <span>Branch</span>
+                <strong>
+                    {% if sale.branch %}
+                        {{ sale.branch.name }}
+                    {% else %}
+                        Historical / Unassigned
+                    {% endif %}
+                </strong>
+            </div>
 
             <div class="receipt-meta-row">
 
-                <span>
-                    Date
-                </span>
-
-                <strong>
-                    {{ format_company_date(sale.sale_date) }}
-                </strong>
-
-            </div>
-
-
-            <div class="receipt-meta-row">
-
-                <span>
-                    Status
-                </span>
-
-                <strong>
-                    {{ sale.payment_status }}
-                </strong>
-
-            </div>
-
-
-            <div class="receipt-meta-row">
-
-                <span>
-                    Sold By
-                </span>
+                <span>Sold By</span>
 
                 <strong>
 
@@ -759,13 +629,10 @@
                         {% endfor %}
 
                         {% if print_roles %}
-
                             <br>
-
                             <span class="receipt-role">
                                 {{ print_roles | join(', ') }}
                             </span>
-
                         {% endif %}
 
                     {% endif %}
@@ -776,16 +643,12 @@
 
         </section>
 
-
-        <!-- =====================================================
-             CUSTOMER
-        ====================================================== -->
+        <!-- CUSTOMER -->
         <section class="receipt-customer">
 
             <div class="receipt-section-label">
                 BILL TO
             </div>
-
 
             <div class="receipt-customer-name">
 
@@ -797,75 +660,44 @@
 
             </div>
 
-
             {% if sale.customer %}
 
                 {% if sale.customer.phone %}
-
                 <div class="receipt-secondary">
                     {{ sale.customer.phone }}
                 </div>
-
                 {% endif %}
 
-
                 {% if sale.customer.email %}
-
                 <div class="receipt-secondary">
                     {{ sale.customer.email }}
                 </div>
-
                 {% endif %}
 
-
                 {% if sale.customer.address %}
-
                 <div class="receipt-secondary">
                     {{ sale.customer.address }}
                 </div>
-
                 {% endif %}
 
             {% endif %}
 
         </section>
 
-
-        <!-- =====================================================
-             ITEMS
-        ====================================================== -->
+        <!-- ITEMS -->
         <section class="receipt-items">
 
             <table class="receipt-table">
 
                 <thead>
-
                     <tr>
-
-                        <th class="receipt-description">
-                            Item
-                        </th>
-
-                        <th class="receipt-type">
-                            Type
-                        </th>
-
-                        <th class="receipt-qty">
-                            Qty
-                        </th>
-
-                        <th class="receipt-price">
-                            Price
-                        </th>
-
-                        <th class="receipt-amount">
-                            Amount
-                        </th>
-
+                        <th class="receipt-description">Item</th>
+                        <th class="receipt-type">Type</th>
+                        <th class="receipt-qty">Qty</th>
+                        <th class="receipt-price">Price</th>
+                        <th class="receipt-amount">Amount</th>
                     </tr>
-
                 </thead>
-
 
                 <tbody>
 
@@ -873,13 +705,11 @@
 
                     <tr>
 
-                        <!-- ITEM -->
                         <td class="receipt-description">
 
                             <strong>
                                 {{ item.item_name }}
                             </strong>
-
 
                             {% if item.item_code %}
 
@@ -901,8 +731,6 @@
 
                         </td>
 
-
-                        <!-- TYPE -->
                         <td class="receipt-type">
 
                             {% if item.item_type == "service" %}
@@ -913,36 +741,26 @@
 
                         </td>
 
-
-                        <!-- QUANTITY -->
                         <td class="receipt-qty">
 
                             {{ "{:,.1f}".format(item.quantity) }}
 
                             {% if item.item_type == "product" and item.product and item.product.unit %}
-
-                            <span class="receipt-unit">
-                                {{ item.product.unit }}
-                            </span>
-
+                                <span class="receipt-unit">
+                                    {{ item.product.unit }}
+                                </span>
                             {% elif item.item_type == "service" %}
-
-                            <span class="receipt-unit">
-                                service
-                            </span>
-
+                                <span class="receipt-unit">
+                                    service
+                                </span>
                             {% endif %}
 
                         </td>
 
-
-                        <!-- PRICE -->
                         <td class="receipt-price">
                             {{ format_currency(item.unit_price) }}
                         </td>
 
-
-                        <!-- AMOUNT -->
                         <td class="receipt-amount">
                             {{ format_currency(item.total) }}
                         </td>
@@ -957,103 +775,46 @@
 
         </section>
 
-
-        <!-- =====================================================
-             TOTALS
-        ====================================================== -->
+        <!-- TOTALS -->
         <section class="receipt-totals">
 
             <div class="receipt-total-row">
-
-                <span>
-                    Subtotal
-                </span>
-
-                <span>
-                    {{ format_currency(sale.subtotal) }}
-                </span>
-
+                <span>Subtotal</span>
+                <span>{{ format_currency(sale.subtotal) }}</span>
             </div>
-
 
             {% if sale.discount %}
-
             <div class="receipt-total-row">
-
-                <span>
-                    Discount
-                </span>
-
-                <span>
-                    {{ format_currency(sale.discount) }}
-                </span>
-
+                <span>Discount</span>
+                <span>{{ format_currency(sale.discount) }}</span>
             </div>
-
             {% endif %}
-
 
             {% if sale.tax %}
-
             <div class="receipt-total-row">
-
-                <span>
-                    Tax
-                </span>
-
-                <span>
-                    {{ format_currency(sale.tax) }}
-                </span>
-
+                <span>Tax</span>
+                <span>{{ format_currency(sale.tax) }}</span>
             </div>
-
             {% endif %}
 
-
             <div class="receipt-total-row receipt-grand-total">
-
-                <strong>
-                    TOTAL
-                </strong>
-
-                <strong>
-                    {{ format_currency(sale.total) }}
-                </strong>
-
+                <strong>TOTAL</strong>
+                <strong>{{ format_currency(sale.total) }}</strong>
             </div>
-
 
             <div class="receipt-total-row">
-
-                <span>
-                    Paid
-                </span>
-
-                <span>
-                    {{ format_currency(sale.paid_amount) }}
-                </span>
-
+                <span>Paid</span>
+                <span>{{ format_currency(sale.paid_amount) }}</span>
             </div>
 
-
             <div class="receipt-total-row receipt-balance">
-
-                <strong>
-                    Balance
-                </strong>
-
-                <strong>
-                    {{ format_currency(sale.balance) }}
-                </strong>
-
+                <strong>Balance</strong>
+                <strong>{{ format_currency(sale.balance) }}</strong>
             </div>
 
         </section>
 
-
-        <!-- =====================================================
-             PAYMENT
-        ====================================================== -->
+        <!-- PAYMENT -->
         {% if sale.payments %}
 
         <section class="receipt-payments">
@@ -1062,108 +823,67 @@
                 PAYMENT
             </div>
 
-
             {% for payment in sale.payments %}
 
             <div class="receipt-payment">
 
                 <div class="receipt-payment-main">
-
-                    <strong>
-                        {{ payment.method }}
-                    </strong>
-
-                    <strong>
-                        {{ format_currency(payment.amount) }}
-                    </strong>
-
+                    <strong>{{ payment.method }}</strong>
+                    <strong>{{ format_currency(payment.amount) }}</strong>
                 </div>
-
 
                 {% if payment.method == "Bank Transfer" %}
 
                     {% if payment.bank_name %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Bank Paid Into:
-                        </span>
+                        <span class="fw-semibold">Bank Paid Into:</span>
                         {{ payment.bank_name }}
                     </div>
-
                     {% endif %}
-
 
                     {% if payment.account_name %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Account:
-                        </span>
+                        <span class="fw-semibold">Account:</span>
                         {{ payment.account_name }}
                     </div>
-
                     {% endif %}
-
 
                     {% if payment.account_number %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Account No:
-                        </span>
+                        <span class="fw-semibold">Account No:</span>
                         {{ payment.account_number }}
                     </div>
-
                     {% endif %}
-
 
                     {% if payment.reference %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Ref:
-                        </span>
+                        <span class="fw-semibold">Ref:</span>
                         {{ payment.reference }}
                     </div>
-
                     {% endif %}
-
 
                 {% elif payment.method == "POS" %}
 
                     {% if payment.bank_name %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Paid Into:
-                        </span>
+                        <span class="fw-semibold">Paid Into:</span>
                         {{ payment.bank_name }}
                     </div>
-
                     {% endif %}
-
 
                     {% if payment.reference %}
-
                     <div class="receipt-payment-detail">
-                        <span class="fw-semibold">
-                            Ref:
-                        </span>
+                        <span class="fw-semibold">Ref:</span>
                         {{ payment.reference }}
                     </div>
-
                     {% endif %}
-
 
                 {% else %}
 
                     {% if payment.reference %}
-
                     <div class="receipt-payment-detail">
                         Ref: {{ payment.reference }}
                     </div>
-
                     {% endif %}
 
                 {% endif %}
@@ -1176,10 +896,7 @@
 
         {% endif %}
 
-
-        <!-- =====================================================
-             NOTES
-        ====================================================== -->
+        <!-- NOTES -->
         {% if sale.notes %}
 
         <section class="receipt-notes">
@@ -1196,31 +913,30 @@
 
         {% endif %}
 
-
-        <!-- =====================================================
-             QR
-        ====================================================== -->
-        {% if qr_image_url %}
+        <!-- STOREFRONT QR CODE -->
+        {% if storefront_url %}
 
         <section class="receipt-qr">
 
             <img
-                src="{{ qr_image_url }}"
-                alt="Company QR Code"
+                src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;data={{ storefront_url | urlencode }}"
+                alt="Scan to visit {{ active_company.name }} storefront"
+                loading="eager"
             >
 
-            <div>
-                Scan to view company information
+            <div class="receipt-qr-title">
+                Scan to visit our online store
+            </div>
+
+            <div class="receipt-storefront-url">
+                {{ storefront_url }}
             </div>
 
         </section>
 
         {% endif %}
 
-
-        <!-- =====================================================
-             THANK YOU
-        ====================================================== -->
+        <!-- THANK YOU -->
         <section class="receipt-thanks">
 
             <strong>
@@ -1229,14 +945,11 @@
 
         </section>
 
-
-        <!-- =====================================================
-             FOOTER
-        ====================================================== -->
+        <!-- FOOTER -->
         <footer class="receipt-footer">
 
             <div>
-                {{ current_user.company.name }}
+                {{ active_company.name if active_company else "Company" }}
             </div>
 
             <div class="receipt-powered">
@@ -1252,9 +965,7 @@
 
 <style>
 
-/* ============================================================
-   SCREEN PAGE
-============================================================ */
+/* SCREEN PAGE */
 
 .sale-page {
     width: 100%;
@@ -1263,427 +974,289 @@
     overflow-x: hidden;
 }
 
-
-/* ============================================================
-   PAGE HEADER
-============================================================ */
+/* PAGE HEADER */
 
 .sale-page-header {
     width: 100%;
     min-width: 0;
-
     display: flex;
     align-items: center;
     justify-content: space-between;
-
     gap: 20px;
 }
-
 
 .sale-page-heading {
     min-width: 0;
 }
 
-
 .page-eyebrow {
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.08em;
-
     color: var(--bs-secondary-color);
-
     margin-bottom: 4px;
 }
 
-
 .page-title {
     max-width: 100%;
-
     font-size: clamp(1.35rem, 3vw, 2rem);
     line-height: 1.2;
-
     word-break: break-word;
     overflow-wrap: anywhere;
 }
 
-
 .page-subtitle {
     color: var(--bs-secondary-color);
-
     font-size: 0.9rem;
-
     max-width: 700px;
 }
 
-
-/* ============================================================
-   ACTIONS
-============================================================ */
+/* ACTIONS */
 
 .sale-actions {
     display: flex;
     align-items: center;
-
     gap: 8px;
-
     flex-shrink: 0;
 }
-
 
 .sale-action-btn {
     white-space: nowrap;
 }
 
-
-/* ============================================================
-   SALE CARD
-============================================================ */
+/* SALE CARD */
 
 .sale-view-card {
     width: 100%;
     max-width: 1200px;
-
     margin: 0 auto;
-
     border-radius: 18px;
-
     background: var(--bs-body-bg);
-
     color: var(--bs-body-color);
 }
 
-
 .sale-card-body {
     padding: clamp(16px, 3vw, 40px) !important;
-
     min-width: 0;
 }
 
-
-/* ============================================================
-   INFORMATION
-============================================================ */
+/* INFORMATION */
 
 .sale-info-grid {
     display: grid;
-
-    grid-template-columns:
-        repeat(3, minmax(0, 1fr));
-
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
 }
-
 
 .sale-info-item {
     min-width: 0;
 }
 
-
 .info-label {
     font-size: 0.72rem;
-
     font-weight: 700;
-
     letter-spacing: 0.07em;
-
     color: var(--bs-secondary-color);
-
     margin-bottom: 6px;
 }
 
-
 .sale-value {
     min-width: 0;
-
     word-break: break-word;
     overflow-wrap: anywhere;
 }
-
 
 .sale-break-text {
     word-break: break-word;
     overflow-wrap: anywhere;
 }
 
-
-/* ============================================================
-   ITEMS
-============================================================ */
+/* ITEMS */
 
 .sale-items-wrapper {
     width: 100%;
     min-width: 0;
-
     border: 1px solid var(--bs-border-color);
-
     border-radius: 14px;
-
     overflow: hidden;
-
     background: var(--bs-body-bg);
 }
 
-
 .sale-table-scroll {
     width: 100%;
-
     overflow-x: auto;
     overflow-y: hidden;
-
     -webkit-overflow-scrolling: touch;
 }
 
-
 .sale-items-table {
     width: 100%;
-
     min-width: 760px;
-
     margin: 0 !important;
-
     color: var(--bs-body-color);
 }
-
 
 .sale-items-table th {
     font-size: 0.78rem;
-
     font-weight: 700;
-
     white-space: nowrap;
-
     color: var(--bs-secondary-color);
-
     background: var(--bs-tertiary-bg);
-
     border-bottom-color: var(--bs-border-color);
 }
-
 
 .sale-items-table td {
     border-bottom-color: var(--bs-border-color);
-
     vertical-align: middle;
-
     color: var(--bs-body-color);
 }
-
 
 .sale-items-table tbody tr:last-child td {
     border-bottom: 0;
 }
 
-
 .sale-product-name {
     min-width: 0;
-
     word-break: break-word;
     overflow-wrap: anywhere;
 }
-
 
 .sale-number-col {
     width: 45px;
 }
 
-
 .sale-type-col {
     width: 120px;
 }
-
 
 .sale-qty-col {
     width: 120px;
 }
 
-
 .sale-price-col {
     width: 145px;
 }
-
 
 .sale-total-col {
     width: 145px;
 }
 
-
 .sale-item-type-badge {
     font-weight: 600;
 }
 
-
-/* ============================================================
-   TOTALS
-============================================================ */
+/* TOTALS */
 
 .sale-total-area {
     display: flex;
-
     justify-content: flex-end;
-
     margin-top: 20px;
 }
 
-
 .sale-summary {
     width: min(100%, 390px);
-
     padding: 18px;
-
     border: 1px solid var(--bs-border-color);
-
     border-radius: 14px;
-
     background: var(--bs-tertiary-bg);
-
     color: var(--bs-body-color);
 }
-
 
 .summary-row {
     display: flex;
-
     align-items: flex-start;
     justify-content: space-between;
-
     gap: 18px;
-
     margin-bottom: 10px;
-
     color: var(--bs-body-color);
 }
-
 
 .summary-row:last-child {
     margin-bottom: 0;
 }
 
-
 .summary-row span:last-child {
     text-align: right;
-
     word-break: break-word;
 }
 
-
 .summary-total {
     font-size: 1.08rem;
-
     font-weight: 700;
 }
 
-
-/* ============================================================
-   SECTION
-============================================================ */
+/* SECTION */
 
 .sale-section {
     margin-top: 28px;
-
     padding-top: 22px;
-
     border-top: 1px solid var(--bs-border-color);
-
     min-width: 0;
 }
-
 
 .sale-section-title {
     font-size: 1rem;
-
     font-weight: 700;
-
     margin-bottom: 14px;
 }
 
-
-/* ============================================================
-   PAYMENT
-============================================================ */
+/* PAYMENT */
 
 .screen-payment {
     width: 100%;
-
     margin-bottom: 12px;
-
     padding: 16px;
-
     border: 1px solid var(--bs-border-color);
-
     border-radius: 14px;
-
     background: var(--bs-tertiary-bg);
-
     color: var(--bs-body-color);
-
     min-width: 0;
 }
-
 
 .screen-payment:last-child {
     margin-bottom: 0;
 }
 
-
 .payment-grid {
     display: grid;
-
-    grid-template-columns:
-        repeat(3, minmax(0, 1fr));
-
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
 }
-
 
 .payment-grid > div {
     min-width: 0;
 }
 
-
 .payment-reference {
     grid-column: 1 / -1;
 }
 
-
 .sale-notes {
     color: var(--bs-body-color);
-
     line-height: 1.6;
 }
 
-
-/* ============================================================
-   PRINT HIDDEN ON SCREEN
-============================================================ */
+/* PRINT HIDDEN ON SCREEN */
 
 .print-invoice {
     display: none;
 }
 
-
-/* ============================================================
-   TABLET
-============================================================ */
+/* TABLET */
 
 @media (max-width: 991.98px) {
 
     .sale-info-grid {
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-
     .payment-grid {
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
 }
 
-
-/* ============================================================
-   PHONE
-============================================================ */
+/* PHONE */
 
 @media (max-width: 767.98px) {
 
@@ -1692,81 +1265,57 @@
         padding-right: 10px !important;
     }
 
-
     .sale-page-header {
         align-items: stretch;
-
         flex-direction: column;
-
         gap: 14px;
     }
 
-
     .sale-actions {
         width: 100%;
-
         display: grid;
-
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
 
-
     .sale-action-btn {
         width: 100%;
-
         display: flex;
-
         justify-content: center;
         align-items: center;
-
         padding-left: 10px !important;
         padding-right: 10px !important;
     }
 
-
     .sale-info-grid {
-        grid-template-columns:
-            minmax(0, 1fr);
-
+        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
     }
-
 
     .sale-card-body {
         padding: 15px !important;
     }
 
-
     .sale-view-card {
         border-radius: 14px;
     }
-
 
     .sale-summary {
         width: 100%;
     }
 
-
     .sale-total-area {
         display: block;
     }
 
-
     .payment-grid {
-        grid-template-columns:
-            minmax(0, 1fr);
-
+        grid-template-columns: minmax(0, 1fr);
         gap: 14px;
     }
-
 
     .payment-reference {
         grid-column: auto;
     }
-
 
     .screen-payment {
         padding: 14px;
@@ -1774,10 +1323,7 @@
 
 }
 
-
-/* ============================================================
-   VERY SMALL PHONES
-============================================================ */
+/* VERY SMALL PHONES */
 
 @media (max-width: 420px) {
 
@@ -1786,37 +1332,29 @@
         padding-right: 7px !important;
     }
 
-
     .sale-actions {
-        grid-template-columns:
-            minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
     }
-
 
     .sale-action-btn {
         min-height: 42px;
     }
 
-
     .page-title {
         font-size: 1.3rem;
     }
-
 
     .page-subtitle {
         font-size: 0.82rem;
     }
 
-
     .sale-card-body {
         padding: 12px !important;
     }
 
-
     .sale-summary {
         padding: 14px;
     }
-
 
     .summary-row {
         gap: 10px;
@@ -1824,10 +1362,7 @@
 
 }
 
-
-/* ============================================================
-   PRINT
-============================================================ */
+/* PRINT */
 
 @media print {
 
@@ -1836,32 +1371,24 @@
         margin: 4mm;
     }
 
-
     html,
     body {
         width: auto !important;
         min-width: 0 !important;
         max-width: none !important;
-
         height: auto !important;
         min-height: 0 !important;
-
         margin: 0 !important;
         padding: 0 !important;
-
         background: #fff !important;
         color: #000 !important;
-
         font-family: Arial, Helvetica, sans-serif !important;
         font-size: 9pt !important;
         line-height: 1.25 !important;
-
         overflow: visible !important;
-
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
-
 
     .screen-sale,
     .navbar,
@@ -1875,566 +1402,359 @@
         display: none !important;
     }
 
-
     .sale-page,
     .container-fluid,
     .container {
         width: auto !important;
         min-width: 0 !important;
         max-width: none !important;
-
         margin: 0 !important;
         padding: 0 !important;
-
         overflow: visible !important;
     }
 
-
     .print-invoice {
         display: block !important;
-
         width: 100% !important;
-
         min-width: 0 !important;
         max-width: none !important;
-
         height: auto !important;
         min-height: 0 !important;
-
         margin: 0 !important;
         padding: 0 !important;
-
         background: #fff !important;
         color: #000 !important;
-
         font-family: Arial, Helvetica, sans-serif !important;
     }
 
-
-    /* ========================================================
-       HEADER
-    ======================================================== */
-
     .receipt-header {
         text-align: center;
-
         margin: 0 0 6px 0 !important;
-
         padding: 0 0 5px 0 !important;
-
         border-bottom: 1px solid #000;
-
         page-break-inside: avoid;
         break-inside: avoid;
     }
-
 
     .receipt-company-name {
         margin: 0 !important;
         padding: 0 !important;
-
         font-size: 15pt !important;
-
         line-height: 1.1 !important;
-
         font-weight: 700 !important;
-
         word-break: break-word;
         overflow-wrap: anywhere;
     }
 
-
     .receipt-document-title {
         margin-top: 2px;
-
         font-size: 7.5pt;
-
         font-weight: 700;
-
         letter-spacing: 0.7px;
     }
 
-
-    /* ========================================================
-       META
-    ======================================================== */
+    .receipt-branch-contact {
+        margin-top: 3px;
+        font-size: 7.5pt;
+        line-height: 1.3;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
 
     .receipt-meta {
         margin: 0 0 6px 0;
-
         padding: 0 0 5px 0;
-
         border-bottom: 1px dashed #777;
-
         page-break-inside: avoid;
         break-inside: avoid;
     }
 
-
     .receipt-meta-row {
         display: flex;
-
         justify-content: space-between;
         align-items: flex-start;
-
         gap: 8px;
-
         margin-bottom: 2px;
-
         font-size: 8pt;
     }
-
 
     .receipt-meta-row:last-child {
         margin-bottom: 0;
     }
 
-
     .receipt-meta-row strong {
         text-align: right;
-
         min-width: 0;
-
         word-break: break-word;
         overflow-wrap: anywhere;
     }
-
 
     .receipt-role {
         font-size: 6.5pt;
-
         font-weight: 400;
     }
 
-
-    /* ========================================================
-       CUSTOMER
-    ======================================================== */
-
     .receipt-customer {
         margin: 0 0 6px 0;
-
         padding: 0 0 5px 0;
-
         border-bottom: 1px dashed #777;
-
         font-size: 8pt;
-
         page-break-inside: avoid;
         break-inside: avoid;
-
         word-break: break-word;
         overflow-wrap: anywhere;
     }
-
 
     .receipt-section-label {
         margin-bottom: 3px;
-
         font-size: 7pt;
-
         font-weight: 700;
-
         letter-spacing: 0.5px;
     }
 
-
     .receipt-customer-name {
         font-size: 9pt;
-
         font-weight: 700;
-
         margin-bottom: 1px;
     }
 
-
     .receipt-secondary {
         font-size: 7.5pt;
-
         line-height: 1.25;
-
         word-break: break-word;
         overflow-wrap: anywhere;
     }
 
-
-    /* ========================================================
-       ITEMS
-    ======================================================== */
-
     .receipt-items {
         width: 100%;
-
         margin: 0 0 6px 0;
-
         padding: 0;
     }
 
-
     .receipt-table {
         width: 100% !important;
-
         border-collapse: collapse !important;
-
         table-layout: fixed !important;
-
         margin: 0 !important;
-
         font-size: 7.5pt !important;
     }
-
 
     .receipt-table thead {
         display: table-header-group;
     }
 
-
     .receipt-table th {
         padding: 4px 2px !important;
-
         border-top: 1px solid #000;
-
         border-bottom: 1px solid #000;
-
         background: transparent !important;
-
         color: #000 !important;
-
         font-size: 7pt !important;
-
         font-weight: 700 !important;
-
         line-height: 1.1 !important;
     }
 
-
     .receipt-table td {
         padding: 4px 2px !important;
-
         border-bottom: 1px dotted #aaa;
-
         color: #000 !important;
-
         vertical-align: top !important;
-
         line-height: 1.15 !important;
-
         word-break: break-word !important;
-
         overflow-wrap: anywhere !important;
     }
 
-
     .receipt-table tbody tr {
         page-break-inside: avoid !important;
-
         break-inside: avoid !important;
     }
-
 
     .receipt-description {
         width: 34%;
-
         text-align: left;
     }
 
-
     .receipt-type {
         width: 13%;
-
         text-align: center;
     }
-
 
     .receipt-qty {
         width: 12%;
-
         text-align: center;
     }
 
-
     .receipt-price {
         width: 19%;
-
         text-align: right;
     }
-
 
     .receipt-amount {
         width: 22%;
-
         text-align: right;
     }
 
-
     .receipt-sku {
         display: block;
-
         margin-top: 1px;
-
         font-size: 6.5pt;
-
         font-weight: 400;
-
         color: #555 !important;
-
         word-break: break-all;
     }
 
-
     .receipt-unit {
         display: block;
-
         font-size: 6.5pt;
-
         color: #555 !important;
     }
 
-
-    /* ========================================================
-       TOTALS
-    ======================================================== */
-
     .receipt-totals {
         width: 58%;
-
         margin: 0 0 6px auto;
-
         padding: 0;
-
         font-size: 8pt;
-
         page-break-inside: avoid !important;
-
         break-inside: avoid !important;
     }
 
-
     .receipt-total-row {
         display: flex;
-
         justify-content: space-between;
-
         align-items: flex-start;
-
         gap: 8px;
-
         margin: 0;
-
         padding: 2px 0;
     }
-
 
     .receipt-total-row span:last-child,
     .receipt-total-row strong:last-child {
         text-align: right;
-
         word-break: break-word;
     }
 
-
     .receipt-grand-total {
         margin-top: 2px;
-
         padding: 4px 0;
-
         border-top: 1px solid #000;
-
         border-bottom: 1px solid #000;
-
         font-size: 9pt;
     }
-
 
     .receipt-balance {
         padding-top: 3px;
     }
 
-
-    /* ========================================================
-       PAYMENT
-    ======================================================== */
-
     .receipt-payments {
         margin: 6px 0 0 0;
-
         padding: 5px 0 0 0;
-
         border-top: 1px dashed #777;
-
         font-size: 7.5pt;
     }
 
-
     .receipt-payment {
         margin: 0 0 4px 0;
-
         padding: 0 0 4px 0;
-
         border-bottom: 1px dotted #bbb;
-
         page-break-inside: avoid !important;
-
         break-inside: avoid !important;
     }
-
 
     .receipt-payment:last-child {
         margin-bottom: 0;
     }
 
-
     .receipt-payment-main {
         display: flex;
-
         justify-content: space-between;
-
         align-items: flex-start;
-
         gap: 8px;
-
         margin-bottom: 1px;
     }
 
-
     .receipt-payment-detail {
         font-size: 7pt;
-
         line-height: 1.2;
-
         word-break: break-word;
-
         overflow-wrap: anywhere;
     }
-
-
-    /* ========================================================
-       NOTES
-    ======================================================== */
 
     .receipt-notes {
         margin: 6px 0 0 0;
-
         padding: 5px 0 0 0;
-
         border-top: 1px dashed #777;
-
         font-size: 7.5pt;
-
         line-height: 1.25;
-
         word-break: break-word;
-
         overflow-wrap: anywhere;
-
         page-break-inside: avoid;
-
         break-inside: avoid;
     }
-
-
-    /* ========================================================
-       QR
-    ======================================================== */
 
     .receipt-qr {
         margin: 7px 0 0 0;
-
         padding: 5px 0 0 0;
-
         border-top: 1px dashed #777;
-
         text-align: center;
-
         font-size: 6.5pt;
-
         page-break-inside: avoid !important;
-
         break-inside: avoid !important;
     }
 
-
     .receipt-qr img {
         display: block;
-
         width: 42px !important;
-
         height: 42px !important;
-
         max-width: 42px !important;
-
         object-fit: contain;
-
         margin: 0 auto 2px auto !important;
     }
 
-
-    /* ========================================================
-       THANK YOU
-    ======================================================== */
-
-    .receipt-thanks {
-        margin: 6px 0 0 0;
-
-        padding: 5px 0 0 0;
-
-        border-top: 1px dashed #777;
-
-        text-align: center;
-
-        font-size: 8pt;
-
-        page-break-inside: avoid;
-
-        break-inside: avoid;
-    }
-
-
-    /* ========================================================
-       FOOTER
-    ======================================================== */
-
-    .receipt-footer {
-        margin: 5px 0 0 0;
-
-        padding: 4px 0 0 0;
-
-        border-top: 1px solid #000;
-
-        text-align: center;
-
-        font-size: 6.5pt;
-
-        line-height: 1.2;
-
-        page-break-inside: avoid;
-
-        break-inside: avoid;
-    }
-
-
-    .receipt-powered {
-        margin-top: 1px;
-
+    .receipt-qr-title {
         font-weight: 700;
     }
 
+    .receipt-storefront-url {
+        margin-top: 1px;
+        font-size: 6pt;
+        word-break: break-all;
+        overflow-wrap: anywhere;
+    }
 
-    /* ========================================================
-       PRINT RESET
-    ======================================================== */
+    .receipt-thanks {
+        margin: 6px 0 0 0;
+        padding: 5px 0 0 0;
+        border-top: 1px dashed #777;
+        text-align: center;
+        font-size: 8pt;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .receipt-footer {
+        margin: 5px 0 0 0;
+        padding: 4px 0 0 0;
+        border-top: 1px solid #000;
+        text-align: center;
+        font-size: 6.5pt;
+        line-height: 1.2;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .receipt-powered {
+        margin-top: 1px;
+        font-weight: 700;
+    }
 
     .print-invoice,
     .print-invoice *,
     .print-invoice *::before,
     .print-invoice *::after {
         box-sizing: border-box !important;
-
         box-shadow: none !important;
-
         text-shadow: none !important;
     }
-
 
     .print-invoice img {
         max-width: 100% !important;
@@ -2442,10 +1762,7 @@
 
 }
 
-
-/* ============================================================
-   SMALL RECEIPT
-============================================================ */
+/* SMALL RECEIPT */
 
 @media print and (max-width: 100mm) {
 
@@ -2453,118 +1770,92 @@
         font-size: 12pt !important;
     }
 
-
     .receipt-document-title {
         font-size: 6.5pt !important;
     }
-
 
     .receipt-meta-row {
         font-size: 7pt !important;
     }
 
-
     .receipt-customer {
         font-size: 7pt !important;
     }
-
 
     .receipt-customer-name {
         font-size: 8pt !important;
     }
 
-
     .receipt-secondary {
         font-size: 6.5pt !important;
     }
-
 
     .receipt-table {
         font-size: 6.5pt !important;
     }
 
-
     .receipt-table th {
         font-size: 6pt !important;
-
         padding: 3px 1px !important;
     }
-
 
     .receipt-table td {
         font-size: 6.5pt !important;
-
         padding: 3px 1px !important;
     }
-
 
     .receipt-sku,
     .receipt-unit {
         font-size: 5.5pt !important;
     }
 
-
     .receipt-description {
         width: 32% !important;
     }
-
 
     .receipt-type {
         width: 14% !important;
     }
 
-
     .receipt-qty {
         width: 12% !important;
     }
-
 
     .receipt-price {
         width: 19% !important;
     }
 
-
     .receipt-amount {
         width: 23% !important;
     }
 
-
     .receipt-totals {
         width: 72% !important;
-
         font-size: 7pt !important;
     }
-
 
     .receipt-grand-total {
         font-size: 8pt !important;
     }
-
 
     .receipt-payments,
     .receipt-notes {
         font-size: 6.5pt !important;
     }
 
-
     .receipt-payment-detail {
         font-size: 6pt !important;
     }
 
-
     .receipt-qr img {
         width: 36px !important;
-
         height: 36px !important;
-
         max-width: 36px !important;
     }
-
 
     .receipt-thanks {
         font-size: 7pt !important;
     }
-
 
     .receipt-footer {
         font-size: 6pt !important;
@@ -2572,10 +1863,7 @@
 
 }
 
-
-/* ============================================================
-   VERY SMALL RECEIPT
-============================================================ */
+/* VERY SMALL RECEIPT */
 
 @media print and (max-width: 65mm) {
 
@@ -2583,190 +1871,145 @@
         margin: 2mm;
     }
 
-
     html,
     body {
         font-size: 7pt !important;
     }
 
-
     .receipt-company-name {
         font-size: 10pt !important;
     }
 
-
     .receipt-header {
         margin-bottom: 4px !important;
-
         padding-bottom: 4px !important;
     }
-
 
     .receipt-meta,
     .receipt-customer {
         margin-bottom: 4px !important;
-
         padding-bottom: 4px !important;
     }
-
 
     .receipt-meta-row {
         font-size: 6.5pt !important;
     }
 
-
     .receipt-section-label {
         font-size: 6pt !important;
     }
-
 
     .receipt-customer-name {
         font-size: 7.5pt !important;
     }
 
-
     .receipt-secondary {
         font-size: 6pt !important;
     }
-
 
     .receipt-sku {
         display: none !important;
     }
 
-
     .receipt-table {
         font-size: 6pt !important;
     }
 
-
     .receipt-table th {
         font-size: 5.2pt !important;
-
         padding: 2px 1px !important;
     }
 
-
     .receipt-table td {
         font-size: 5.8pt !important;
-
         padding: 3px 1px !important;
     }
-
 
     .receipt-description {
         width: 33% !important;
     }
 
-
     .receipt-type {
         width: 14% !important;
     }
-
 
     .receipt-qty {
         width: 11% !important;
     }
 
-
     .receipt-price {
         width: 19% !important;
     }
-
 
     .receipt-amount {
         width: 23% !important;
     }
 
-
     .receipt-unit {
         font-size: 5pt !important;
     }
 
-
     .receipt-totals {
         width: 80% !important;
-
         margin-bottom: 4px !important;
-
         font-size: 6.5pt !important;
     }
-
 
     .receipt-total-row {
         padding: 1.5px 0 !important;
     }
 
-
     .receipt-grand-total {
         font-size: 7.5pt !important;
-
         padding: 3px 0 !important;
     }
 
-
     .receipt-payments {
         margin-top: 4px !important;
-
         padding-top: 4px !important;
-
         font-size: 6pt !important;
     }
 
-
     .receipt-payment {
         margin-bottom: 3px !important;
-
         padding-bottom: 3px !important;
     }
-
 
     .receipt-payment-detail {
         font-size: 5.5pt !important;
     }
 
-
     .receipt-notes {
         margin-top: 4px !important;
-
         padding-top: 4px !important;
-
         font-size: 6pt !important;
     }
 
-
     .receipt-qr {
         margin-top: 4px !important;
-
         padding-top: 4px !important;
-
         font-size: 5.5pt !important;
     }
 
-
     .receipt-qr img {
         width: 30px !important;
-
         height: 30px !important;
-
         max-width: 30px !important;
     }
 
+    .receipt-storefront-url {
+        font-size: 5pt !important;
+    }
 
     .receipt-thanks {
         margin-top: 4px !important;
-
         padding-top: 4px !important;
-
         font-size: 6.5pt !important;
     }
 
-
     .receipt-footer {
         margin-top: 4px !important;
-
         padding-top: 3px !important;
-
         font-size: 5.5pt !important;
     }
 
@@ -2777,26 +2020,13 @@
 
 <script>
 
-/* ============================================================
-   PRINT FUNCTION
-============================================================ */
-
 function printSaleInvoice() {
-
     window.print();
-
 }
-
-
-/* ============================================================
-   AFTER PRINT
-============================================================ */
 
 window.addEventListener("afterprint", function () {
 
     /*
-     * Intentionally empty.
-     *
      * The print layout is controlled entirely by CSS.
      * No navigation, theme or application state is modified.
      */

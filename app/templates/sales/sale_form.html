@@ -238,30 +238,24 @@ New Sale
                                                     </option>
 
                                                     {% for product in products %}
-
                                                     <option
                                                         value="{{ product.id }}"
                                                         data-name="{{ product.name }}"
-                                                        data-code="{{ product.sku }}"
-                                                        data-sku="{{ product.sku }}"
-                                                        data-barcode="{{ product.barcode or '' }}"
-                                                        data-price="{{ product.selling_price }}"
-                                                        data-stock="{{ product.available_quantity }}"
+                                                        data-code="{{ product.display_sku }}"
+                                                        data-sku="{{ product.display_sku }}"
+                                                        data-barcode="{{ product.display_barcode }}"
+                                                        data-price="{{ product.display_selling_price }}"
+                                                        data-stock="{{ product.display_available_quantity }}"
                                                         data-unit="{{ product.unit }}"
                                                     >
-                                                        {{ product.name }}
-                                                        — {{ product.sku }}
-
-                                                        {% if product.barcode %}
-                                                            — {{ product.barcode }}
+                                                        {{ product.name }} — {{ product.display_sku }}
+                                                        {% if product.display_barcode %}
+                                                            — {{ product.display_barcode }}
                                                         {% endif %}
-
-                                                        — {{ format_currency(product.selling_price) }}
-                                                        — Available: {{ product.available_quantity }} {{ product.unit }}
+                                                        — {{ format_currency(product.display_selling_price) }}
+                                                        — Available: {{ product.display_available_quantity }} {{ product.unit }}
                                                     </option>
-
                                                     {% endfor %}
-
                                                 </select>
 
                                                 <button
@@ -2137,8 +2131,8 @@ New Sale
 </style>
 
 
-<script>
 
+<script>
 document.addEventListener("DOMContentLoaded", function () {
 
     /* =========================================================
@@ -2146,103 +2140,87 @@ document.addEventListener("DOMContentLoaded", function () {
     ========================================================= */
 
     const COMPANY_SETTINGS = {
-
-        currencyCode:
-            {{ get_currency_code()|tojson }},
-
-        currencySymbol:
-            {{ get_currency_symbol()|tojson }},
-
-        decimalPlaces:
-            {{ get_decimal_places()|tojson }},
-
-        currencyPosition:
-            {{ get_currency_position()|tojson }},
-
-        dateFormat:
-            {{ get_date_format()|tojson }},
-
-        timeFormat:
-            {{ get_time_format()|tojson }},
-
-        timezone:
-            {{ get_company_timezone_name()|tojson }}
-
+        currencyCode: {{ get_currency_code()|tojson }},
+        currencySymbol: {{ get_currency_symbol()|tojson }},
+        decimalPlaces: {{ get_decimal_places()|tojson }},
+        currencyPosition: {{ get_currency_position()|tojson }},
+        dateFormat: {{ get_date_format()|tojson }},
+        timeFormat: {{ get_time_format()|tojson }},
+        timezone: {{ get_company_timezone_name()|tojson }}
     };
 
-
-   /* =========================================================
-    PRODUCT & SERVICE ELEMENTS
-    ========================================================= */
-
-    const productSelector =
-        document.getElementById("productSelector");
-
-    const productQuantity =
-        document.getElementById("productQuantity");
-
-    const addProductBtn =
-        document.getElementById("addProductBtn");
-
-    const serviceSelector =
-        document.getElementById("serviceSelector");
-
-    const serviceQuantity =
-        document.getElementById("serviceQuantity");
-
-    const addServiceBtn =
-        document.getElementById("addServiceBtn");
-
-    const cartBody =
-        document.getElementById("cartBody");
-
-    const itemCount =
-        document.getElementById("itemCount");
-
-    const discountInput =
-        document.getElementById("discountInput");
-
-    const taxInput =
-        document.getElementById("taxInput");
+    const DECIMALS = Number.isInteger(Number(COMPANY_SETTINGS.decimalPlaces))
+        ? Number(COMPANY_SETTINGS.decimalPlaces)
+        : 2;
 
     /* =========================================================
-       TOTAL ELEMENTS
+       ELEMENTS
     ========================================================= */
 
-    const subtotalDisplay =
-        document.getElementById("subtotalDisplay");
+    const productSelector = document.getElementById("productSelector");
+    const productQuantity = document.getElementById("productQuantity");
+    const addProductBtn = document.getElementById("addProductBtn");
 
-    const totalDisplay =
-        document.getElementById("totalDisplay");
+    const serviceSelector = document.getElementById("serviceSelector");
+    const serviceQuantity = document.getElementById("serviceQuantity");
+    const addServiceBtn = document.getElementById("addServiceBtn");
 
-    const balanceDisplay =
-        document.getElementById("balanceDisplay");
+    const cartBody = document.getElementById("cartBody");
+    const itemCount = document.getElementById("itemCount");
 
+    const discountInput = document.getElementById("discountInput");
+    const taxInput = document.getElementById("taxInput");
+
+    const subtotalDisplay = document.getElementById("subtotalDisplay");
+    const totalDisplay = document.getElementById("totalDisplay");
+    const balanceDisplay = document.getElementById("balanceDisplay");
+
+    const paymentsContainer = document.getElementById("paymentsContainer");
+    const addPaymentBtn = document.getElementById("addPaymentBtn");
+    const totalPaidDisplay = document.getElementById("totalPaidDisplay");
+    const paymentBalanceDisplay = document.getElementById("paymentBalanceDisplay");
+
+    const saleForm = document.getElementById("saleForm");
 
     /* =========================================================
-       PAYMENT ELEMENTS
+       SAFE HELPERS
     ========================================================= */
 
-    const paymentsContainer =
-        document.getElementById("paymentsContainer");
+    function numberValue(value) {
+        const result = Number(value);
+        return Number.isFinite(result) ? result : 0;
+    }
 
-    const addPaymentBtn =
-        document.getElementById("addPaymentBtn");
+    function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, function (character) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            }[character];
+        });
+    }
 
-    const totalPaidDisplay =
-        document.getElementById("totalPaidDisplay");
+    function money(value) {
+        const formatted = numberValue(value).toLocaleString(undefined, {
+            minimumFractionDigits: DECIMALS,
+            maximumFractionDigits: DECIMALS
+        });
 
-    const paymentBalanceDisplay =
-        document.getElementById("paymentBalanceDisplay");
+        return COMPANY_SETTINGS.currencyPosition === "after"
+            ? formatted + " " + COMPANY_SETTINGS.currencySymbol
+            : COMPANY_SETTINGS.currencySymbol + formatted;
+    }
 
+    function normalizeScanValue(value) {
+        return String(value || "").trim().toLowerCase();
+    }
 
-    /* =========================================================
-       SALE FORM
-    ========================================================= */
-
-    const saleForm =
-        document.getElementById("saleForm");
-
+    function cleanNotes(value) {
+        return String(value || "").trim();
+    }
 
     /* =========================================================
        CART
@@ -2250,83 +2228,33 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let cart = [];
 
-
     /* =========================================================
-    EXISTING SALE ITEMS
+       EXISTING SALE ITEMS
+
+       Historical item code and price are preserved.
+       Current stock comes from the selected branch's
+       product option, not Product.quantity.
     ========================================================= */
 
     {% if sale %}
-
     const existingSaleItems = [
-
         {% for item in sale.items %}
-
         {
-            itemType:
-                {{ item.item_type|tojson }},
-
-            id:
-                {% if item.item_type == "service" %}
-                    {{ item.service_id or 0 }}
-                {% else %}
-                    {{ item.product_id or 0 }}
-                {% endif %},
-
-            name:
-                {{ item.item_name|tojson }},
-
-            code:
-                {{ (item.item_code or "")|tojson }},
-
-            sku:
-                {% if item.item_type == "product" and item.product %}
-                    {{ item.product.sku|tojson }}
-                {% else %}
-                    ""
-                {% endif %},
-
-            barcode:
-                {% if item.item_type == "product" and item.product %}
-                    {{ (item.product.barcode or "")|tojson }}
-                {% else %}
-                    ""
-                {% endif %},
-
-            price:
-                {{ item.unit_price|float }},
-
-            stock:
-                {% if item.item_type == "product" and item.product %}
-                    {{
-                        (
-                            item.product.quantity
-                            + item.quantity
-                            - item.product.reserved_quantity
-                        )|float
-                    }}
-                {% else %}
-                    null
-                {% endif %},
-
-            quantity:
-                {{ item.quantity|float }},
-
-            unit:
-                {% if item.item_type == "product" and item.product %}
-                    {{ item.product.unit|tojson }}
-                {% else %}
-                    "service"
-                {% endif %}
-        }
-
-        {% if not loop.last %},{% endif %}
-
+            itemType: {{ item.item_type|tojson }},
+            id: {{ item.service_id if item.item_type == "service" else item.product_id or 0 }},
+            name: {{ item.item_name|tojson }},
+            code: {{ (item.item_code or "")|tojson }},
+            sku: {{ (item.item_code or "")|tojson }},
+            barcode: "",
+            price: {{ item.unit_price|float }},
+            stock: null,
+            quantity: {{ item.quantity|float }},
+            unit: {{ item.unit|default("service", true)|tojson if item.item_type == "service" else "piece"|tojson }}
+        }{% if not loop.last %},{% endif %}
         {% endfor %}
-
     ];
 
     cart = existingSaleItems;
-
     {% endif %}
 
     /* =========================================================
@@ -2335,1860 +2263,969 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let existingPayments = [];
 
-
     {% if sale %}
-
     existingPayments = [
-
         {% for payment in sale.payments %}
-
         {
-
-            id:
-                {{ payment.id }},
-
-            method:
-                {{ payment.method|tojson }},
-
-            amount:
-                {{ payment.amount|float }},
-
-            bank_name:
-                {{ (payment.bank_name or "")|tojson }},
-
-            account_name:
-                {{ (payment.account_name or "")|tojson }},
-
-            account_number:
-                {{ (payment.account_number or "")|tojson }},
-
-            reference:
-                {{ (payment.reference or "")|tojson }}
-
-        }
-
-        {% if not loop.last %},{% endif %}
-
+            id: {{ payment.id }},
+            method: {{ payment.method|tojson }},
+            amount: {{ payment.amount|float }},
+            bank_name: {{ (payment.bank_name or "")|tojson }},
+            account_name: {{ (payment.account_name or "")|tojson }},
+            account_number: {{ (payment.account_number or "")|tojson }},
+            reference: {{ (payment.reference or "")|tojson }}
+        }{% if not loop.last %},{% endif %}
         {% endfor %}
-
     ];
-
     {% endif %}
 
-
     /* =========================================================
-       MONEY FORMAT
+       PRODUCT AND SERVICE CHOICES
     ========================================================= */
 
-    function money(value) {
+    let productChoices = null;
+    let serviceChoices = null;
 
-        const numericValue =
-            Number(value || 0);
-
-        const decimalPlaces =
-            Number.isInteger(
-                Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-            )
-                ? Number(
-                    COMPANY_SETTINGS.decimalPlaces
-                )
-                : 2;
-
-        const formatted =
-            numericValue.toLocaleString(
-                undefined,
-                {
-                    minimumFractionDigits:
-                        decimalPlaces,
-
-                    maximumFractionDigits:
-                        decimalPlaces
-                }
-            );
-
-        if (
-            COMPANY_SETTINGS.currencyPosition ===
-            "after"
-        ) {
-
-            return (
-                formatted +
-                " " +
-                COMPANY_SETTINGS.currencySymbol
-            );
-
-        }
-
-        return (
-            COMPANY_SETTINGS.currencySymbol +
-            formatted
-        );
-
+    if (productSelector && typeof Choices !== "undefined") {
+        productChoices = new Choices(productSelector, {
+            searchEnabled: true,
+            searchChoices: true,
+            searchFields: ["label", "value"],
+            shouldSort: false,
+            itemSelectText: "",
+            searchPlaceholderValue: "Search product, SKU or barcode...",
+            noResultsText: "No product found",
+            noChoicesText: "No products available",
+            allowHTML: false,
+            removeItemButton: false,
+            placeholder: true,
+            placeholderValue: "Select a product..."
+        });
     }
 
+    if (serviceSelector && typeof Choices !== "undefined") {
+        serviceChoices = new Choices(serviceSelector, {
+            searchEnabled: true,
+            searchChoices: true,
+            searchFields: ["label", "value"],
+            shouldSort: false,
+            itemSelectText: "",
+            searchPlaceholderValue: "Search service name or code...",
+            noResultsText: "No service found",
+            noChoicesText: "No services available",
+            allowHTML: false,
+            removeItemButton: false,
+            placeholder: true,
+            placeholderValue: "Select a service..."
+        });
+    }
+
+    /* =========================================================
+       PRODUCT LOOKUP
+    ========================================================= */
+
+    function findProduct(value) {
+        const searchValue = normalizeScanValue(value);
+
+        if (!searchValue || !productSelector) {
+            return null;
+        }
+
+        return Array.from(productSelector.options).find(function (option) {
+            if (!option.value) return false;
+
+            return (
+                searchValue === normalizeScanValue(option.value) ||
+                searchValue === normalizeScanValue(option.dataset.sku) ||
+                searchValue === normalizeScanValue(option.dataset.barcode) ||
+                searchValue === normalizeScanValue(option.dataset.name) ||
+                searchValue === normalizeScanValue(option.dataset.code)
+            );
+        }) || null;
+    }
+
+    function selectProduct(option) {
+        if (!option || !productSelector) return false;
+
+        if (productChoices) {
+            productChoices.setChoiceByValue(option.value);
+        } else {
+            productSelector.value = option.value;
+        }
+
+        return true;
+    }
+
+    function resetProductSelector() {
+        if (productChoices) {
+            productChoices.removeActiveItems();
+            productChoices.setChoiceByValue("");
+        } else if (productSelector) {
+            productSelector.value = "";
+        }
+
+        if (productQuantity) {
+            productQuantity.value = 1;
+        }
+    }
+
+    function resetServiceSelector() {
+        if (serviceChoices) {
+            serviceChoices.removeActiveItems();
+            serviceChoices.setChoiceByValue("");
+        } else if (serviceSelector) {
+            serviceSelector.value = "";
+        }
+
+        if (serviceQuantity) {
+            serviceQuantity.value = 1;
+        }
+    }
 
     /* =========================================================
        GET SALE TOTAL
     ========================================================= */
 
-    function getSaleTotal() {
-
-        let subtotal = 0;
-
-        cart.forEach(function (item) {
-
-            subtotal +=
-                Number(item.price) *
-                Number(item.quantity);
-
-        });
-
-        const discount =
-            Number(discountInput.value) || 0;
-
-        const tax =
-            Number(taxInput.value) || 0;
-
-        return Math.max(
-            0,
-            subtotal -
-            discount +
-            tax
-        );
-
+    function getSubtotal() {
+        return cart.reduce(function (total, item) {
+            return total + numberValue(item.price) * numberValue(item.quantity);
+        }, 0);
     }
 
+    function getSaleTotal() {
+        const subtotal = getSubtotal();
+        const discount = Math.max(0, numberValue(discountInput?.value));
+        const tax = Math.max(0, numberValue(taxInput?.value));
+
+        return Math.max(0, subtotal - discount + tax);
+    }
 
     /* =========================================================
-    RENDER CART
+       RENDER CART
     ========================================================= */
 
     function renderCart() {
+        if (!cartBody) return;
 
         cartBody.innerHTML = "";
 
         if (cart.length === 0) {
-
             cartBody.innerHTML = `
-
                 <tr>
-
-                    <td
-                        colspan="6"
-                        class="text-center py-5 text-muted"
-                    >
-
+                    <td colspan="6" class="text-center py-5 text-muted">
                         <i class="bi bi-cart-x fs-2 d-block mb-2"></i>
-
                         No products or services added yet.
-
                     </td>
-
                 </tr>
-
             `;
-
         }
 
-
         cart.forEach(function (item, index) {
+            const row = document.createElement("tr");
+            const isProduct = item.itemType === "product";
 
-            const row =
-                document.createElement("tr");
+            const typeBadge = isProduct
+                ? `<span class="item-type-badge item-type-product">
+                       <i class="bi bi-box-seam"></i> Product
+                   </span>`
+                : `<span class="item-type-badge item-type-service">
+                       <i class="bi bi-tools"></i> Service
+                   </span>`;
 
+            const extraInfo = isProduct && item.barcode
+                ? `<div class="cart-item-code text-muted">
+                       Barcode: <code>${escapeHtml(item.barcode)}</code>
+                   </div>`
+                : "";
 
-            const isProduct =
-                item.itemType === "product";
-
-
-            const typeBadge =
-                isProduct
-                    ? `
-                        <span class="item-type-badge item-type-product">
-                            <i class="bi bi-box-seam"></i>
-                            Product
-                        </span>
-                    `
-                    : `
-                        <span class="item-type-badge item-type-service">
-                            <i class="bi bi-tools"></i>
-                            Service
-                        </span>
-                    `;
-
-
-            let extraInfo = "";
-
-            if (isProduct && item.barcode) {
-
-                extraInfo = `
-
-                    <div class="cart-item-code text-muted">
-                        Barcode:
-                        <code>${item.barcode}</code>
-                    </div>
-
-                `;
-
-            }
-
-
-            const maxAttribute =
-                isProduct && item.stock !== null
-                    ? `max="${item.stock}"`
-                    : "";
-
+            const maxAttribute = isProduct && item.stock !== null
+                ? `max="${numberValue(item.stock)}"`
+                : "";
 
             row.innerHTML = `
-
                 <td>
-
                     <div class="cart-item-name text-dark">
-                        ${item.name}
+                        ${escapeHtml(item.name)}
                     </div>
 
                     <div class="cart-item-code text-muted">
                         ${isProduct ? "SKU" : "Code"}:
-                        <code>${item.code || "—"}</code>
+                        <code>${escapeHtml(item.code || "—")}</code>
                     </div>
 
                     ${extraInfo}
 
-                    <input
-                        type="hidden"
-                        name="item_type"
-                        value="${item.itemType}"
-                    >
+                    <input type="hidden" name="item_type"
+                           value="${escapeHtml(item.itemType)}">
 
-                    <input
-                        type="hidden"
-                        name="item_id"
-                        value="${item.id}"
-                    >
-
+                    <input type="hidden" name="item_id"
+                           value="${numberValue(item.id)}">
                 </td>
 
+                <td>${typeBadge}</td>
 
                 <td>
-                    ${typeBadge}
-                </td>
-
-
-                <td>
-
                     <input
                         type="number"
                         name="quantity"
                         class="form-control form-control-sm quantity-input"
-                        value="${item.quantity}"
+                        value="${numberValue(item.quantity)}"
                         min="0.001"
                         ${maxAttribute}
                         step="0.001"
                         data-index="${index}"
                     >
-
                 </td>
-
 
                 <td class="text-muted">
                     ${money(item.price)}
                 </td>
 
-
                 <td class="fw-semibold text-dark">
-
-                    ${money(
-                        Number(item.price) *
-                        Number(item.quantity)
-                    )}
-
+                    ${money(numberValue(item.price) * numberValue(item.quantity))}
                 </td>
-
 
                 <td>
-
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-outline-danger remove-item"
-                        data-index="${index}"
-                        title="Remove item"
-                    >
-
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger remove-item"
+                            data-index="${index}"
+                            title="Remove item">
                         <i class="bi bi-trash"></i>
-
                     </button>
-
                 </td>
-
             `;
 
-
             cartBody.appendChild(row);
-
         });
 
-
-        itemCount.textContent =
-            cart.length +
-            (
-                cart.length === 1
-                    ? " item"
-                    : " items"
-            );
-
+        if (itemCount) {
+            itemCount.textContent = cart.length +
+                (cart.length === 1 ? " item" : " items");
+        }
 
         calculateTotals();
-
     }
 
     /* =========================================================
-       CALCULATE SALE TOTALS
+       CALCULATE TOTALS
     ========================================================= */
 
     function calculateTotals() {
+        const subtotal = getSubtotal();
 
-        let subtotal = 0;
-
-        cart.forEach(function (item) {
-
-            subtotal +=
-                Number(item.price) *
-                Number(item.quantity);
-
-        });
-
-
-        let discount =
-            Number(discountInput.value) || 0;
-
-        let tax =
-            Number(taxInput.value) || 0;
-
-
-        if (discount < 0) {
-
-            discount = 0;
-
-            discountInput.value =
-                "0.00";
-
-        }
-
+        let discount = Math.max(0, numberValue(discountInput?.value));
+        let tax = Math.max(0, numberValue(taxInput?.value));
 
         if (discount > subtotal) {
-
             discount = subtotal;
-
-            discountInput.value =
-                subtotal.toFixed(
-                    COMPANY_SETTINGS.decimalPlaces
-                );
-
+            if (discountInput) {
+                discountInput.value = discount.toFixed(DECIMALS);
+            }
         }
 
+        if (discountInput && numberValue(discountInput.value) < 0) {
+            discountInput.value = "0.00";
+            discount = 0;
+        }
 
-        if (tax < 0) {
-
+        if (taxInput && numberValue(taxInput.value) < 0) {
+            taxInput.value = "0.00";
             tax = 0;
-
-            taxInput.value =
-                "0.00";
-
         }
 
+        const total = Math.max(0, subtotal - discount + tax);
 
-        const total =
-            Math.max(
-                0,
-                subtotal -
-                discount +
-                tax
-            );
-
-
-        subtotalDisplay.textContent =
-            money(subtotal);
-
-        totalDisplay.textContent =
-            money(total);
+        if (subtotalDisplay) subtotalDisplay.textContent = money(subtotal);
+        if (totalDisplay) totalDisplay.textContent = money(total);
 
         updatePaymentSummary();
-
     }
 
-
     /* =========================================================
-       CREATE PAYMENT ROW
+       PAYMENT ROWS
     ========================================================= */
 
     function createPaymentRow(paymentData = null) {
+        if (!paymentsContainer) return;
 
-        const row =
-            document.createElement("div");
-
-
-        row.className =
-            "payment-row border rounded-3 p-3 mb-3";
-
+        const row = document.createElement("div");
+        row.className = "payment-row border rounded-3 p-3 mb-3";
 
         row.innerHTML = `
-
-            <input
-                type="hidden"
-                name="payment_id"
-                value="${paymentData?.id || ''}"
-            >
-
+            <input type="hidden" name="payment_id"
+                   value="${paymentData?.id || ""}">
 
             <div class="d-flex justify-content-between align-items-center mb-3">
-
                 <div class="fw-semibold">
-
-                    <i class="bi bi-wallet2 me-2"></i>
-
-                    Payment
-
+                    <i class="bi bi-wallet2 me-2"></i> Payment
                 </div>
 
-
-                <button
-                    type="button"
-                    class="btn btn-sm btn-outline-danger remove-payment"
-                >
-
-                    <i class="bi bi-trash me-1"></i>
-
-                    Remove
-
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger remove-payment">
+                    <i class="bi bi-trash me-1"></i> Remove
                 </button>
-
             </div>
 
-
             <div class="row g-3">
-
                 <div class="col-md-6">
-
                     <label class="form-label small fw-semibold">
                         Payment Method
                     </label>
 
-                    <select
-                        name="payment_method"
-                        class="form-select payment-method"
-                    >
-
-                        <option value="Cash">
-                            Cash
-                        </option>
-
-                        <option value="Bank Transfer">
-                            Bank Transfer
-                        </option>
-
-                        <option value="POS">
-                            POS
-                        </option>
-
-                        <option value="Card">
-                            Card
-                        </option>
-
-                        <option value="Other">
-                            Other
-                        </option>
-
+                    <select name="payment_method"
+                            class="form-select payment-method">
+                        <option value="Cash">Cash</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="POS">POS</option>
+                        <option value="Card">Card</option>
+                        <option value="Other">Other</option>
                     </select>
-
                 </div>
 
-
                 <div class="col-md-6">
-
                     <label class="form-label small fw-semibold">
                         Amount
                     </label>
 
-                    <input
-                        type="number"
-                        name="payment_amount"
-                        class="form-control payment-amount"
-                        min="0"
-                        step="0.01"
-                        placeholder="0.00"
-                    >
-
+                    <input type="number"
+                           name="payment_amount"
+                           class="form-control payment-amount"
+                           min="0"
+                           step="0.01"
+                           placeholder="0.00">
                 </div>
-
             </div>
 
-
-            <div
-                class="payment-detail-box payment-detail-fields mt-3"
-                style="display:none;"
-            >
+            <div class="payment-detail-box payment-detail-fields mt-3"
+                 style="display:none;">
 
                 <div class="payment-detail-title">
-
                     <i class="bi bi-bank me-1"></i>
-
                     <span class="payment-detail-heading">
                         Payment Details
                     </span>
-
                 </div>
 
-
                 <div class="row g-3">
-
                     <div class="col-md-6">
-
                         <label class="form-label small">
                             Bank Paid Into
                         </label>
 
-                        <input
-                            type="text"
-                            name="bank_name"
-                            class="form-control bank-name-input"
-                            placeholder="e.g. FirstBank"
-                        >
-
+                        <input type="text"
+                               name="bank_name"
+                               class="form-control bank-name-input"
+                               placeholder="e.g. FirstBank">
                     </div>
 
-
                     <div class="col-md-6 account-name-field">
-
                         <label class="form-label small">
                             Account Name
                         </label>
 
-                        <input
-                            type="text"
-                            name="account_name"
-                            class="form-control account-name-input"
-                            placeholder="Sender account name"
-                        >
-
+                        <input type="text"
+                               name="account_name"
+                               class="form-control account-name-input"
+                               placeholder="Sender account name">
                     </div>
 
-
                     <div class="col-md-6 account-number-field">
-
                         <label class="form-label small">
                             Account Number
                         </label>
 
-                        <input
-                            type="text"
-                            name="account_number"
-                            class="form-control account-number-input"
-                            placeholder="Sender account number"
-                        >
-
+                        <input type="text"
+                               name="account_number"
+                               class="form-control account-number-input"
+                               placeholder="Sender account number">
                     </div>
 
-
                     <div class="col-md-6">
-
                         <label class="form-label small">
-
                             <span class="reference-label">
                                 Payment Reference
                             </span>
-
                         </label>
 
-                        <input
-                            type="text"
-                            name="payment_reference"
-                            class="form-control reference-input"
-                            placeholder="Transaction reference"
-                        >
-
+                        <input type="text"
+                               name="payment_reference"
+                               class="form-control reference-input"
+                               placeholder="Transaction reference">
                     </div>
-
                 </div>
-
             </div>
-
         `;
-
 
         paymentsContainer.appendChild(row);
 
+        const method = row.querySelector(".payment-method");
+        const detailFields = row.querySelector(".payment-detail-fields");
+        const heading = row.querySelector(".payment-detail-heading");
 
-        const method =
-            row.querySelector(".payment-method");
+        const accountNameField = row.querySelector(".account-name-field");
+        const accountNumberField = row.querySelector(".account-number-field");
 
-        const detailFields =
-            row.querySelector(".payment-detail-fields");
+        const referenceLabel = row.querySelector(".reference-label");
+        const referenceInput = row.querySelector(".reference-input");
 
-        const heading =
-            row.querySelector(".payment-detail-heading");
+        const bankNameInput = row.querySelector(".bank-name-input");
+        const accountNameInput = row.querySelector(".account-name-input");
+        const accountNumberInput = row.querySelector(".account-number-input");
 
-        const accountNameField =
-            row.querySelector(".account-name-field");
-
-        const accountNumberField =
-            row.querySelector(".account-number-field");
-
-        const referenceLabel =
-            row.querySelector(".reference-label");
-
-        const referenceInput =
-            row.querySelector(".reference-input");
-
-        const bankNameInput =
-            row.querySelector(".bank-name-input");
-
-        const accountNameInput =
-            row.querySelector(".account-name-input");
-
-        const accountNumberInput =
-            row.querySelector(".account-number-input");
-
-        const amountInput =
-            row.querySelector(".payment-amount");
-
-        const removeButton =
-            row.querySelector(".remove-payment");
-
+        const amountInput = row.querySelector(".payment-amount");
+        const removeButton = row.querySelector(".remove-payment");
 
         if (paymentData) {
-
-            method.value =
-                paymentData.method || "Cash";
-
-            amountInput.value =
-                paymentData.amount ?? "";
-
-            bankNameInput.value =
-                paymentData.bank_name || "";
-
-            accountNameInput.value =
-                paymentData.account_name || "";
-
-            accountNumberInput.value =
-                paymentData.account_number || "";
-
-            referenceInput.value =
-                paymentData.reference || "";
-
+            method.value = paymentData.method || "Cash";
+            amountInput.value = paymentData.amount ?? "";
+            bankNameInput.value = paymentData.bank_name || "";
+            accountNameInput.value = paymentData.account_name || "";
+            accountNumberInput.value = paymentData.account_number || "";
+            referenceInput.value = paymentData.reference || "";
         }
-
 
         function updatePaymentDetails() {
+            const selectedMethod = method.value;
 
-            const selectedMethod =
-                method.value;
-
-
-            if (
-                selectedMethod ===
-                "Bank Transfer"
-            ) {
-
-                detailFields.style.display =
-                    "block";
-
-                heading.textContent =
-                    "Bank Transfer Details";
-
-                accountNameField.style.display =
-                    "";
-
-                accountNumberField.style.display =
-                    "";
-
-                referenceLabel.textContent =
-                    "Transfer Reference";
-
-                referenceInput.placeholder =
-                    "Transaction reference";
-
-                bankNameInput.placeholder =
-                    "e.g. FirstBank";
-
+            if (selectedMethod === "Bank Transfer") {
+                detailFields.style.display = "block";
+                heading.textContent = "Bank Transfer Details";
+                accountNameField.style.display = "";
+                accountNumberField.style.display = "";
+                referenceLabel.textContent = "Transfer Reference";
+                referenceInput.placeholder = "Transaction reference";
+                bankNameInput.placeholder = "e.g. FirstBank";
                 return;
-
             }
 
-
-            if (
-                selectedMethod ===
-                "POS"
-            ) {
-
-                detailFields.style.display =
-                    "block";
-
-                heading.textContent =
-                    "POS Payment Details";
-
-                accountNameField.style.display =
-                    "none";
-
-                accountNumberField.style.display =
-                    "none";
-
-                referenceLabel.textContent =
-                    "POS Reference";
-
-                referenceInput.placeholder =
-                    "POS transaction reference";
-
-                bankNameInput.placeholder =
-                    "e.g. FirstBank";
-
+            if (selectedMethod === "POS") {
+                detailFields.style.display = "block";
+                heading.textContent = "POS Payment Details";
+                accountNameField.style.display = "none";
+                accountNumberField.style.display = "none";
+                referenceLabel.textContent = "POS Reference";
+                referenceInput.placeholder = "POS transaction reference";
+                bankNameInput.placeholder = "e.g. FirstBank";
                 return;
-
             }
 
-
-            detailFields.style.display =
-                "none";
-
+            detailFields.style.display = "none";
         }
 
+        method.addEventListener("change", function () {
+            if (this.value !== "Bank Transfer" && this.value !== "POS") {
+                bankNameInput.value = "";
+                accountNameInput.value = "";
+                accountNumberInput.value = "";
+                referenceInput.value = "";
+            }
 
-        updatePaymentDetails();
+            if (this.value === "POS") {
+                accountNameInput.value = "";
+                accountNumberInput.value = "";
+            }
 
+            updatePaymentDetails();
+            updatePaymentSummary();
+        });
 
-        method.addEventListener(
-            "change",
-            function () {
+        amountInput.addEventListener("input", updatePaymentSummary);
 
-                const selectedMethod =
-                    this.value;
+        removeButton.addEventListener("click", function () {
+            const rows = paymentsContainer.querySelectorAll(".payment-row");
 
-
-                if (
-                    selectedMethod !==
-                    "Bank Transfer"
-                    &&
-                    selectedMethod !==
-                    "POS"
-                ) {
-
-                    bankNameInput.value =
-                        "";
-
-                    accountNameInput.value =
-                        "";
-
-                    accountNumberInput.value =
-                        "";
-
-                    referenceInput.value =
-                        "";
-
-                }
-
-
-                if (
-                    selectedMethod ===
-                    "POS"
-                ) {
-
-                    accountNameInput.value =
-                        "";
-
-                    accountNumberInput.value =
-                        "";
-
-                }
-
+            if (rows.length <= 1) {
+                row.querySelector('[name="payment_id"]').value = "";
+                amountInput.value = "";
+                bankNameInput.value = "";
+                accountNameInput.value = "";
+                accountNumberInput.value = "";
+                referenceInput.value = "";
+                method.value = "Cash";
 
                 updatePaymentDetails();
-
                 updatePaymentSummary();
-
+                return;
             }
-        );
 
+            row.remove();
+            updatePaymentSummary();
+        });
 
-        amountInput.addEventListener(
-            "input",
-            function () {
-
-                updatePaymentSummary();
-
-            }
-        );
-
-
-        removeButton.addEventListener(
-            "click",
-            function () {
-
-                const rows =
-                    paymentsContainer.querySelectorAll(
-                        ".payment-row"
-                    );
-
-
-                if (rows.length <= 1) {
-
-                    const hiddenId =
-                        row.querySelector(
-                            'input[name="payment_id"]'
-                        );
-
-
-                    amountInput.value =
-                        "";
-
-
-                    if (hiddenId) {
-
-                        hiddenId.value =
-                            "";
-
-                    }
-
-
-                    bankNameInput.value =
-                        "";
-
-                    accountNameInput.value =
-                        "";
-
-                    accountNumberInput.value =
-                        "";
-
-                    referenceInput.value =
-                        "";
-
-
-                    updatePaymentSummary();
-
-                    return;
-
-                }
-
-
-                row.remove();
-
-                updatePaymentSummary();
-
-            }
-        );
-
-
+        updatePaymentDetails();
         updatePaymentSummary();
-
     }
 
-
     /* =========================================================
-       ADD PAYMENT
-    ========================================================= */
-
-    addPaymentBtn.addEventListener(
-        "click",
-        function () {
-
-            createPaymentRow();
-
-        }
-    );
-
-
-    /* =========================================================
-       GET TOTAL PAID
+       PAYMENT CALCULATIONS
     ========================================================= */
 
     function getTotalPaid() {
-
-        let totalPaid = 0;
-
-
-        const paymentInputs =
-            document.querySelectorAll(
-                ".payment-amount"
-            );
-
-
-        paymentInputs.forEach(function (input) {
-
-            const amount =
-                Number(input.value) || 0;
-
-
-            totalPaid += amount;
-
-        });
-
-
-        return totalPaid;
-
+        return Array.from(
+            document.querySelectorAll(".payment-amount")
+        ).reduce(function (total, input) {
+            return total + numberValue(input.value);
+        }, 0);
     }
 
-
-    /* =========================================================
-       UPDATE PAYMENT SUMMARY
-    ========================================================= */
-
     function updatePaymentSummary() {
+        const total = getSaleTotal();
+        const paid = getTotalPaid();
+        const balance = total - paid;
 
-        const total =
-            getSaleTotal();
-
-
-        const paid =
-            getTotalPaid();
-
-
-        const balance =
-            total - paid;
-
-
-        totalPaidDisplay.textContent =
-            money(paid);
-
-
-        if (balance > 0) {
-
-            paymentBalanceDisplay.textContent =
-                money(balance);
-
-            paymentBalanceDisplay.classList.remove(
-                "text-success"
-            );
-
-            paymentBalanceDisplay.classList.add(
-                "text-danger"
-            );
-
+        if (totalPaidDisplay) {
+            totalPaidDisplay.textContent = money(paid);
         }
 
-        else if (balance === 0) {
-
-            paymentBalanceDisplay.textContent =
-                money(0);
-
-            paymentBalanceDisplay.classList.remove(
-                "text-danger"
-            );
-
-            paymentBalanceDisplay.classList.add(
-                "text-success"
-            );
-
-        }
-
-        else {
-
+        if (paymentBalanceDisplay) {
             paymentBalanceDisplay.textContent =
                 money(Math.abs(balance));
 
-            paymentBalanceDisplay.classList.remove(
-                "text-success"
+            paymentBalanceDisplay.classList.toggle(
+                "text-danger",
+                balance !== 0
             );
 
-            paymentBalanceDisplay.classList.add(
-                "text-danger"
+            paymentBalanceDisplay.classList.toggle(
+                "text-success",
+                balance === 0
             );
-
         }
 
-
         if (balanceDisplay) {
-
             balanceDisplay.textContent =
                 money(Math.max(balance, 0));
 
-
-            if (balance > 0) {
-
-                balanceDisplay.classList.remove(
-                    "text-success"
-                );
-
-                balanceDisplay.classList.add(
-                    "text-danger"
-                );
-
-            } else {
-
-                balanceDisplay.classList.remove(
-                    "text-danger"
-                );
-
-                balanceDisplay.classList.add(
-                    "text-success"
-                );
-
-            }
-
-        }
-
-    }
-
-
-    /* =========================================================
-       PRODUCT SELECTOR
-    ========================================================= */
-
-    let productChoices = null;
-
-
-    if (
-        productSelector &&
-        typeof Choices !== "undefined"
-    ) {
-
-        productChoices =
-            new Choices(
-                productSelector,
-                {
-
-                    searchEnabled: true,
-
-                    searchChoices: true,
-
-                    searchFields: [
-                        "label",
-                        "value"
-                    ],
-
-                    shouldSort: false,
-
-                    itemSelectText: "",
-
-                    searchPlaceholderValue:
-                        "Search product, SKU or barcode...",
-
-                    noResultsText:
-                        "No product found",
-
-                    noChoicesText:
-                        "No products available",
-
-                    allowHTML: false,
-
-                    removeItemButton: false,
-
-                    placeholder: true,
-
-                    placeholderValue:
-                        "Select a product..."
-
-                }
+            balanceDisplay.classList.toggle(
+                "text-danger",
+                balance > 0
             );
 
-    }
-
-
-    /* =========================================================
-    SERVICE SELECTOR
-    ========================================================= */
-
-    let serviceChoices = null;
-
-
-    if (
-        serviceSelector &&
-        typeof Choices !== "undefined"
-    ) {
-
-        serviceChoices =
-            new Choices(
-                serviceSelector,
-                {
-                    searchEnabled: true,
-
-                    searchChoices: true,
-
-                    searchFields: [
-                        "label",
-                        "value"
-                    ],
-
-                    shouldSort: false,
-
-                    itemSelectText: "",
-
-                    searchPlaceholderValue:
-                        "Search service name or code...",
-
-                    noResultsText:
-                        "No service found",
-
-                    noChoicesText:
-                        "No services available",
-
-                    allowHTML: false,
-
-                    removeItemButton: false,
-
-                    placeholder: true,
-
-                    placeholderValue:
-                        "Select a service..."
-                }
+            balanceDisplay.classList.toggle(
+                "text-success",
+                balance <= 0
             );
-
+        }
     }
 
-
-
-
-
-    /* =========================================================
-       NORMALIZE SCANNER VALUE
-    ========================================================= */
-
-    function normalizeScanValue(value) {
-
-        return String(value || "")
-            .trim()
-            .toLowerCase();
-
+    if (addPaymentBtn) {
+        addPaymentBtn.addEventListener("click", function () {
+            createPaymentRow();
+        });
     }
 
-
     /* =========================================================
-       FIND PRODUCT
-    ========================================================= */
-
-    function findProduct(value) {
-
-        const searchValue =
-            normalizeScanValue(value);
-
-
-        if (!searchValue) {
-
-            return null;
-
-        }
-
-
-        const options =
-            Array.from(
-                productSelector.options
-            );
-
-
-        for (
-            const option of options
-        ) {
-
-            if (!option.value) {
-
-                continue;
-
-            }
-
-
-            const id =
-                normalizeScanValue(
-                    option.value
-                );
-
-            const name =
-                normalizeScanValue(
-                    option.dataset.name
-                );
-
-            const sku =
-                normalizeScanValue(
-                    option.dataset.sku
-                );
-
-            const barcode =
-                normalizeScanValue(
-                    option.dataset.barcode
-                );
-
-
-            if (
-                searchValue === id ||
-                searchValue === sku ||
-                searchValue === barcode ||
-                searchValue === name
-            ) {
-
-                return option;
-
-            }
-
-        }
-
-
-        return null;
-
-    }
-
-
-    /* =========================================================
-       SELECT PRODUCT
-    ========================================================= */
-
-    function selectProduct(option) {
-
-        if (!option) {
-
-            return false;
-
-        }
-
-
-        if (productChoices) {
-
-            productChoices.setChoiceByValue(
-                option.value
-            );
-
-        } else {
-
-            productSelector.value =
-                option.value;
-
-        }
-
-
-        return true;
-
-    }
-
-
-    /* =========================================================
-    ADD SELECTED PRODUCT
+       ADD PRODUCT
     ========================================================= */
 
     function addSelectedProduct() {
+        if (!productSelector) return false;
 
-        const selected =
-            productSelector.options[
-                productSelector.selectedIndex
-            ];
+        const selected = productSelector.options[
+            productSelector.selectedIndex
+        ];
 
-
-        if (
-            !selected ||
-            !selected.value
-        ) {
-
-            alert(
-                "Please select a product."
-            );
-
+        if (!selected || !selected.value) {
+            alert("Please select a product.");
             return false;
-
         }
 
+        const id = Number(selected.value);
+        const name = selected.dataset.name || selected.textContent.trim();
 
-        const id =
-            Number(selected.value);
+        const sku = selected.dataset.sku || "";
+        const code = selected.dataset.code || sku;
+        const barcode = selected.dataset.barcode || "";
 
-        const name =
-            selected.dataset.name;
+        const price = numberValue(selected.dataset.price);
+        const stock = numberValue(selected.dataset.stock);
+        const unit = selected.dataset.unit || "piece";
 
-        const sku =
-            selected.dataset.sku || "";
+        const quantity = numberValue(productQuantity?.value);
 
-        const code =
-            selected.dataset.code ||
-            sku;
-
-        const barcode =
-            selected.dataset.barcode || "";
-
-        const price =
-            Number(selected.dataset.price);
-
-        const stock =
-            Number(selected.dataset.stock);
-
-        const unit =
-            selected.dataset.unit ||
-            "piece";
-
-        const quantity =
-            Number(productQuantity.value);
-
-
-        if (
-            !quantity ||
-            quantity <= 0
-        ) {
-
-            alert(
-                "Enter a valid quantity."
-            );
-
+        if (quantity <= 0) {
+            alert("Enter a valid quantity.");
             return false;
-
         }
-
 
         if (quantity > stock) {
-
-            alert(
-                `Only ${stock} ${unit}(s) are available in stock.`
-            );
-
+            alert(`Only ${stock} ${unit}(s) are available in this branch.`);
             return false;
-
         }
 
-
-        const existing =
-            cart.find(function (item) {
-
-                return (
-                    item.itemType === "product" &&
-                    item.id === id
-                );
-
-            });
-
+        const existing = cart.find(function (item) {
+            return item.itemType === "product" && Number(item.id) === id;
+        });
 
         if (existing) {
-
-            const newQuantity =
-                Number(existing.quantity) +
-                quantity;
-
+            const newQuantity = numberValue(existing.quantity) + quantity;
 
             if (newQuantity > stock) {
-
-                alert(
-                    `You cannot exceed the available stock of ${stock} ${unit}(s).`
-                );
-
+                alert(`You cannot exceed the available branch stock of ${stock} ${unit}(s).`);
                 return false;
-
             }
 
-
-            existing.quantity =
-                newQuantity;
-
+            existing.quantity = newQuantity;
+            existing.stock = stock;
+            existing.sku = sku;
+            existing.code = code;
+            existing.barcode = barcode;
+            existing.price = price;
         } else {
-
             cart.push({
-
                 itemType: "product",
-
                 id: id,
-
                 name: name,
-
                 code: code,
-
                 sku: sku,
-
                 barcode: barcode,
-
                 price: price,
-
                 stock: stock,
-
                 unit: unit,
-
                 quantity: quantity
-
             });
-
         }
 
-
-        if (productChoices) {
-
-            productChoices.removeActiveItems();
-
-            productChoices.setChoiceByValue("");
-
-        } else {
-
-            productSelector.value =
-                "";
-
-        }
-
-
-        productQuantity.value =
-            1;
-
-
+        resetProductSelector();
         renderCart();
 
         return true;
-
     }
 
     /* =========================================================
-    ADD SELECTED SERVICE
+       ADD SERVICE
     ========================================================= */
 
     function addSelectedService() {
+        if (!serviceSelector) return false;
 
-        const selected =
-            serviceSelector.options[
-                serviceSelector.selectedIndex
-            ];
+        const selected = serviceSelector.options[
+            serviceSelector.selectedIndex
+        ];
 
-
-        if (
-            !selected ||
-            !selected.value
-        ) {
-
-            alert(
-                "Please select a service."
-            );
-
+        if (!selected || !selected.value) {
+            alert("Please select a service.");
             return false;
-
         }
 
+        const id = Number(selected.value);
+        const name = selected.dataset.name || selected.textContent.trim();
+        const code = selected.dataset.code || "";
+        const price = numberValue(selected.dataset.price);
+        const quantity = numberValue(serviceQuantity?.value);
 
-        const id =
-            Number(selected.value);
-
-        const name =
-            selected.dataset.name;
-
-        const code =
-            selected.dataset.code || "";
-
-        const price =
-            Number(selected.dataset.price);
-
-        const quantity =
-            Number(serviceQuantity.value);
-
-
-        if (
-            !quantity ||
-            quantity <= 0
-        ) {
-
-            alert(
-                "Enter a valid service quantity."
-            );
-
+        if (quantity <= 0) {
+            alert("Enter a valid service quantity.");
             return false;
-
         }
 
-
-        const existing =
-            cart.find(function (item) {
-
-                return (
-                    item.itemType === "service" &&
-                    item.id === id
-                );
-
-            });
-
+        const existing = cart.find(function (item) {
+            return item.itemType === "service" && Number(item.id) === id;
+        });
 
         if (existing) {
-
-            existing.quantity =
-                Number(existing.quantity) +
-                quantity;
-
+            existing.quantity = numberValue(existing.quantity) + quantity;
         } else {
-
             cart.push({
-
                 itemType: "service",
-
                 id: id,
-
                 name: name,
-
                 code: code,
-
                 sku: "",
-
                 barcode: "",
-
                 price: price,
-
                 stock: null,
-
                 unit: "service",
-
                 quantity: quantity
-
             });
-
         }
 
-
-        if (serviceChoices) {
-
-            serviceChoices.removeActiveItems();
-
-            serviceChoices.setChoiceByValue("");
-
-        } else {
-
-            serviceSelector.value =
-                "";
-
-        }
-
-
-        serviceQuantity.value =
-            1;
-
-
+        resetServiceSelector();
         renderCart();
 
         return true;
+    }
 
+    if (addProductBtn) {
+        addProductBtn.addEventListener("click", addSelectedProduct);
+    }
+
+    if (addServiceBtn) {
+        addServiceBtn.addEventListener("click", addSelectedService);
     }
 
     /* =========================================================
-       ADD PRODUCT BUTTON
+       BARCODE SCANNER AUDIO
     ========================================================= */
 
-    addProductBtn.addEventListener(
-        "click",
-        function () {
+    let scannerAudioContext = null;
 
-            addSelectedProduct();
+    function unlockScannerAudio() {
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
 
+        if (!AudioContextClass) return;
+
+        if (!scannerAudioContext) {
+            scannerAudioContext = new AudioContextClass();
         }
-    );
+
+        if (scannerAudioContext.state === "suspended") {
+            scannerAudioContext.resume().catch(function (error) {
+                console.warn("Audio unlock warning:", error);
+            });
+        }
+    }
+
+    document.addEventListener("pointerdown", unlockScannerAudio, {
+        once: true
+    });
+
+    document.addEventListener("keydown", unlockScannerAudio, {
+        once: true
+    });
+
+    /*
+     * Short, sharp two-tone POS scanner beep.
+     */
+
+    function playScannerBeep() {
+        try {
+            const AudioContextClass =
+                window.AudioContext || window.webkitAudioContext;
+
+            if (!AudioContextClass) return;
+
+            if (!scannerAudioContext) {
+                scannerAudioContext = new AudioContextClass();
+            }
+
+            function playSound() {
+                const now = scannerAudioContext.currentTime;
+
+                const masterGain = scannerAudioContext.createGain();
+                masterGain.gain.setValueAtTime(0.85, now);
+                masterGain.connect(scannerAudioContext.destination);
+
+                const tones = [
+                    { frequency: 1450, start: 0, duration: 0.075 },
+                    { frequency: 1950, start: 0.085, duration: 0.095 }
+                ];
+
+                tones.forEach(function (tone) {
+                    const oscillator = scannerAudioContext.createOscillator();
+                    const gain = scannerAudioContext.createGain();
+
+                    oscillator.type = "square";
+
+                    oscillator.frequency.setValueAtTime(
+                        tone.frequency,
+                        now + tone.start
+                    );
+
+                    gain.gain.setValueAtTime(
+                        0.0001,
+                        now + tone.start
+                    );
+
+                    gain.gain.exponentialRampToValueAtTime(
+                        0.8,
+                        now + tone.start + 0.008
+                    );
+
+                    gain.gain.setValueAtTime(
+                        0.8,
+                        now + tone.start + tone.duration - 0.015
+                    );
+
+                    gain.gain.exponentialRampToValueAtTime(
+                        0.0001,
+                        now + tone.start + tone.duration
+                    );
+
+                    oscillator.connect(gain);
+                    gain.connect(masterGain);
+
+                    oscillator.start(now + tone.start);
+                    oscillator.stop(now + tone.start + tone.duration);
+                });
+
+                masterGain.gain.setValueAtTime(0.85, now + 0.20);
+                masterGain.gain.exponentialRampToValueAtTime(
+                    0.0001,
+                    now + 0.23
+                );
+
+                setTimeout(function () {
+                    masterGain.disconnect();
+                }, 300);
+            }
+
+            if (scannerAudioContext.state === "suspended") {
+                scannerAudioContext.resume().then(playSound).catch(function (error) {
+                    console.warn("Scanner audio resume error:", error);
+                });
+            } else {
+                playSound();
+            }
+
+        } catch (error) {
+            console.warn("Scanner audio error:", error);
+        }
+    }
 
     /* =========================================================
-    ADD SERVICE BUTTON
-    ========================================================= */
+       PHYSICAL USB / BLUETOOTH BARCODE SCANNER
 
-    addServiceBtn.addEventListener(
-        "click",
-        function () {
-
-            addSelectedService();
-
-        }
-    );
-
-
-    /* =========================================================
-       PHYSICAL BARCODE SCANNER
-       
-       Most USB/Bluetooth scanners behave like keyboards.
-
-       Example:
-
-       BK-100 + ENTER
-
-       or
-
-       3864646475578585 + ENTER
-
-       The scanner input is captured globally because
-       Choices.js replaces/hides the original select.
+       Fix: the first character is now captured.
+       Manual typing in ordinary form fields is ignored.
     ========================================================= */
 
     let physicalScannerBuffer = "";
-
     let physicalScannerTimer = null;
-
     let physicalScannerLastKeyTime = 0;
-
+    let physicalScannerSequenceStart = 0;
 
     function processPhysicalScannerValue(value) {
+        const cleaned = String(value || "").trim();
 
-        const cleaned =
-            String(value || "").trim();
+        if (!cleaned) return false;
 
+        const option = findProduct(cleaned);
 
-        if (!cleaned) {
+        if (!option) return false;
 
-            return false;
-
-        }
-
-
-        const option =
-            findProduct(cleaned);
-
-
-        if (!option) {
-
-            return false;
-
-        }
-
-
-        selectProduct(option);
-
+        if (!selectProduct(option)) return false;
 
         setTimeout(function () {
+            const added = addSelectedProduct();
 
-            addSelectedProduct();
-
+            if (added) {
+                playScannerBeep();
+            }
         }, 60);
 
-
         return true;
-
     }
 
+    document.addEventListener("keydown", function (event) {
+        const target = event.target;
+        const tag = target?.tagName
+            ? target.tagName.toLowerCase()
+            : "";
 
-    document.addEventListener(
-        "keydown",
-        function (event) {
+        const isChoicesSearch = Boolean(
+            target?.classList?.contains("choices__input")
+        );
 
-            /* Do not interfere with normal typing. */
+        const isTypingField =
+            tag === "input" ||
+            tag === "textarea" ||
+            tag === "select" ||
+            target?.isContentEditable;
 
-            const target =
-                event.target;
+        /*
+         * Do not capture ordinary typing in form inputs.
+         * Choices search is allowed because physical scanners
+         * may send their characters while its search field is focused.
+         */
 
+        if (isTypingField && !isChoicesSearch) {
+            physicalScannerBuffer = "";
+            physicalScannerLastKeyTime = 0;
+            return;
+        }
 
-            const tag =
-                target &&
-                target.tagName
-                    ? target.tagName.toLowerCase()
-                    : "";
+        const now = Date.now();
+        const elapsed = physicalScannerLastKeyTime
+            ? now - physicalScannerLastKeyTime
+            : 0;
 
+        if (event.key === "Enter") {
+            const value = physicalScannerBuffer;
+            const duration = now - physicalScannerSequenceStart;
 
-            const isTypingField =
-                tag === "input" ||
-                tag === "textarea" ||
-                tag === "select";
+            physicalScannerBuffer = "";
+            physicalScannerLastKeyTime = 0;
+            clearTimeout(physicalScannerTimer);
 
+            if (value.length >= 3 && duration <= 1500) {
+                const handled = processPhysicalScannerValue(value);
 
-            /*
-             * Choices search input is special.
-             * If the user manually searches there, we do not
-             * intercept the keyboard.
-             *
-             * Physical scanners are normally extremely fast,
-             * so we identify scanner input using timing.
-             */
-
-            const now =
-                Date.now();
-
-
-            const elapsed =
-                now -
-                physicalScannerLastKeyTime;
-
-
-            physicalScannerLastKeyTime =
-                now;
-
-
-            if (
-                elapsed > 120
-            ) {
-
-                physicalScannerBuffer = "";
-
-            }
-
-
-            if (
-                event.key === "Enter"
-            ) {
-
-                if (
-                    physicalScannerBuffer.length >= 2
-                ) {
-
-                    const value =
-                        physicalScannerBuffer;
-
-
-                    physicalScannerBuffer =
-                        "";
-
-                    const handled =
-                        processPhysicalScannerValue(
-                            value
-                        );
-
-
-                    if (handled) {
-
-                        event.preventDefault();
-
-                        event.stopPropagation();
-
-                    }
-
+                if (handled) {
+                    event.preventDefault();
+                    event.stopPropagation();
                 }
-
-                return;
-
             }
 
+            return;
+        }
 
-            if (
-                event.key.length !== 1
-            ) {
+        if (event.key.length !== 1) return;
 
-                return;
+        if (!physicalScannerLastKeyTime || elapsed > 120) {
+            physicalScannerBuffer = event.key;
+            physicalScannerSequenceStart = now;
+        } else {
+            physicalScannerBuffer += event.key;
+        }
 
-            }
+        physicalScannerLastKeyTime = now;
 
+        clearTimeout(physicalScannerTimer);
 
-            /*
-             * If the user is slowly typing manually,
-             * do not treat it as scanner input.
-             */
+        physicalScannerTimer = setTimeout(function () {
+            physicalScannerBuffer = "";
+            physicalScannerLastKeyTime = 0;
+        }, 250);
 
-            if (
-                elapsed > 120 &&
-                isTypingField
-            ) {
-
-                physicalScannerBuffer = "";
-
-                return;
-
-            }
-
-
-            /*
-             * Barcode/SKU scanners usually send their
-             * characters very quickly.
-             */
-
-            if (
-                elapsed <= 120
-            ) {
-
-                physicalScannerBuffer +=
-                    event.key;
-
-            }
-
-
-            clearTimeout(
-                physicalScannerTimer
-            );
-
-
-            physicalScannerTimer =
-                setTimeout(
-                    function () {
-
-                        physicalScannerBuffer =
-                            "";
-
-                    },
-                    250
-                );
-
-        },
-        true
-    );
-
+    }, true);
 
     /* =========================================================
-       SCANNER ELEMENTS
+       CAMERA SCANNER ELEMENTS
     ========================================================= */
 
-    const openScannerBtn =
-        document.getElementById(
-            "openScannerBtn"
-        );
+    const openScannerBtn = document.getElementById("openScannerBtn");
+    const scannerOverlay = document.getElementById("scannerOverlay");
+    const scannerWindow = document.getElementById("scannerWindow");
+    const scannerHeader = document.getElementById("scannerHeader");
 
-    const scannerOverlay =
-        document.getElementById(
-            "scannerOverlay"
-        );
-
-    const scannerWindow =
-        document.getElementById(
-            "scannerWindow"
-        );
-
-    const scannerHeader =
-        document.getElementById(
-            "scannerHeader"
-        );
-
-    const closeScannerBtn =
-        document.getElementById(
-            "closeScannerBtn"
-        );
-
+    const closeScannerBtn = document.getElementById("closeScannerBtn");
     const scannerFooterCloseBtn =
-        document.getElementById(
-            "scannerFooterCloseBtn"
-        );
+        document.getElementById("scannerFooterCloseBtn");
 
-    const scannerStatus =
-        document.getElementById(
-            "scannerStatus"
-        );
-
-    const scannerResult =
-        document.getElementById(
-            "scannerResult"
-        );
-
+    const scannerStatus = document.getElementById("scannerStatus");
+    const scannerResult = document.getElementById("scannerResult");
     const scannerProductName =
-        document.getElementById(
-            "scannerProductName"
-        );
+        document.getElementById("scannerProductName");
 
     const scannerCameraSelect =
-        document.getElementById(
-            "scannerCameraSelect"
-        );
+        document.getElementById("scannerCameraSelect");
 
     const switchCameraBtn =
-        document.getElementById(
-            "switchCameraBtn"
-        );
-
+        document.getElementById("switchCameraBtn");
 
     /* =========================================================
-       SCANNER STATE
+       CAMERA STATE
     ========================================================= */
 
     let html5QrCode = null;
-
     let scannerRunning = false;
-
     let scannerStarting = false;
-
     let scannerHandled = false;
 
     let availableCameras = [];
-
     let currentCameraIndex = 0;
-
     let currentCameraId = null;
 
-
     /* =========================================================
-       UPDATE SCANNER STATUS
+       SCANNER STATUS
     ========================================================= */
 
-    function setScannerStatus(
-        message,
-        type = ""
-    ) {
+    function setScannerStatus(message, type = "") {
+        if (!scannerStatus) return;
 
-        if (!scannerStatus) {
-
-            return;
-
-        }
-
-
-        scannerStatus.textContent =
-            message;
-
+        scannerStatus.textContent = message;
 
         scannerStatus.classList.remove(
             "text-danger",
@@ -4196,1578 +3233,725 @@ document.addEventListener("DOMContentLoaded", function () {
             "text-warning"
         );
 
-
         if (type) {
-
-            scannerStatus.classList.add(
-                type
-            );
-
+            scannerStatus.classList.add(type);
         }
-
     }
-
-
-    /* =========================================================
-       RESET SCANNER RESULT
-    ========================================================= */
 
     function resetScannerResult() {
-
-        scannerHandled =
-            false;
-
+        scannerHandled = false;
 
         if (scannerResult) {
-
-            scannerResult.classList.add(
-                "d-none"
-            );
-
+            scannerResult.classList.add("d-none");
         }
-
 
         if (scannerProductName) {
-
-            scannerProductName.textContent =
-                "";
-
+            scannerProductName.textContent = "";
         }
-
     }
 
-
-    /* =========================================================
-       CLEAR CAMERA HTML
-    ========================================================= */
-
     function clearScannerElement() {
-
-        const element =
-            document.getElementById(
-                "productScanner"
-            );
-
-
-        if (!element) {
-
-            return;
-
-        }
-
+        const element = document.getElementById("productScanner");
+        if (!element) return;
 
         element.innerHTML = `
-
             <div class="scanner-placeholder">
-
                 <div class="scanner-placeholder-icon">
-
                     <i class="bi bi-camera"></i>
-
                 </div>
 
                 <div class="scanner-placeholder-title">
                     Starting camera...
                 </div>
-
             </div>
-
         `;
 
-        // Anchor the focus frame to the live camera viewport on every device.
-        const frameOverlay = document.querySelector(".scanner-frame-overlay");
-        if (frameOverlay) element.appendChild(frameOverlay);
+        const frameOverlay =
+            document.querySelector(".scanner-frame-overlay");
 
+        if (frameOverlay) {
+            element.appendChild(frameOverlay);
+        }
     }
-
 
     /* =========================================================
        STOP CAMERA
     ========================================================= */
 
     async function stopProductScanner() {
-
         if (!html5QrCode) {
-
-            scannerRunning =
-                false;
-
-            scannerStarting =
-                false;
-
+            scannerRunning = false;
+            scannerStarting = false;
             return;
-
         }
 
-
         try {
-
-            if (
-                scannerRunning
-            ) {
-
+            if (scannerRunning) {
                 await html5QrCode.stop();
-
             }
-
         } catch (error) {
-
-            console.warn(
-                "Scanner stop warning:",
-                error
-            );
-
+            console.warn("Scanner stop warning:", error);
         }
 
-
-        scannerRunning =
-            false;
-
-        scannerStarting =
-            false;
-
+        scannerRunning = false;
+        scannerStarting = false;
 
         try {
-
             await html5QrCode.clear();
-
         } catch (error) {
-
-            console.warn(
-                "Scanner clear warning:",
-                error
-            );
-
+            console.warn("Scanner clear warning:", error);
         }
 
-
-        html5QrCode =
-            null;
-
-
+        html5QrCode = null;
         clearScannerElement();
-
     }
 
-
     /* =========================================================
-       GET CAMERAS
+       LOAD CAMERAS
     ========================================================= */
 
     async function loadScannerCameras() {
-
-        if (
-            typeof Html5Qrcode ===
-            "undefined"
-        ) {
-
+        if (typeof Html5Qrcode === "undefined") {
             return [];
-
         }
 
-
         try {
+            const cameras = await Html5Qrcode.getCameras();
 
-            const cameras =
-                await Html5Qrcode.getCameras();
+            availableCameras = Array.isArray(cameras)
+                ? cameras
+                : [];
 
-
-            availableCameras =
-                Array.isArray(cameras)
-                    ? cameras
-                    : [];
-
-
-            scannerCameraSelect.innerHTML =
-                "";
-
-
-            if (
-                availableCameras.length === 0
-            ) {
-
-                const option =
-                    document.createElement(
-                        "option"
-                    );
-
-                option.value =
-                    "";
-
-                option.textContent =
-                    "No camera detected";
-
-                scannerCameraSelect.appendChild(
-                    option
-                );
-
-
-                scannerCameraSelect.disabled =
-                    true;
-
-                switchCameraBtn.disabled =
-                    true;
-
-
-                return [];
-
+            if (!scannerCameraSelect) {
+                return availableCameras;
             }
 
+            scannerCameraSelect.innerHTML = "";
 
-            scannerCameraSelect.disabled =
-                false;
+            if (availableCameras.length === 0) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "No camera detected";
 
-            switchCameraBtn.disabled =
-                availableCameras.length < 2;
+                scannerCameraSelect.appendChild(option);
+                scannerCameraSelect.disabled = true;
 
-
-            availableCameras.forEach(
-                function (camera, index) {
-
-                    const option =
-                        document.createElement(
-                            "option"
-                        );
-
-
-                    option.value =
-                        camera.id;
-
-
-                    let label =
-                        camera.label ||
-                        `Camera ${index + 1}`;
-
-
-                    const lowerLabel =
-                        label.toLowerCase();
-
-
-                    if (
-                        lowerLabel.includes("front") ||
-                        lowerLabel.includes("user") ||
-                        lowerLabel.includes("selfie")
-                    ) {
-
-                        label +=
-                            " — Front/Selfie";
-
-                    }
-
-                    else if (
-                        lowerLabel.includes("back") ||
-                        lowerLabel.includes("rear") ||
-                        lowerLabel.includes("environment")
-                    ) {
-
-                        label +=
-                            " — Rear";
-
-                    }
-
-
-                    option.textContent =
-                        label;
-
-
-                    scannerCameraSelect.appendChild(
-                        option
-                    );
-
+                if (switchCameraBtn) {
+                    switchCameraBtn.disabled = true;
                 }
-            );
 
+                return [];
+            }
 
-            /*
-             * Prefer a rear/environment camera when
-             * one is clearly available.
-             *
-             * On laptops this normally falls back to
-             * the built-in webcam.
-             */
+            scannerCameraSelect.disabled = false;
 
-            let preferredIndex =
-                0;
+            if (switchCameraBtn) {
+                switchCameraBtn.disabled = availableCameras.length < 2;
+            }
 
+            availableCameras.forEach(function (camera, index) {
+                const option = document.createElement("option");
 
-            for (
-                let i = 0;
-                i < availableCameras.length;
-                i++
-            ) {
+                option.value = camera.id;
 
-                const label =
-                    String(
-                        availableCameras[i].label ||
-                        ""
-                    ).toLowerCase();
+                let label = camera.label || `Camera ${index + 1}`;
+                const lowerLabel = label.toLowerCase();
 
+                if (
+                    lowerLabel.includes("front") ||
+                    lowerLabel.includes("user") ||
+                    lowerLabel.includes("selfie")
+                ) {
+                    label += " — Front/Selfie";
+                } else if (
+                    lowerLabel.includes("back") ||
+                    lowerLabel.includes("rear") ||
+                    lowerLabel.includes("environment")
+                ) {
+                    label += " — Rear";
+                }
+
+                option.textContent = label;
+                scannerCameraSelect.appendChild(option);
+            });
+
+            let preferredIndex = 0;
+
+            for (let i = 0; i < availableCameras.length; i++) {
+                const label = String(
+                    availableCameras[i].label || ""
+                ).toLowerCase();
 
                 if (
                     label.includes("back") ||
                     label.includes("rear") ||
                     label.includes("environment")
                 ) {
-
-                    preferredIndex =
-                        i;
-
+                    preferredIndex = i;
                     break;
-
                 }
-
             }
 
+            currentCameraIndex = preferredIndex;
+            currentCameraId = availableCameras[preferredIndex].id;
 
-            currentCameraIndex =
-                preferredIndex;
-
-
-            currentCameraId =
-                availableCameras[
-                    currentCameraIndex
-                ].id;
-
-
-            scannerCameraSelect.value =
-                currentCameraId;
-
+            scannerCameraSelect.value = currentCameraId;
 
             return availableCameras;
 
         } catch (error) {
+            console.error("Camera enumeration error:", error);
 
-            console.error(
-                "Camera enumeration error:",
-                error
-            );
+            if (scannerCameraSelect) {
+                scannerCameraSelect.innerHTML =
+                    '<option value="">Camera permission required</option>';
 
+                scannerCameraSelect.disabled = true;
+            }
 
-            scannerCameraSelect.innerHTML = `
-
-                <option value="">
-                    Camera permission required
-                </option>
-
-            `;
-
-
-            scannerCameraSelect.disabled =
-                true;
-
-
-            switchCameraBtn.disabled =
-                true;
-
+            if (switchCameraBtn) {
+                switchCameraBtn.disabled = true;
+            }
 
             return [];
-
         }
-
     }
 
-
     /* =========================================================
-       SCANNER CONFIG
+       SCANNER CONFIGURATION
     ========================================================= */
 
     function getScannerConfig() {
-
         const supportedFormats = [];
 
+        if (typeof Html5QrcodeSupportedFormats !== "undefined") {
+            const formats = Html5QrcodeSupportedFormats;
 
-        if (
-            typeof Html5QrcodeSupportedFormats !==
-            "undefined"
-        ) {
-
-            const formats =
-                Html5QrcodeSupportedFormats;
-
-
-            const formatNames = [
-
+            [
                 "QR_CODE",
-
                 "CODE_128",
-
                 "CODE_39",
-
                 "CODE_93",
-
                 "EAN_13",
-
                 "EAN_8",
-
                 "UPC_A",
-
                 "UPC_E",
-
                 "ITF",
-
                 "CODABAR"
-
-            ];
-
-
-            formatNames.forEach(
-                function (name) {
-
-                    if (
-                        formats[name] !==
-                        undefined
-                    ) {
-
-                        supportedFormats.push(
-                            formats[name]
-                        );
-
-                    }
-
+            ].forEach(function (name) {
+                if (formats[name] !== undefined) {
+                    supportedFormats.push(formats[name]);
                 }
-            );
-
+            });
         }
 
-
         const config = {
-
             fps: 10,
-
-            // Decode across the complete camera viewfinder on all screen sizes.
             qrbox: function (viewfinderWidth, viewfinderHeight) {
                 return {
                     width: Math.max(1, Math.floor(viewfinderWidth)),
                     height: Math.max(1, Math.floor(viewfinderHeight))
                 };
             }
-
         };
 
-
-        if (
-            supportedFormats.length > 0
-        ) {
-
-            config.formatsToSupport =
-                supportedFormats;
-
+        if (supportedFormats.length > 0) {
+            config.formatsToSupport = supportedFormats;
         }
-
 
         return config;
-
     }
 
-
     /* =========================================================
-       HANDLE SCANNED PRODUCT
+       HANDLE CAMERA SCAN
     ========================================================= */
 
-    async function handleScannedProduct(
-        decodedText
-    ) {
+    async function handleScannedProduct(decodedText) {
+        if (scannerHandled) return;
 
-        if (scannerHandled) {
+        const cleanedValue = String(decodedText || "").trim();
+        if (!cleanedValue) return;
 
-            return;
-
-        }
-
-
-        const cleanedValue =
-            String(
-                decodedText || ""
-            ).trim();
-
-
-        if (!cleanedValue) {
-
-            return;
-
-        }
-
-
-        const option =
-            findProduct(
-                cleanedValue
-            );
-
+        const option = findProduct(cleanedValue);
 
         if (!option) {
-
             setScannerStatus(
                 `Code "${cleanedValue}" was scanned, but no matching product was found.`,
                 "text-danger"
             );
-
             return;
-
         }
 
-
-        scannerHandled =
-            true;
-
+        scannerHandled = true;
 
         selectProduct(option);
 
+        if (scannerProductName) {
+            scannerProductName.textContent =
+                (option.dataset.name || "") +
+                (option.dataset.sku
+                    ? " • SKU: " + option.dataset.sku
+                    : "") +
+                (option.dataset.barcode
+                    ? " • Barcode: " + option.dataset.barcode
+                    : "");
+        }
 
-        scannerProductName.textContent =
-            option.dataset.name +
-            (
-                option.dataset.sku
-                    ? " • SKU: " +
-                      option.dataset.sku
-                    : ""
-            ) +
-            (
-                option.dataset.barcode
-                    ? " • Barcode: " +
-                      option.dataset.barcode
-                    : ""
-            );
-
-
-        scannerResult.classList.remove(
-            "d-none"
-        );
-
+        if (scannerResult) {
+            scannerResult.classList.remove("d-none");
+        }
 
         setScannerStatus(
             "Product found. Adding product...",
             "text-success"
         );
 
-
         await stopProductScanner();
 
+        setTimeout(function () {
+            const added = addSelectedProduct();
 
-        /*
-         * Give the select time to update before
-         * adding the product.
-         */
+            if (added) {
+                playScannerBeep();
+                closeScanner();
+            } else {
+                scannerHandled = false;
 
-        setTimeout(
-            function () {
-
-                const added =
-                    addSelectedProduct();
-
-
-                if (added) {
-
-                    closeScanner();
-
-                } else {
-
-                    scannerHandled =
-                        false;
-
-                    setScannerStatus(
-                        "The product could not be added. Check the quantity and available stock.",
-                        "text-danger"
-                    );
-
-                }
-
-            },
-            180
-        );
-
+                setScannerStatus(
+                    "The product could not be added. Check the quantity and available stock.",
+                    "text-danger"
+                );
+            }
+        }, 180);
     }
-
 
     /* =========================================================
        START CAMERA
     ========================================================= */
 
-    async function startProductScanner(
-        cameraId = null
-    ) {
+    async function startProductScanner(cameraId = null) {
+        if (scannerStarting) return;
 
-        if (scannerStarting) {
-
-            return;
-
-        }
-
-
-        scannerStarting =
-            true;
-
-
+        scannerStarting = true;
         resetScannerResult();
 
+        setScannerStatus("Starting camera...");
 
-        setScannerStatus(
-            "Starting camera..."
-        );
-
-
-        if (
-            typeof Html5Qrcode ===
-            "undefined"
-        ) {
-
+        if (typeof Html5Qrcode === "undefined") {
             setScannerStatus(
                 "Camera scanner could not be loaded.",
                 "text-danger"
             );
 
-            scannerStarting =
-                false;
-
+            scannerStarting = false;
             return;
-
         }
 
-
         await stopProductScanner();
-
-
         clearScannerElement();
 
-
         try {
-
-            if (
-                availableCameras.length === 0
-            ) {
-
+            if (availableCameras.length === 0) {
                 await loadScannerCameras();
-
             }
 
-
-            if (
-                availableCameras.length === 0
-            ) {
-
+            if (availableCameras.length === 0) {
                 setScannerStatus(
                     "No camera was found. Check your browser camera permission.",
                     "text-danger"
                 );
 
-                scannerStarting =
-                    false;
-
+                scannerStarting = false;
                 return;
-
             }
-
 
             if (!cameraId) {
-
                 cameraId =
                     currentCameraId ||
-                    availableCameras[
-                        currentCameraIndex
-                    ].id;
-
+                    availableCameras[currentCameraIndex].id;
             }
 
+            currentCameraId = cameraId;
 
-            currentCameraId =
-                cameraId;
-
-
-            const foundIndex =
-                availableCameras.findIndex(
-                    function (camera) {
-
-                        return (
-                            camera.id ===
-                            cameraId
-                        );
-
-                    }
-                );
-
+            const foundIndex = availableCameras.findIndex(function (camera) {
+                return camera.id === cameraId;
+            });
 
             if (foundIndex >= 0) {
-
-                currentCameraIndex =
-                    foundIndex;
-
+                currentCameraIndex = foundIndex;
             }
 
+            if (scannerCameraSelect) {
+                scannerCameraSelect.value = cameraId;
+            }
 
-            scannerCameraSelect.value =
-                cameraId;
-
-
-            html5QrCode =
-                new Html5Qrcode(
-                    "productScanner"
-                );
-
-
-            const config =
-                getScannerConfig();
-
+            html5QrCode = new Html5Qrcode("productScanner");
 
             await html5QrCode.start(
-
-                {
-                    deviceId: {
-                        exact: cameraId
-                    }
-                },
-
-                config,
-
+                { deviceId: { exact: cameraId } },
+                getScannerConfig(),
                 function (decodedText) {
-
-                    handleScannedProduct(
-                        decodedText
-                    );
-
+                    handleScannedProduct(decodedText);
                 },
-
                 function () {
-
-                    /*
-                     * Normal scan frames with no
-                     * detected code are ignored.
-                     */
-
+                    // Normal frames without a detected code are ignored.
                 }
-
             );
 
-
-            scannerRunning =
-                true;
-
-
-            scannerStarting =
-                false;
-
+            scannerRunning = true;
+            scannerStarting = false;
 
             setScannerStatus(
                 "Camera ready. Point it at the product barcode or QR code."
             );
 
-
         } catch (error) {
+            console.error("Camera start error:", error);
 
-            console.error(
-                "Camera start error:",
-                error
-            );
-
-
-            scannerRunning =
-                false;
-
-            scannerStarting =
-                false;
-
-
-            /*
-             * If the deviceId method failed,
-             * try the generic environment camera.
-             * This helps older mobile browsers.
-             */
+            scannerRunning = false;
+            scannerStarting = false;
 
             try {
-
                 await stopProductScanner();
 
-
-                html5QrCode =
-                    new Html5Qrcode(
-                        "productScanner"
-                    );
-
-
-                const config =
-                    getScannerConfig();
-
+                html5QrCode = new Html5Qrcode("productScanner");
 
                 await html5QrCode.start(
-
-                    {
-                        facingMode:
-                            "environment"
-                    },
-
-                    config,
-
+                    { facingMode: "environment" },
+                    getScannerConfig(),
                     function (decodedText) {
-
-                        handleScannedProduct(
-                            decodedText
-                        );
-
+                        handleScannedProduct(decodedText);
                     },
-
                     function () {}
-
                 );
 
-
-                scannerRunning =
-                    true;
-
+                scannerRunning = true;
 
                 setScannerStatus(
                     "Camera ready. Point it at the product barcode or QR code."
                 );
 
-
             } catch (fallbackError) {
+                console.error("Fallback camera error:", fallbackError);
 
-                console.error(
-                    "Fallback camera error:",
-                    fallbackError
-                );
-
-
-                scannerRunning =
-                    false;
-
+                scannerRunning = false;
 
                 setScannerStatus(
                     "Unable to access the camera. Allow camera permission and try again.",
                     "text-danger"
                 );
-
             }
-
         }
-
     }
 
-
     /* =========================================================
-       OPEN SCANNER
+       OPEN CAMERA SCANNER
     ========================================================= */
 
     async function openScanner() {
+        if (!scannerOverlay) return;
 
-        if (
-            !scannerOverlay
-        ) {
+        scannerOverlay.classList.add("is-open");
+        scannerOverlay.setAttribute("aria-hidden", "false");
 
-            return;
-
-        }
-
-
-        scannerOverlay.classList.add(
-            "is-open"
-        );
-
-
-        scannerOverlay.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-
-
-        document.body.classList.add(
-            "scanner-open"
-        );
-
+        document.body.classList.add("scanner-open");
 
         resetScannerResult();
-
-
-        /*
-         * Load cameras after the overlay is visible.
-         * This prevents camera/video sizing problems.
-         */
 
         await loadScannerCameras();
 
-
-        if (
-            availableCameras.length > 0
-        ) {
-
-            await startProductScanner(
-                currentCameraId
+        if (availableCameras.length > 0) {
+            await startProductScanner(currentCameraId);
+        } else {
+            setScannerStatus(
+                "No camera was found. Check your browser camera permission.",
+                "text-danger"
             );
-
         }
-
     }
 
-
     /* =========================================================
-       CLOSE SCANNER
-       
-       Important:
-       Camera is stopped first.
-       Then overlay is hidden.
-       This prevents the close button from becoming
-       unresponsive while the camera is still active.
+       CLOSE CAMERA SCANNER
     ========================================================= */
 
     async function closeScanner() {
-
-        if (
-            scannerStarting
-        ) {
-
-            scannerStarting =
-                false;
-
-        }
-
+        if (!scannerOverlay) return;
 
         await stopProductScanner();
 
-
-        scannerHandled =
-            false;
-
-
+        scannerHandled = false;
         resetScannerResult();
 
+        scannerOverlay.classList.remove("is-open");
+        scannerOverlay.setAttribute("aria-hidden", "true");
 
-        scannerOverlay.classList.remove(
-            "is-open"
-        );
+        document.body.classList.remove("scanner-open");
 
-
-        scannerOverlay.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-
-
-        document.body.classList.remove(
-            "scanner-open"
-        );
-
-
-        /*
-         * Reset any temporary position from dragging.
-         */
-
-        scannerWindow.style.transform =
-            "";
-
-        scannerWindow.style.left =
-            "";
-
-        scannerWindow.style.top =
-            "";
-
+        if (scannerWindow) {
+            scannerWindow.style.transform = "";
+            scannerWindow.style.left = "";
+            scannerWindow.style.top = "";
+            scannerWindow.style.position = "";
+            scannerWindow.style.transition = "";
+        }
     }
-
-
-    /* =========================================================
-       OPEN BUTTON
-    ========================================================= */
 
     if (openScannerBtn) {
-
-        openScannerBtn.addEventListener(
-            "click",
-            function (event) {
-
-                event.preventDefault();
-
-                openScanner();
-
-            }
-        );
-
+        openScannerBtn.addEventListener("click", function (event) {
+            event.preventDefault();
+            openScanner();
+        });
     }
-
-
-    /* =========================================================
-       CLOSE BUTTONS
-    ========================================================= */
 
     if (closeScannerBtn) {
-
-        closeScannerBtn.addEventListener(
-            "click",
-            function (event) {
-
-                event.preventDefault();
-
-                event.stopPropagation();
-
-                closeScanner();
-
-            }
-        );
-
+        closeScannerBtn.addEventListener("click", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeScanner();
+        });
     }
-
 
     if (scannerFooterCloseBtn) {
-
-        scannerFooterCloseBtn.addEventListener(
-            "click",
-            function (event) {
-
-                event.preventDefault();
-
-                event.stopPropagation();
-
-                closeScanner();
-
-            }
-        );
-
+        scannerFooterCloseBtn.addEventListener("click", function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeScanner();
+        });
     }
 
-
-    /* =========================================================
-       CLICK BACKDROP TO CLOSE
-    ========================================================= */
-
-    scannerOverlay.addEventListener(
-        "click",
-        function (event) {
-
-            if (
-                event.target ===
-                scannerOverlay
-            ) {
-
+    if (scannerOverlay) {
+        scannerOverlay.addEventListener("click", function (event) {
+            if (event.target === scannerOverlay) {
                 closeScanner();
-
             }
+        });
+    }
 
+    document.addEventListener("keydown", function (event) {
+        if (
+            event.key === "Escape" &&
+            scannerOverlay?.classList.contains("is-open")
+        ) {
+            event.preventDefault();
+            closeScanner();
         }
-    );
+    });
 
+    if (scannerCameraSelect) {
+        scannerCameraSelect.addEventListener("change", async function () {
+            const cameraId = this.value;
+            if (!cameraId) return;
 
-    /* =========================================================
-       ESCAPE TO CLOSE
-    ========================================================= */
-
-    document.addEventListener(
-        "keydown",
-        function (event) {
-
-            if (
-                event.key === "Escape" &&
-                scannerOverlay.classList.contains(
-                    "is-open"
-                )
-            ) {
-
-                event.preventDefault();
-
-                closeScanner();
-
-            }
-
-        }
-    );
-
-
-    /* =========================================================
-       CAMERA SELECT CHANGE
-    ========================================================= */
-
-    scannerCameraSelect.addEventListener(
-        "change",
-        async function () {
-
-            const cameraId =
-                this.value;
-
-
-            if (!cameraId) {
-
-                return;
-
-            }
-
-
-            currentCameraId =
-                cameraId;
-
-
+            currentCameraId = cameraId;
             resetScannerResult();
 
+            setScannerStatus("Switching camera...");
 
-            setScannerStatus(
-                "Switching camera..."
-            );
+            await startProductScanner(cameraId);
+        });
+    }
 
-
-            await startProductScanner(
-                cameraId
-            );
-
-        }
-    );
-
-
-    /* =========================================================
-       SWITCH CAMERA
-    ========================================================= */
-
-    switchCameraBtn.addEventListener(
-        "click",
-        async function () {
-
-            if (
-                availableCameras.length < 2
-            ) {
-
+    if (switchCameraBtn) {
+        switchCameraBtn.addEventListener("click", async function () {
+            if (availableCameras.length < 2) {
                 setScannerStatus(
                     "Only one camera is available on this device."
                 );
-
                 return;
-
             }
-
 
             currentCameraIndex =
-                (
-                    currentCameraIndex +
-                    1
-                ) %
-                availableCameras.length;
+                (currentCameraIndex + 1) % availableCameras.length;
 
+            const nextCamera = availableCameras[currentCameraIndex];
+            if (!nextCamera) return;
 
-            const nextCamera =
-                availableCameras[
-                    currentCameraIndex
-                ];
+            currentCameraId = nextCamera.id;
 
-
-            if (!nextCamera) {
-
-                return;
-
+            if (scannerCameraSelect) {
+                scannerCameraSelect.value = nextCamera.id;
             }
 
+            setScannerStatus("Switching camera...");
 
-            currentCameraId =
-                nextCamera.id;
-
-
-            scannerCameraSelect.value =
-                nextCamera.id;
-
-
-            setScannerStatus(
-                "Switching camera..."
-            );
-
-
-            await startProductScanner(
-                nextCamera.id
-            );
-
-        }
-    );
-
+            await startProductScanner(nextCamera.id);
+        });
+    }
 
     /* =========================================================
-       CAMERA CLEANUP WHEN PAGE IS LEFT
+       CAMERA CLEANUP
     ========================================================= */
 
-    window.addEventListener(
-        "pagehide",
-        function () {
+    window.addEventListener("pagehide", function () {
+        stopProductScanner();
+    });
 
-            stopProductScanner();
-
-        }
-    );
-
-
-    window.addEventListener(
-        "beforeunload",
-        function () {
-
-            stopProductScanner();
-
-        }
-    );
-
+    window.addEventListener("beforeunload", function () {
+        stopProductScanner();
+    });
 
     /* =========================================================
-       DRAGGABLE SCANNER WINDOW
-       
-       Desktop/tablet:
-       Drag the scanner header.
-
-       Mobile:
-       Scanner is full-screen, so dragging is disabled
-       intentionally to avoid interfering with camera
-       touch gestures.
+       DRAGGABLE CAMERA WINDOW
     ========================================================= */
 
     let dragActive = false;
-
     let dragStartX = 0;
-
     let dragStartY = 0;
 
-    let dragCurrentX = 0;
-
-    let dragCurrentY = 0;
-
-
     function isMobileScanner() {
-
-        return window.matchMedia(
-            "(max-width: 768px)"
-        ).matches;
-
+        return window.matchMedia("(max-width: 768px)").matches;
     }
-
 
     function beginScannerDrag(event) {
-
-        if (
-            isMobileScanner()
-        ) {
-
+        if (!scannerWindow || !scannerHeader || isMobileScanner()) {
             return;
-
         }
 
+        if (event.target.closest("button")) return;
 
-        if (
-            event.target.closest(
-                "button"
-            )
-        ) {
+        dragActive = true;
 
-            return;
+        const rect = scannerWindow.getBoundingClientRect();
 
+        dragStartX = event.clientX - rect.left;
+        dragStartY = event.clientY - rect.top;
+
+        scannerWindow.style.transition = "none";
+
+        if (scannerHeader.setPointerCapture) {
+            scannerHeader.setPointerCapture(event.pointerId);
         }
-
-
-        dragActive =
-            true;
-
-
-        const rect =
-            scannerWindow.getBoundingClientRect();
-
-
-        dragStartX =
-            event.clientX -
-            rect.left;
-
-        dragStartY =
-            event.clientY -
-            rect.top;
-
-
-        scannerWindow.style.transition =
-            "none";
-
-
-        scannerHeader.setPointerCapture?.(
-            event.pointerId
-        );
-
     }
-
 
     function moveScannerDrag(event) {
+        if (!dragActive || !scannerWindow || !scannerOverlay) return;
+        if (isMobileScanner()) return;
 
-        if (
-            !dragActive ||
-            isMobileScanner()
-        ) {
+        const overlayRect = scannerOverlay.getBoundingClientRect();
 
-            return;
+        let left = event.clientX - overlayRect.left - dragStartX;
+        let top = event.clientY - overlayRect.top - dragStartY;
 
-        }
+        const windowRect = scannerWindow.getBoundingClientRect();
 
+        const maxLeft = Math.max(0, overlayRect.width - windowRect.width);
+        const maxTop = Math.max(0, overlayRect.height - windowRect.height);
 
-        const overlayRect =
-            scannerOverlay.getBoundingClientRect();
+        left = Math.max(0, Math.min(left, maxLeft));
+        top = Math.max(0, Math.min(top, maxTop));
 
-
-        let left =
-            event.clientX -
-            overlayRect.left -
-            dragStartX;
-
-
-        let top =
-            event.clientY -
-            overlayRect.top -
-            dragStartY;
-
-
-        const windowRect =
-            scannerWindow.getBoundingClientRect();
-
-
-        const maxLeft =
-            Math.max(
-                0,
-                overlayRect.width -
-                windowRect.width
-            );
-
-
-        const maxTop =
-            Math.max(
-                0,
-                overlayRect.height -
-                windowRect.height
-            );
-
-
-        left =
-            Math.max(
-                0,
-                Math.min(
-                    left,
-                    maxLeft
-                )
-            );
-
-
-        top =
-            Math.max(
-                0,
-                Math.min(
-                    top,
-                    maxTop
-                )
-            );
-
-
-        scannerWindow.style.position =
-            "absolute";
-
-
-        scannerWindow.style.left =
-            left + "px";
-
-
-        scannerWindow.style.top =
-            top + "px";
-
-
-        scannerWindow.style.transform =
-            "none";
-
+        scannerWindow.style.position = "absolute";
+        scannerWindow.style.left = left + "px";
+        scannerWindow.style.top = top + "px";
+        scannerWindow.style.transform = "none";
     }
-
 
     function endScannerDrag(event) {
+        if (!dragActive) return;
 
-        if (!dragActive) {
+        dragActive = false;
 
-            return;
-
+        if (
+            scannerHeader &&
+            scannerHeader.releasePointerCapture &&
+            scannerHeader.hasPointerCapture?.(event.pointerId)
+        ) {
+            scannerHeader.releasePointerCapture(event.pointerId);
         }
-
-
-        dragActive =
-            false;
-
-
-        scannerHeader.releasePointerCapture?.(
-            event.pointerId
-        );
-
     }
 
-
-    scannerHeader.addEventListener(
-        "pointerdown",
-        beginScannerDrag
-    );
-
-
-    scannerHeader.addEventListener(
-        "pointermove",
-        moveScannerDrag
-    );
-
-
-    scannerHeader.addEventListener(
-        "pointerup",
-        endScannerDrag
-    );
-
-
-    scannerHeader.addEventListener(
-        "pointercancel",
-        endScannerDrag
-    );
-
+    if (scannerHeader) {
+        scannerHeader.addEventListener("pointerdown", beginScannerDrag);
+        scannerHeader.addEventListener("pointermove", moveScannerDrag);
+        scannerHeader.addEventListener("pointerup", endScannerDrag);
+        scannerHeader.addEventListener("pointercancel", endScannerDrag);
+    }
 
     /* =========================================================
-    REMOVE SALE ITEM
+       REMOVE CART ITEM
     ========================================================= */
 
-    cartBody.addEventListener(
-        "click",
-        function (event) {
+    if (cartBody) {
+        cartBody.addEventListener("click", function (event) {
+            const button = event.target.closest(".remove-item");
+            if (!button) return;
 
-            const button =
-                event.target.closest(
-                    ".remove-item"
-                );
+            const index = Number(button.dataset.index);
 
+            if (!Number.isInteger(index) || !cart[index]) return;
 
-            if (!button) {
-
-                return;
-
-            }
-
-
-            const index =
-                Number(
-                    button.dataset.index
-                );
-
-
-            cart.splice(
-                index,
-                1
-            );
-
-
+            cart.splice(index, 1);
             renderCart();
-
-        }
-    );
+        });
+    }
 
     /* =========================================================
-    CHANGE ITEM QUANTITY
+       CHANGE CART QUANTITY
     ========================================================= */
 
-    cartBody.addEventListener(
-        "change",
-        function (event) {
-
-            if (
-                !event.target.classList.contains(
-                    "quantity-input"
-                )
-            ) {
-
+    if (cartBody) {
+        cartBody.addEventListener("change", function (event) {
+            if (!event.target.classList.contains("quantity-input")) {
                 return;
-
             }
 
+            const index = Number(event.target.dataset.index);
+            if (!cart[index]) return;
 
-            const index =
-                Number(
-                    event.target.dataset.index
-                );
+            let quantity = numberValue(event.target.value);
 
-
-            if (!cart[index]) {
-
-                return;
-
+            if (quantity <= 0) {
+                quantity = 0.001;
             }
 
+            const item = cart[index];
 
-            let quantity =
-                Number(
-                    event.target.value
-                );
+            if (item.itemType === "product") {
+                const stock = numberValue(item.stock);
 
-
-            if (
-                !quantity ||
-                quantity <= 0
-            ) {
-
-                quantity =
-                    0.001;
-
-            }
-
-
-            const item =
-                cart[index];
-
-
-            if (
-                item.itemType === "product"
-            ) {
-
-                const stock =
-                    Number(item.stock);
-
-
-                if (
-                    quantity > stock
-                ) {
-
-                    quantity =
-                        stock;
+                if (quantity > stock) {
+                    quantity = stock;
 
                     alert(
-                        `Only ${stock} ${item.unit}(s) are available in stock.`
+                        `Only ${stock} ${item.unit}(s) are available in this branch.`
                     );
-
                 }
 
+                if (quantity <= 0) {
+                    alert("This product has no available stock.");
+                    quantity = 0;
+                }
             }
 
-
-            item.quantity =
-                quantity;
-
+            if (quantity <= 0) {
+                cart.splice(index, 1);
+            } else {
+                item.quantity = quantity;
+            }
 
             renderCart();
-
-        }
-    );
-
-    /* =========================================================
-       DISCOUNT
-    ========================================================= */
-
-    discountInput.addEventListener(
-        "input",
-        function () {
-
-            calculateTotals();
-
-        }
-    );
-
+        });
+    }
 
     /* =========================================================
-       TAX
+       DISCOUNT AND TAX
     ========================================================= */
 
-    taxInput.addEventListener(
-        "input",
-        function () {
+    if (discountInput) {
+        discountInput.addEventListener("input", calculateTotals);
+    }
 
-            calculateTotals();
-
-        }
-    );
-
+    if (taxInput) {
+        taxInput.addEventListener("input", calculateTotals);
+    }
 
     /* =========================================================
        FORM SUBMISSION
     ========================================================= */
 
-    saleForm.addEventListener(
-        "submit",
-        function (event) {
-
-            if (
-                cart.length === 0
-            ) {
-
+    if (saleForm) {
+        saleForm.addEventListener("submit", function (event) {
+            if (cart.length === 0) {
                 event.preventDefault();
 
                 alert(
@@ -5775,63 +3959,31 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
 
                 return;
-
             }
 
-
-            const total =
-                getSaleTotal();
-
-
-            const paid =
-                getTotalPaid();
-
+            const total = getSaleTotal();
+            const paid = getTotalPaid();
 
             const paymentRows =
-                document.querySelectorAll(
-                    ".payment-row"
-                );
+                document.querySelectorAll(".payment-row");
 
-
-            for (
-                const row of paymentRows
-            ) {
-
+            for (const row of paymentRows) {
                 const amountInput =
-                    row.querySelector(
-                        ".payment-amount"
-                    );
+                    row.querySelector(".payment-amount");
 
+                const amount = numberValue(amountInput?.value);
 
-                const amount =
-                    Number(
-                        amountInput.value
-                    ) || 0;
-
-
-                if (
-                    amount < 0
-                ) {
-
+                if (amount < 0) {
                     event.preventDefault();
 
-                    alert(
-                        "Payment amount cannot be negative."
-                    );
+                    alert("Payment amount cannot be negative.");
 
-                    amountInput.focus();
-
+                    amountInput?.focus();
                     return;
-
                 }
-
             }
 
-
-            if (
-                paid > total
-            ) {
-
+            if (paid > total + 0.000001) {
                 event.preventDefault();
 
                 alert(
@@ -5839,85 +3991,83 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
 
                 return;
-
             }
 
-
-            const confirmed =
-                confirm(
-
-                    {% if sale %}
-
-                    "Update this sale?"
-
-                    {% else %}
-
-                    "Complete this sale?"
-
-                    {% endif %}
-
-                );
-
+            const confirmed = confirm(
+                {% if sale %}
+                "Update this sale?"
+                {% else %}
+                "Complete this sale?"
+                {% endif %}
+            );
 
             if (!confirmed) {
-
                 event.preventDefault();
-
             }
-
-        }
-    );
-
+        });
+    }
 
     /* =========================================================
        INITIAL PAYMENT ROWS
     ========================================================= */
 
     {% if sale %}
-
-        if (
-            existingPayments.length > 0
-        ) {
-
-            existingPayments.forEach(
-                function (payment) {
-
-                    createPaymentRow(
-                        payment
-                    );
-
-                }
-            );
-
-        } else {
-
-            createPaymentRow();
-
-        }
-
-    {% else %}
-
+    if (existingPayments.length > 0) {
+        existingPayments.forEach(function (payment) {
+            createPaymentRow(payment);
+        });
+    } else {
         createPaymentRow();
-
+    }
+    {% else %}
+    createPaymentRow();
     {% endif %}
 
+    /* =========================================================
+       RESTORE CURRENT BRANCH STOCK FOR EXISTING ITEMS
+
+       The product option's data-stock must contain the
+       correct edit-available quantity from the Flask route.
+    ========================================================= */
+
+    {% if sale %}
+    cart.forEach(function (item) {
+        if (item.itemType !== "product") return;
+
+        const option = Array.from(productSelector?.options || [])
+            .find(function (candidate) {
+                return Number(candidate.value) === Number(item.id);
+            });
+
+        if (!option) {
+            console.warn(
+                "Existing sale product is not in the current product list:",
+                item.id
+            );
+            return;
+        }
+
+        item.stock = numberValue(option.dataset.stock);
+
+        item.sku = option.dataset.sku || item.code || "";
+        item.barcode = option.dataset.barcode || "";
+        item.unit = option.dataset.unit || item.unit || "piece";
+
+        /*
+         * Preserve the historical sale item code and price.
+         * Do not replace them with today's branch prices.
+         */
+    });
+    {% endif %}
 
     /* =========================================================
-       INITIAL PRODUCT CART
+       INITIAL DISPLAY
     ========================================================= */
 
     renderCart();
-
-
-    /* =========================================================
-       INITIAL PAYMENT SUMMARY
-    ========================================================= */
-
     updatePaymentSummary();
 
-
 });
-
 </script>
 
 {% endblock %}
