@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -47,6 +48,41 @@ New Purchase
         </a>
 
     </div>
+
+
+    <!-- =====================================================
+         CURRENT BRANCH
+    ====================================================== -->
+
+    {% if g.current_branch %}
+
+        <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-3 mb-4">
+
+            <i class="bi bi-diagram-3 fs-4"></i>
+
+            <div>
+
+                <strong>
+                    {% if purchase %}
+                        Editing purchase in:
+                    {% else %}
+                        Recording purchase for:
+                    {% endif %}
+                </strong>
+
+                <span class="ms-1">
+                    {{ g.current_branch.name }}
+                </span>
+
+                <div class="small mt-1">
+                    Purchased inventory will be recorded against this branch.
+                </div>
+
+            </div>
+
+        </div>
+
+    {% endif %}
 
 
     <form method="POST" id="purchaseForm">
@@ -435,9 +471,7 @@ New Purchase
 
         <div class="row g-4">
 
-            <!-- =================================================
-                 TOTALS
-            ================================================== -->
+            <!-- TOTALS -->
 
             <div class="col-lg-6">
 
@@ -581,9 +615,7 @@ New Purchase
             </div>
 
 
-            <!-- =================================================
-                 PAYMENTS
-            ================================================== -->
+            <!-- PAYMENTS -->
 
             <div class="col-lg-6">
 
@@ -621,12 +653,8 @@ New Purchase
 
                     <div class="card-body">
 
-                        <!-- PAYMENT ROWS -->
-
                         <div id="paymentsContainer"></div>
 
-
-                        <!-- NO PAYMENTS -->
 
                         <div
                             id="noPaymentsMessage"
@@ -826,23 +854,14 @@ document.addEventListener("DOMContentLoaded", function () {
         const locales = {
 
             NGN: "en-NG",
-
             USD: "en-US",
-
             GBP: "en-GB",
-
             EUR: "de-DE",
-
             GHS: "en-GH",
-
             KES: "en-KE",
-
             ZAR: "en-ZA",
-
             CAD: "en-CA",
-
             AUD: "en-AU",
-
             INR: "en-IN"
 
         };
@@ -933,11 +952,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-
-    /*
-     * Make the formatter available to other
-     * purchase-page scripts if required.
-     */
 
     window.bizFlowFormatCurrency =
         formatCurrency;
@@ -1899,8 +1913,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     <div class="row g-3">
 
-                        <!-- METHOD -->
-
                         <div class="col-md-6">
 
                             <label class="form-label fw-semibold">
@@ -1953,8 +1965,6 @@ document.addEventListener("DOMContentLoaded", function () {
                         </div>
 
 
-                        <!-- AMOUNT -->
-
                         <div class="col-md-6">
 
                             <label class="form-label fw-semibold">
@@ -1982,15 +1992,11 @@ document.addEventListener("DOMContentLoaded", function () {
                         </div>
 
 
-                        <!-- BANK TRANSFER / POS FIELDS -->
-
                         <div
                             class="col-12 payment-details"
                             data-index="${index}"
                         ></div>
 
-
-                        <!-- REFERENCE FOR OTHER METHODS -->
 
                         <div
                             class="col-12 other-reference"
@@ -2062,9 +2068,7 @@ document.addEventListener("DOMContentLoaded", function () {
         otherReference.innerHTML = "";
 
 
-        /* =================================================
-           BANK TRANSFER
-        ================================================== */
+        /* BANK TRANSFER */
 
         if (
             payment.method ===
@@ -2168,9 +2172,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
 
-        /* =================================================
-           POS
-        ================================================== */
+        /* POS */
 
         if (
             payment.method ===
@@ -2238,9 +2240,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
 
-        /* =================================================
-           OTHER METHODS
-        ================================================== */
+        /* OTHER METHODS */
 
         if (
             payment.method === "Cash" ||
@@ -2304,11 +2304,6 @@ document.addEventListener("DOMContentLoaded", function () {
                                 .method =
                                 this.value;
 
-
-                            /*
-                             * Clear fields that do not
-                             * belong to the new method.
-                             */
 
                             if (
                                 this.value !==
@@ -2703,9 +2698,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
 
-            /* ---------------------------------------------
-               VALIDATE PRODUCTS
-            --------------------------------------------- */
+            /* VALIDATE PRODUCTS */
 
             for (
                 let i = 0;
@@ -2761,9 +2754,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
 
-            /* ---------------------------------------------
-               TOTALS
-            --------------------------------------------- */
+            /* TOTALS */
 
             const subtotal =
                 cart.reduce(
@@ -2820,9 +2811,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
 
-            /* ---------------------------------------------
-               VALIDATE PAYMENTS
-            --------------------------------------------- */
+            /* VALIDATE PAYMENTS */
 
             let paid = 0;
 

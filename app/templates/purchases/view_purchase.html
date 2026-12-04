@@ -9,926 +9,944 @@
 <div class="container-fluid py-4">
 
 
-<!-- =====================================================
-     ACTION BAR
-====================================================== -->
+    <!-- =====================================================
+         ACTION BAR
+    ====================================================== -->
 
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
-
-    <div>
-
-        <div class="page-eyebrow">
-            PURCHASE
-        </div>
-
-        <h1 class="page-title mb-1">
-            {{ purchase.purchase_number }}
-        </h1>
-
-        <p class="page-subtitle mb-0">
-            Purchase details and payment information.
-        </p>
-
-    </div>
-
-    <div class="d-flex flex-wrap gap-2">
-
-        <button
-            type="button"
-            class="btn btn-light border rounded-pill px-3"
-            onclick="window.print()"
-        >
-            <i class="bi bi-printer me-2"></i>
-            Print
-        </button>
-
-        <a
-            href="{{ url_for('purchases.purchases') }}"
-            class="btn btn-primary rounded-pill px-4"
-        >
-            <i class="bi bi-arrow-left me-1"></i>
-            Purchases
-        </a>
-
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     PRINT REPORT HEADER
-     Visible only when printing
-====================================================== -->
-
-<div class="d-none d-print-block mb-4">
-
-    <div class="text-center">
-
-        <h1 class="fw-bold mb-1">
-            {{ current_user.company.name }}
-        </h1>
-
-        {% if current_user.company.address %}
-
-            <div>
-                {{ current_user.company.address }}
-            </div>
-
-        {% endif %}
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
 
         <div>
 
-            {% if current_user.company.phone %}
+            <div class="page-eyebrow">
+                PURCHASE
+            </div>
 
-                {{ current_user.company.phone }}
+            <h1 class="page-title mb-1">
+                {{ purchase.purchase_number }}
+            </h1>
 
-            {% endif %}
+            <p class="page-subtitle mb-0">
+                Purchase details and payment information.
+            </p>
 
+        </div>
 
-            {% if current_user.company.phone and current_user.company.email %}
+        <div class="d-flex flex-wrap gap-2">
 
-                &nbsp; | &nbsp;
+            <button
+                type="button"
+                class="btn btn-light border rounded-pill px-3"
+                onclick="window.print()"
+            >
+                <i class="bi bi-printer me-2"></i>
+                Print
+            </button>
 
-            {% endif %}
-
-
-            {% if current_user.company.email %}
-
-                {{ current_user.company.email }}
-
-            {% endif %}
+            <a
+                href="{{ url_for('purchases.purchases') }}"
+                class="btn btn-primary rounded-pill px-4"
+            >
+                <i class="bi bi-arrow-left me-1"></i>
+                Purchases
+            </a>
 
         </div>
 
     </div>
 
-</div>
+
+    <!-- =====================================================
+         PRINT REPORT HEADER
+    ====================================================== -->
+
+    <div class="d-none d-print-block mb-4">
+
+        <div class="text-center">
+
+            <h1 class="fw-bold mb-1">
+                {{ current_user.company.name }}
+            </h1>
+
+            {% if current_user.company.address %}
+
+                <div>
+                    {{ current_user.company.address }}
+                </div>
+
+            {% endif %}
+
+            <div>
+
+                {% if current_user.company.phone %}
+
+                    {{ current_user.company.phone }}
+
+                {% endif %}
+
+                {% if current_user.company.phone and current_user.company.email %}
+
+                    &nbsp; | &nbsp;
+
+                {% endif %}
+
+                {% if current_user.company.email %}
+
+                    {{ current_user.company.email }}
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
 
 
-<!-- =====================================================
-     PURCHASE DOCUMENT
-====================================================== -->
+    <!-- =====================================================
+         PURCHASE DOCUMENT
+    ====================================================== -->
 
-<div
-    class="card border-0 shadow-sm"
-    id="purchaseDocument"
->
+    <div
+        class="card border-0 shadow-sm"
+        id="purchaseDocument"
+    >
 
-    <div class="card-body p-4 p-lg-5">
+        <div class="card-body p-4 p-lg-5">
 
 
-        <!-- =================================================
-             HEADER
-        ================================================== -->
+            <!-- =================================================
+                 HEADER
+            ================================================== -->
 
-        <div class="row g-4 mb-5">
+            <div class="row g-4 mb-5">
 
-            <div class="col-md-7">
+                <div class="col-md-7">
 
-                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3">
 
-                    <div
-                        class="purchase-icon d-flex align-items-center justify-content-center rounded-3"
-                        style="
-                            width:48px;
-                            height:48px;
-                            background:rgba(10,132,255,.10);
-                            color:#0a84ff;
-                        "
-                    >
-                        <i class="bi bi-bag-check fs-4"></i>
-                    </div>
+                        <div
+                            class="purchase-icon d-flex align-items-center justify-content-center rounded-3"
+                            style="
+                                width:48px;
+                                height:48px;
+                                background:rgba(10,132,255,.10);
+                                color:#0a84ff;
+                            "
+                        >
+                            <i class="bi bi-bag-check fs-4"></i>
+                        </div>
 
-                    <div>
+                        <div>
 
-                        <h2 class="fw-bold mb-1">
-                            PURCHASE
-                        </h2>
+                            <h2 class="fw-bold mb-1">
+                                PURCHASE
+                            </h2>
 
-                        <p class="text-muted mb-0">
-                            Business Purchase Record
-                        </p>
+                            <p class="text-muted mb-0">
+                                Business Purchase Record
+                            </p>
+
+                        </div>
 
                     </div>
 
                 </div>
 
-            </div>
 
+                <div class="col-md-5 text-md-end">
 
-            <div class="col-md-5 text-md-end">
+                    <h5 class="fw-bold mb-2">
+                        {{ purchase.purchase_number }}
+                    </h5>
 
-                <h5 class="fw-bold mb-2">
-                    {{ purchase.purchase_number }}
-                </h5>
+                    {% if purchase.purchase_date %}
 
+                        <p class="mb-1">
 
-                {% if purchase.purchase_date %}
+                            <strong>
+                                Purchase Date:
+                            </strong>
 
-                    <p class="mb-1">
+                            {{ format_company_date(purchase.purchase_date) }}
 
-                        <strong>
-                            Purchase Date:
-                        </strong>
-
-                        {{ format_company_date(purchase.purchase_date) }}
-
-                    </p>
-
-                {% endif %}
-
-
-                {% if purchase.expected_delivery_date %}
-
-                    <p class="mb-1">
-
-                        <strong>
-                            Expected Delivery:
-                        </strong>
-
-                        {{ format_company_date(purchase.expected_delivery_date) }}
-
-                    </p>
-
-                {% endif %}
-
-
-                {% if purchase.supplier_invoice_number %}
-
-                    <p class="mb-0">
-
-                        <strong>
-                            Supplier Invoice:
-                        </strong>
-
-                        {{ purchase.supplier_invoice_number }}
-
-                    </p>
-
-                {% endif %}
-
-            </div>
-
-        </div>
-
-
-        <!-- =================================================
-             SUPPLIER / PAYMENT
-        ================================================== -->
-
-        <div class="row g-4 mb-4">
-
-
-            <!-- =================================================
-                 SUPPLIER
-            ================================================== -->
-
-            <div class="col-md-6">
-
-                <div class="border rounded-3 p-3 h-100">
-
-                    <div class="d-flex align-items-center gap-2 mb-3">
-
-                        <i class="bi bi-truck text-primary"></i>
-
-                        <h6 class="text-muted text-uppercase fw-semibold mb-0">
-                            Supplier
-                        </h6>
-
-                    </div>
-
-
-                    {% if purchase.supplier %}
-
-                        <h5 class="fw-semibold mb-2">
-                            {{ purchase.supplier.name }}
-                        </h5>
-
-
-                        {% if purchase.supplier.phone %}
-
-                            <p class="mb-1">
-
-                                <i class="bi bi-telephone me-2 text-muted"></i>
-
-                                {{ purchase.supplier.phone }}
-
-                            </p>
-
-                        {% endif %}
-
-
-                        {% if purchase.supplier.email %}
-
-                            <p class="mb-1">
-
-                                <i class="bi bi-envelope me-2 text-muted"></i>
-
-                                {{ purchase.supplier.email }}
-
-                            </p>
-
-                        {% endif %}
-
-
-                        {% if purchase.supplier.address %}
-
-                            <p class="text-muted mb-0">
-
-                                <i class="bi bi-geo-alt me-2"></i>
-
-                                {{ purchase.supplier.address }}
-
-                            </p>
-
-                        {% endif %}
-
-                    {% else %}
-
-                        <p class="text-muted mb-0">
-                            No Supplier / Cash Purchase
                         </p>
 
                     {% endif %}
 
+
+                    {% if purchase.expected_delivery_date %}
+
+                        <p class="mb-1">
+
+                            <strong>
+                                Expected Delivery:
+                            </strong>
+
+                            {{ format_company_date(purchase.expected_delivery_date) }}
+
+                        </p>
+
+                    {% endif %}
+
+
+                    {% if purchase.supplier_invoice_number %}
+
+                        <p class="mb-1">
+
+                            <strong>
+                                Supplier Invoice:
+                            </strong>
+
+                            {{ purchase.supplier_invoice_number }}
+
+                        </p>
+
+                    {% endif %}
+
+
+                    <!-- BRANCH INFORMATION -->
+
+                    <p class="mb-0">
+
+                        <strong>
+                            Branch:
+                        </strong>
+
+                        {% if purchase.branch %}
+
+                            {{ purchase.branch.name }}
+
+                        {% else %}
+
+                            <span class="text-muted">
+                                Historical / Unassigned
+                            </span>
+
+                        {% endif %}
+
+                    </p>
+
                 </div>
 
             </div>
 
 
             <!-- =================================================
-                 PAYMENTS
+                 SUPPLIER / PAYMENT
             ================================================== -->
 
-            <div class="col-md-6">
+            <div class="row g-4 mb-4">
 
-                <div class="border rounded-3 p-3 h-100">
 
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                <!-- =================================================
+                     SUPPLIER
+                ================================================== -->
 
-                        <div class="d-flex align-items-center gap-2">
+                <div class="col-md-6">
 
-                            <i class="bi bi-credit-card text-primary"></i>
+                    <div class="border rounded-3 p-3 h-100">
+
+                        <div class="d-flex align-items-center gap-2 mb-3">
+
+                            <i class="bi bi-truck text-primary"></i>
 
                             <h6 class="text-muted text-uppercase fw-semibold mb-0">
-                                Payments
+                                Supplier
                             </h6>
 
                         </div>
 
 
-                        {% set payment_status = purchase.payment_status or "Unpaid" %}
+                        {% if purchase.supplier %}
+
+                            <h5 class="fw-semibold mb-2">
+                                {{ purchase.supplier.name }}
+                            </h5>
 
 
-                        {% if payment_status == "Paid" %}
+                            {% if purchase.supplier.phone %}
 
-                            <span class="badge bg-success-subtle text-success">
+                                <p class="mb-1">
 
-                                <i class="bi bi-check-circle me-1"></i>
+                                    <i class="bi bi-telephone me-2 text-muted"></i>
 
-                                Paid
+                                    {{ purchase.supplier.phone }}
 
-                            </span>
+                                </p>
+
+                            {% endif %}
 
 
-                        {% elif payment_status == "Partially Paid" %}
+                            {% if purchase.supplier.email %}
 
-                            <span class="badge bg-warning-subtle text-warning">
+                                <p class="mb-1">
 
-                                <i class="bi bi-clock me-1"></i>
+                                    <i class="bi bi-envelope me-2 text-muted"></i>
 
-                                Partially Paid
+                                    {{ purchase.supplier.email }}
 
-                            </span>
+                                </p>
 
+                            {% endif %}
+
+
+                            {% if purchase.supplier.address %}
+
+                                <p class="text-muted mb-0">
+
+                                    <i class="bi bi-geo-alt me-2"></i>
+
+                                    {{ purchase.supplier.address }}
+
+                                </p>
+
+                            {% endif %}
 
                         {% else %}
 
-                            <span class="badge bg-danger-subtle text-danger">
-
-                                <i class="bi bi-exclamation-circle me-1"></i>
-
-                                Unpaid
-
-                            </span>
+                            <p class="text-muted mb-0">
+                                No Supplier / Cash Purchase
+                            </p>
 
                         {% endif %}
 
                     </div>
 
-
-                    {% if purchase.payments %}
-
-                        <div class="d-flex flex-column gap-3">
-
-                            {% for payment in purchase.payments %}
-
-                                {% set payment_method = (payment.method or '')|lower|replace('_', ' ') %}
+                </div>
 
 
-                                <div class="border rounded-3 p-3 payment-record">
+                <!-- =================================================
+                     PAYMENTS
+                ================================================== -->
 
-                                    <!-- PAYMENT HEADER -->
+                <div class="col-md-6">
 
-                                    <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                    <div class="border rounded-3 p-3 h-100">
 
-                                        <div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
 
-                                            <div class="fw-semibold">
+                            <div class="d-flex align-items-center gap-2">
 
-                                                {{ payment.method or "Payment" }}
+                                <i class="bi bi-credit-card text-primary"></i>
+
+                                <h6 class="text-muted text-uppercase fw-semibold mb-0">
+                                    Payments
+                                </h6>
+
+                            </div>
+
+
+                            {% set payment_status = purchase.payment_status or "Unpaid" %}
+
+
+                            {% if payment_status == "Paid" %}
+
+                                <span class="badge bg-success-subtle text-success">
+
+                                    <i class="bi bi-check-circle me-1"></i>
+
+                                    Paid
+
+                                </span>
+
+
+                            {% elif payment_status == "Partially Paid" %}
+
+                                <span class="badge bg-warning-subtle text-warning">
+
+                                    <i class="bi bi-clock me-1"></i>
+
+                                    Partially Paid
+
+                                </span>
+
+
+                            {% else %}
+
+                                <span class="badge bg-danger-subtle text-danger">
+
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+
+                                    Unpaid
+
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+
+                        {% if purchase.payments %}
+
+                            <div class="d-flex flex-column gap-3">
+
+                                {% for payment in purchase.payments %}
+
+                                    {% set payment_method = (payment.method or '')|lower|replace('_', ' ') %}
+
+
+                                    <div class="border rounded-3 p-3 payment-record">
+
+                                        <!-- PAYMENT HEADER -->
+
+                                        <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+
+                                            <div>
+
+                                                <div class="fw-semibold">
+
+                                                    {{ payment.method or "Payment" }}
+
+                                                </div>
+
+                                                <small class="text-muted">
+
+                                                    Payment {{ loop.index }}
+
+                                                </small>
 
                                             </div>
 
-                                            <small class="text-muted">
 
-                                                Payment {{ loop.index }}
+                                            <strong class="text-success">
 
-                                            </small>
+                                                {{ format_currency(payment.amount or 0) }}
+
+                                            </strong>
 
                                         </div>
 
 
-                                        <strong class="text-success">
+                                        <!-- BANK TRANSFER -->
 
-                                            {{ format_currency(payment.amount or 0) }}
+                                        {% if payment_method == 'bank transfer' %}
 
-                                        </strong>
+                                            {% if payment.bank_name %}
+
+                                                <p class="mb-1">
+
+                                                    <strong>
+                                                        Bank:
+                                                    </strong>
+
+                                                    {{ payment.bank_name }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                            {% if payment.account_name %}
+
+                                                <p class="mb-1">
+
+                                                    <strong>
+                                                        Account Name:
+                                                    </strong>
+
+                                                    {{ payment.account_name }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                            {% if payment.account_number %}
+
+                                                <p class="mb-1">
+
+                                                    <strong>
+                                                        Account Number:
+                                                    </strong>
+
+                                                    {{ payment.account_number }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                            {% if payment.reference %}
+
+                                                <p class="mb-0">
+
+                                                    <strong>
+                                                        Transfer Reference:
+                                                    </strong>
+
+                                                    {{ payment.reference }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                        <!-- POS -->
+
+                                        {% elif payment_method == 'pos' %}
+
+                                            {% if payment.bank_name %}
+
+                                                <p class="mb-1">
+
+                                                    <strong>
+                                                        Bank:
+                                                    </strong>
+
+                                                    {{ payment.bank_name }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                            {% if payment.reference %}
+
+                                                <p class="mb-0">
+
+                                                    <strong>
+                                                        POS Reference:
+                                                    </strong>
+
+                                                    {{ payment.reference }}
+
+                                                </p>
+
+                                            {% endif %}
+
+
+                                        <!-- OTHER METHODS -->
+
+                                        {% elif payment.reference %}
+
+                                            <p class="mb-0">
+
+                                                <strong>
+                                                    Reference:
+                                                </strong>
+
+                                                {{ payment.reference }}
+
+                                            </p>
+
+                                        {% endif %}
 
                                     </div>
 
-
-                                    <!-- BANK TRANSFER -->
-
-                                    {% if payment_method == 'bank transfer' %}
-
-                                        {% if payment.bank_name %}
-
-                                            <p class="mb-1">
-
-                                                <strong>
-                                                    Bank:
-                                                </strong>
-
-                                                {{ payment.bank_name }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                        {% if payment.account_name %}
-
-                                            <p class="mb-1">
-
-                                                <strong>
-                                                    Account Name:
-                                                </strong>
-
-                                                {{ payment.account_name }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                        {% if payment.account_number %}
-
-                                            <p class="mb-1">
-
-                                                <strong>
-                                                    Account Number:
-                                                </strong>
-
-                                                {{ payment.account_number }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                        {% if payment.reference %}
-
-                                            <p class="mb-0">
-
-                                                <strong>
-                                                    Transfer Reference:
-                                                </strong>
-
-                                                {{ payment.reference }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                    <!-- POS -->
-
-                                    {% elif payment_method == 'pos' %}
-
-                                        {% if payment.bank_name %}
-
-                                            <p class="mb-1">
-
-                                                <strong>
-                                                    Bank:
-                                                </strong>
-
-                                                {{ payment.bank_name }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                        {% if payment.reference %}
-
-                                            <p class="mb-0">
-
-                                                <strong>
-                                                    POS Reference:
-                                                </strong>
-
-                                                {{ payment.reference }}
-
-                                            </p>
-
-                                        {% endif %}
-
-
-                                    <!-- OTHER METHODS -->
-
-                                    {% elif payment.reference %}
-
-                                        <p class="mb-0">
-
-                                            <strong>
-                                                Reference:
-                                            </strong>
-
-                                            {{ payment.reference }}
-
-                                        </p>
-
-                                    {% endif %}
-
-                                </div>
-
-                            {% endfor %}
-
-                        </div>
-
-
-                        <!-- TOTAL PAYMENTS -->
-
-                        <div class="border-top mt-3 pt-3">
-
-                            <div class="d-flex justify-content-between align-items-center">
-
-                                <span class="text-muted">
-                                    Total Paid
-                                </span>
-
-                                <strong class="text-success">
-
-                                    {{ format_currency(purchase.paid_amount or 0) }}
-
-                                </strong>
+                                {% endfor %}
 
                             </div>
 
-                        </div>
+
+                            <!-- TOTAL PAYMENTS -->
+
+                            <div class="border-top mt-3 pt-3">
+
+                                <div class="d-flex justify-content-between align-items-center">
+
+                                    <span class="text-muted">
+                                        Total Paid
+                                    </span>
+
+                                    <strong class="text-success">
+
+                                        {{ format_currency(purchase.paid_amount or 0) }}
+
+                                    </strong>
+
+                                </div>
+
+                            </div>
 
 
-                    {% else %}
+                        {% else %}
 
-                        <div class="text-center py-3">
+                            <div class="text-center py-3">
 
-                            <i class="bi bi-credit-card-2-front fs-3 text-muted d-block mb-2"></i>
+                                <i class="bi bi-credit-card-2-front fs-3 text-muted d-block mb-2"></i>
 
-                            <p class="text-muted mb-0">
-                                No payment recorded.
-                            </p>
+                                <p class="text-muted mb-0">
+                                    No payment recorded.
+                                </p>
 
-                        </div>
+                            </div>
 
-                    {% endif %}
+                        {% endif %}
+
+                    </div>
 
                 </div>
 
             </div>
 
-        </div>
+
+            <!-- =================================================
+                 ITEMS
+            ================================================== -->
+
+            <div class="mb-4">
+
+                <div class="d-flex align-items-center justify-content-between mb-3">
+
+                    <div>
+
+                        <h5 class="fw-semibold mb-1">
+                            Purchase Items
+                        </h5>
+
+                        <p class="text-muted small mb-0">
+                            Products and quantities included in this purchase.
+                        </p>
+
+                    </div>
+
+                    <span class="badge bg-light text-secondary border">
+
+                        {{ purchase.items|length }}
+
+                        item{% if purchase.items|length != 1 %}s{% endif %}
+
+                    </span>
+
+                </div>
 
 
-        <!-- =================================================
-             ITEMS
-        ================================================== -->
+                <div class="table-responsive">
 
-        <div class="mb-4">
+                    <table class="table align-middle mb-0">
 
-            <div class="d-flex align-items-center justify-content-between mb-3">
+                        <thead>
 
-                <div>
+                            <tr>
 
-                    <h5 class="fw-semibold mb-1">
-                        Purchase Items
-                    </h5>
+                                <th class="text-muted small">
+                                    #
+                                </th>
 
-                    <p class="text-muted small mb-0">
-                        Products and quantities included in this purchase.
+                                <th class="text-muted small">
+                                    Product
+                                </th>
+
+                                <th class="text-muted small">
+                                    Qty
+                                </th>
+
+                                <th class="text-muted small">
+                                    Unit Cost
+                                </th>
+
+                                <th class="text-muted small">
+                                    Manufacturing
+                                </th>
+
+                                <th class="text-muted small">
+                                    Expiry
+                                </th>
+
+                                <th class="text-muted small text-end">
+                                    Total
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                        {% for item in purchase.items %}
+
+                            <tr>
+
+                                <td class="text-muted">
+                                    {{ loop.index }}
+                                </td>
+
+
+                                <td>
+
+                                    {% if item.product %}
+
+                                        <strong class="d-block text-dark">
+                                            {{ item.product.name }}
+                                        </strong>
+
+
+                                        {% if item.product.sku %}
+
+                                            <small class="text-muted d-block">
+
+                                                SKU:
+
+                                                <code>
+                                                    {{ item.product.sku }}
+                                                </code>
+
+                                            </small>
+
+                                        {% endif %}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Product unavailable
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <td class="text-dark">
+
+                                    {{ "{:,.1f}".format(item.quantity or 0) }}
+
+                                    {% if item.product and item.product.unit %}
+
+                                        <span class="text-muted">
+                                            {{ item.product.unit }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <td class="text-secondary">
+
+                                    {{ format_currency(item.unit_cost or 0) }}
+
+                                </td>
+
+
+                                <td class="text-dark">
+
+                                    {% if item.manufacturing_date %}
+
+                                        {{ format_company_date(item.manufacturing_date) }}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            —
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <td class="text-danger">
+
+                                    {% if item.expiry_date %}
+
+                                        {{ format_company_date(item.expiry_date) }}
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            —
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <td class="text-end fw-semibold text-dark">
+
+                                    {{ format_currency(item.total or 0) }}
+
+                                </td>
+
+                            </tr>
+
+
+                        {% else %}
+
+                            <tr>
+
+                                <td
+                                    colspan="7"
+                                    class="text-center text-muted py-5"
+                                >
+
+                                    <i class="bi bi-box-seam fs-3 d-block mb-2"></i>
+
+                                    No purchase items found.
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+
+            <!-- =================================================
+                 TOTALS
+            ================================================== -->
+
+            {% set subtotal = purchase.subtotal or 0 %}
+            {% set discount = purchase.discount or 0 %}
+            {% set tax = purchase.tax or 0 %}
+            {% set total = purchase.total or 0 %}
+            {% set paid_amount = purchase.paid_amount or 0 %}
+
+
+            {% if purchase.balance is defined and purchase.balance is not none %}
+
+                {% set balance = purchase.balance %}
+
+            {% else %}
+
+                {% set balance = total - paid_amount %}
+
+            {% endif %}
+
+
+            <div class="row justify-content-end">
+
+                <div class="col-md-5 col-lg-4">
+
+                    <div class="border rounded-3 p-3">
+
+                        <div class="d-flex justify-content-between mb-2">
+
+                            <span class="text-muted">
+                                Subtotal
+                            </span>
+
+                            <strong>
+                                {{ format_currency(subtotal) }}
+                            </strong>
+
+                        </div>
+
+
+                        <div class="d-flex justify-content-between mb-2">
+
+                            <span class="text-muted">
+                                Discount
+                            </span>
+
+                            <strong>
+                                {{ format_currency(discount) }}
+                            </strong>
+
+                        </div>
+
+
+                        <div class="d-flex justify-content-between mb-3">
+
+                            <span class="text-muted">
+                                Tax
+                            </span>
+
+                            <strong>
+                                {{ format_currency(tax) }}
+                            </strong>
+
+                        </div>
+
+
+                        <hr>
+
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+
+                            <span class="fw-bold">
+                                Total
+                            </span>
+
+                            <strong class="fs-5">
+                                {{ format_currency(total) }}
+                            </strong>
+
+                        </div>
+
+
+                        <div class="d-flex justify-content-between mb-2">
+
+                            <span class="text-muted">
+                                Amount Paid
+                            </span>
+
+                            <strong class="text-success">
+                                {{ format_currency(paid_amount) }}
+                            </strong>
+
+                        </div>
+
+
+                        <div class="d-flex justify-content-between">
+
+                            <span class="fw-bold">
+                                Balance
+                            </span>
+
+                            <strong
+                                class="{% if balance > 0 %}text-danger{% else %}text-success{% endif %}"
+                            >
+                                {{ format_currency(balance) }}
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- =================================================
+                 NOTES
+            ================================================== -->
+
+            {% if purchase.notes %}
+
+                <div class="mt-5 pt-4 border-top">
+
+                    <h6 class="fw-semibold mb-2">
+
+                        <i class="bi bi-sticky me-2"></i>
+
+                        Notes
+
+                    </h6>
+
+                    <p class="text-muted mb-0 text-wrap">
+                        {{ purchase.notes | replace('\n', '<br>') | safe }}
                     </p>
 
                 </div>
 
-                <span class="badge bg-light text-secondary border">
+            {% endif %}
 
-                    {{ purchase.items|length }}
 
-                    item{% if purchase.items|length != 1 %}s{% endif %}
+            <br><br><br>
 
+
+            <div class="text-center">
+
+                <span>
+                    Powered by BizTrace IMS
                 </span>
 
             </div>
 
 
-            <div class="table-responsive">
-
-                <table class="table align-middle mb-0">
-
-                    <thead>
-
-                        <tr>
-
-                            <th class="text-muted small">
-                                #
-                            </th>
-
-                            <th class="text-muted small">
-                                Product
-                            </th>
-
-                            <th class="text-muted small">
-                                Qty
-                            </th>
-
-                            <th class="text-muted small">
-                                Unit Cost
-                            </th>
-
-                            <th class="text-muted small">
-                                Manufacturing
-                            </th>
-
-                            <th class="text-muted small">
-                                Expiry
-                            </th>
-
-                            <th class="text-muted small text-end">
-                                Total
-                            </th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                    {% for item in purchase.items %}
-
-                        <tr>
-
-                            <td class="text-muted">
-                                {{ loop.index }}
-                            </td>
-
-
-                            <td>
-
-                                {% if item.product %}
-
-                                    <strong class="d-block text-dark">
-                                        {{ item.product.name }}
-                                    </strong>
-
-
-                                    {% if item.product.sku %}
-
-                                        <small class="text-muted d-block">
-
-                                            SKU:
-
-                                            <code>
-                                                {{ item.product.sku }}
-                                            </code>
-
-                                        </small>
-
-                                    {% endif %}
-
-                                {% else %}
-
-                                    <span class="text-muted">
-                                        Product unavailable
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-
-                            <td class="text-dark">
-
-                                {{ "{:,.1f}".format(item.quantity or 0) }}
-
-                                {% if item.product and item.product.unit %}
-
-                                    <span class="text-muted">
-                                        {{ item.product.unit }}
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-
-                            <td class="text-secondary">
-
-                                {{ format_currency(item.unit_cost or 0) }}
-
-                            </td>
-
-
-                            <td class="text-dark">
-
-                                {% if item.manufacturing_date %}
-
-                                    {{ format_company_date(item.manufacturing_date) }}
-
-                                {% else %}
-
-                                    <span class="text-muted">
-                                        —
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-
-                            <td class="text-danger">
-
-                                {% if item.expiry_date %}
-
-                                    {{ format_company_date(item.expiry_date) }}
-
-                                {% else %}
-
-                                    <span class="text-muted">
-                                        —
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-
-                            <td class="text-end fw-semibold text-dark">
-
-                                {{ format_currency(item.total or 0) }}
-
-                            </td>
-
-                        </tr>
-
-
-                    {% else %}
-
-                        <tr>
-
-                            <td
-                                colspan="7"
-                                class="text-center text-muted py-5"
-                            >
-
-                                <i class="bi bi-box-seam fs-3 d-block mb-2"></i>
-
-                                No purchase items found.
-
-                            </td>
-
-                        </tr>
-
-                    {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
         </div>
-
-
-        <!-- =================================================
-             TOTALS
-        ================================================== -->
-
-        {% set subtotal = purchase.subtotal or 0 %}
-        {% set discount = purchase.discount or 0 %}
-        {% set tax = purchase.tax or 0 %}
-        {% set total = purchase.total or 0 %}
-        {% set paid_amount = purchase.paid_amount or 0 %}
-
-
-        {% if purchase.balance is defined and purchase.balance is not none %}
-
-            {% set balance = purchase.balance %}
-
-        {% else %}
-
-            {% set balance = total - paid_amount %}
-
-        {% endif %}
-
-
-        <div class="row justify-content-end">
-
-            <div class="col-md-5 col-lg-4">
-
-                <div class="border rounded-3 p-3">
-
-                    <div class="d-flex justify-content-between mb-2">
-
-                        <span class="text-muted">
-                            Subtotal
-                        </span>
-
-                        <strong>
-                            {{ format_currency(subtotal) }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="d-flex justify-content-between mb-2">
-
-                        <span class="text-muted">
-                            Discount
-                        </span>
-
-                        <strong>
-                            {{ format_currency(discount) }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="d-flex justify-content-between mb-3">
-
-                        <span class="text-muted">
-                            Tax
-                        </span>
-
-                        <strong>
-                            {{ format_currency(tax) }}
-                        </strong>
-
-                    </div>
-
-
-                    <hr>
-
-
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-
-                        <span class="fw-bold">
-                            Total
-                        </span>
-
-                        <strong class="fs-5">
-                            {{ format_currency(total) }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="d-flex justify-content-between mb-2">
-
-                        <span class="text-muted">
-                            Amount Paid
-                        </span>
-
-                        <strong class="text-success">
-                            {{ format_currency(paid_amount) }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="d-flex justify-content-between">
-
-                        <span class="fw-bold">
-                            Balance
-                        </span>
-
-                        <strong
-                            class="{% if balance > 0 %}text-danger{% else %}text-success{% endif %}"
-                        >
-                            {{ format_currency(balance) }}
-                        </strong>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- =================================================
-             NOTES
-        ================================================== -->
-
-        {% if purchase.notes %}
-
-            <div class="mt-5 pt-4 border-top">
-
-                <h6 class="fw-semibold mb-2">
-
-                    <i class="bi bi-sticky me-2"></i>
-
-                    Notes
-
-                </h6>
-
-                <p class="text-muted mb-0 text-wrap">
-                    {{ purchase.notes | replace ('\n', '<br>') | safe }}
-                </p>
-
-            </div>
-
-        {% endif %}
-
-
-        <br><br><br>
-
-
-        <div class="text-center">
-
-            <span>
-                Powered by BizTrace IMS
-            </span>
-
-        </div>
-
 
     </div>
-
-</div>
-
 
 </div>
 

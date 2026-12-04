@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -30,6 +31,8 @@ Purchases
 
         </div>
 
+        {% if not company_wide_view %}
+
         <div>
 
             <a
@@ -41,6 +44,8 @@ Purchases
             </a>
 
         </div>
+
+        {% endif %}
 
     </div>
 
@@ -138,6 +143,14 @@ Purchases
                                 Purchase No.
                             </th>
 
+                            {% if company_wide_view %}
+
+                            <th>
+                                Branch
+                            </th>
+
+                            {% endif %}
+
                             <th>
                                 Order Date
                             </th>
@@ -210,6 +223,33 @@ Purchases
                                 </div>
 
                             </td>
+
+
+                            <!-- =================================
+                                 BRANCH
+                            ================================== -->
+
+                            {% if company_wide_view %}
+
+                            <td>
+
+                                {% if purchase.branch %}
+
+                                    <span class="badge text-bg-secondary">
+                                        {{ purchase.branch.name }}
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="text-muted">
+                                        Historical / Unassigned
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            {% endif %}
 
 
                             <!-- =================================
@@ -428,6 +468,8 @@ Purchases
                                         </li>
 
 
+                                        {% if not company_wide_view %}
+
                                         <!-- EDIT -->
 
                                         <li>
@@ -492,6 +534,8 @@ Purchases
 
                                         </li>
 
+                                        {% endif %}
+
                                     </ul>
 
                                 </div>
@@ -531,6 +575,8 @@ Purchases
                         Start by creating your first purchase.
                     </p>
 
+                    {% if not company_wide_view %}
+
                     <a
                         href="{{ url_for('purchases.new_purchase') }}"
                         class="btn btn-primary rounded-pill px-4"
@@ -541,6 +587,8 @@ Purchases
                         Add Purchase
 
                     </a>
+
+                    {% endif %}
 
                 </div>
 
