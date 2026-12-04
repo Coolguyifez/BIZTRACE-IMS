@@ -1,29 +1,32 @@
+
 from datetime import datetime, timedelta
 
 from flask import (
     Blueprint,
     render_template,
-    request
+    request,
+    g,
+    session,
+    abort,
 )
 
 from flask_login import (
     login_required,
-    current_user
 )
 
 from app.company_admin.decorators import (
-    company_permission_required
+    company_permission_required,
 )
 
 from app.utils.company_settings import (
-    get_company_timezone
+    get_company_timezone,
 )
 
 from sqlalchemy import or_
 
 from ..models import (
     Purchase,
-    Supplier
+    Supplier,
 )
 
 
@@ -35,6 +38,38 @@ payables_bp = Blueprint(
 
 
 # =========================================================
+# ACTIVE COMPANY AND BRANCH CONTEXT
+# =========================================================
+
+def get_payables_company():
+
+    return getattr(
+        g,
+        "current_company",
+        None
+    )
+
+
+def get_payables_branch():
+
+    return getattr(
+        g,
+        "current_branch",
+        None
+    )
+
+
+def is_company_wide_view():
+
+    return (
+        session.get(
+            "active_view",
+            "branch"
+        ) == "company"
+    )
+
+
+# =========================================================
 # DATETIME HELPERS
 # =========================================================
 
@@ -43,6 +78,7 @@ def now_company():
     Return the current datetime using the current company's
     configured timezone.
     """
+
     return datetime.now(
         get_company_timezone()
     )
@@ -93,7 +129,28 @@ def company_week_boundaries():
 @company_permission_required("view_payables")
 def payables():
 
-    company_id = current_user.company_id
+    # =====================================================
+    # ACTIVE COMPANY
+    # =====================================================
+
+    company = get_payables_company()
+
+    if not company:
+        abort(403)
+
+    company_id = company.id
+
+    # =====================================================
+    # ACTIVE VIEW
+    # =====================================================
+
+    company_wide = is_company_wide_view()
+
+    current_branch = get_payables_branch()
+
+    # Branch View must have an active branch.
+    if not company_wide and not current_branch:
+        abort(403)
 
     # =====================================================
     # PURCHASE QUERY
@@ -110,6 +167,16 @@ def payables():
             Purchase.balance > 0
         )
     )
+
+    # =====================================================
+    # BRANCH SCOPE
+    # =====================================================
+
+    if not company_wide:
+
+        query = query.filter(
+            Purchase.branch_id == current_branch.id
+        )
 
     # =====================================================
     # SEARCH
@@ -357,8 +424,7 @@ def payables():
 
         total_payables=total_payables,
 
-        total_purchase_value=
-        total_purchase_value,
+        total_purchase_value=total_purchase_value,
 
         total_paid=total_paid,
 
@@ -374,5 +440,9 @@ def payables():
 
         year=year,
 
-        years=years
+        years=years,
+
+        company_wide=company_wide,
+
+        current_branch=current_branch
     )
