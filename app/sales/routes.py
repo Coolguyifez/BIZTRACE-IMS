@@ -10,13 +10,12 @@ from flask import (
     redirect,
     render_template,
     request,
-    url_for
+    url_for,
+    g,
+    session,
 )
 
-from flask_login import (
-    login_required,
-    current_user
-)
+from flask_login import login_required, current_user
 
 from app.extensions import db
 
@@ -28,28 +27,26 @@ from app.models import (
     Sale,
     SaleItem,
     Payment,
-    InventoryTransaction
+    InventoryTransaction,
+    Branch,
+    BranchStock,
 )
 
 from app.notifications.service import (
     notify_success,
     notify_low_stock,
-    check_financial_alerts
+    check_financial_alerts,
 )
 
-from app.company_admin.decorators import (
-    company_permission_required
-)
+from app.company_admin.decorators import company_permission_required
 
-from app.utils.document_numbers import (
-    generate_invoice_number
-)
+from app.utils.document_numbers import generate_invoice_number
 
 from app.utils.company_settings import (
     get_current_company_settings,
     get_company_timezone,
     company_now,
-    format_currency
+    format_currency,
 )
 
 from .forms import SaleForm
@@ -58,49 +55,324 @@ from .forms import SaleForm
 sales_bp = Blueprint(
     "sales",
     __name__,
-    url_prefix="/sales"
+    url_prefix="/sales",
 )
 
 
 # ============================================================
-# DECIMAL HELPER
+# ACTIVE COMPANY AND BRANCH HELPERS
 # ============================================================
 
-def parse_decimal(
-    value,
-    default=Decimal("0.00")
-):
+def get_sales_company():
+    return getattr(g, "current_company", None)
+
+
+def get_sales_company_id():
+    company = get_sales_company()
+    return company.id if company else None
+
+
+def is_company_wide_view():
+    return session.get("active_view", "branch") == "company"
+
+
+def get_sales_branch():
+    return getattr(g, "current_branch", None)
+
+
+def require_sales_branch():
+
+    company = get_sales_company()
+    branch = get_sales_branch()
+
+    if not company:
+        flash(
+            "Please select a company before accessing Sales.",
+            "warning",
+        )
+        return None
+
+    if is_company_wide_view():
+        flash(
+            "Switch to a branch view before creating or modifying a sale.",
+            "warning",
+        )
+        return None
+
+    if not branch:
+        flash(
+            "Please select an active branch.",
+            "warning",
+        )
+        return None
+
+    if (
+        branch.company_id != company.id
+        or not branch.is_active
+    ):
+        flash(
+            "The selected branch is invalid or inactive.",
+            "danger",
+        )
+        return None
+
+    return branch
+
+
+def sale_is_accessible(sale):
+
+    company = get_sales_company()
+
+    if not company or sale.company_id != company.id:
+        return False
+
+    if is_company_wide_view():
+        return True
+
+    branch = get_sales_branch()
+
+    return bool(
+        branch
+        and sale.branch_id == branch.id
+    )
+
+
+def sale_is_manageable(sale):
+
+    branch = require_sales_branch()
+
+    if not branch:
+        return False
+
+    return sale.branch_id == branch.id
+
+
+def get_sales_company_settings():
+    return get_current_company_settings()
+
+
+# ============================================================
+# DECIMAL HELPERS
+# ============================================================
+
+def parse_decimal(value, default=Decimal("0.00")):
+
     try:
 
-        if (
-            value is None
-            or str(value).strip() == ""
-        ):
+        if value is None or str(value).strip() == "":
             return default
 
-        return Decimal(
-            str(value)
-        )
+        result = Decimal(str(value))
+
+        if not result.is_finite():
+            return None
+
+        return result
 
     except (
         InvalidOperation,
         ValueError,
-        TypeError
+        TypeError,
     ):
         return None
 
 
+def decimal_value(value):
+    return Decimal(str(value or 0))
+
+
 # ============================================================
-# COMPANY SETTINGS
+# BRANCH STOCK HELPERS
 # ============================================================
 
-def get_sales_company_settings():
+def get_branch_stock(branch_id, product_id):
+
+    return (
+        BranchStock.query
+        .filter_by(
+            branch_id=branch_id,
+            product_id=product_id,
+        )
+        .first()
+    )
+
+
+def get_or_create_branch_stock(branch_id, product_id):
     """
-    Return the settings belonging to the currently
-    authenticated user's company.
+    Restore stock only when the original branch assignment exists.
+
+    Do not recreate missing assignments automatically because
+    doing so could expose an unassigned product in a branch.
     """
 
-    return get_current_company_settings()
+    stock = get_branch_stock(
+        branch_id,
+        product_id,
+    )
+
+    if not stock:
+        raise ValueError(
+            "The original branch product assignment is missing. "
+            "Restore the assignment before reversing this transaction."
+        )
+
+    return stock
+
+
+def get_branch_available_quantity(stock):
+
+    if not stock:
+        return Decimal("0")
+
+    quantity = decimal_value(stock.quantity)
+    reserved = decimal_value(stock.reserved_quantity)
+
+    return max(
+        quantity - reserved,
+        Decimal("0"),
+    )
+
+
+def get_branch_product_price(stock):
+    """
+    Use the branch selling price.
+
+    Fall back to the company catalogue price only if the
+    branch selling price has not been configured.
+    """
+
+    if stock.branch_selling_price is not None:
+        return decimal_value(stock.branch_selling_price)
+
+    return decimal_value(stock.product.selling_price)
+
+
+def get_branch_product_sku(stock):
+
+    if stock.branch_sku:
+        return stock.branch_sku
+
+    return stock.product.sku or ""
+
+
+def get_branch_product_barcode(stock):
+
+    if stock.branch_barcode:
+        return stock.branch_barcode
+
+    return stock.product.barcode or ""
+
+
+
+def get_branch_sale_products(branch_id, company_id):
+    """
+    Return only active, saleable products assigned to the selected branch.
+
+    Saleable classifications:
+        - standard
+        - finished_good
+
+    Raw materials and services are excluded.
+    Attach branch-specific display values without modifying
+    read-only Product model properties.
+    """
+
+    branch_stocks = (
+        BranchStock.query
+        .join(
+            Product,
+            Product.id == BranchStock.product_id,
+        )
+        .filter(
+            BranchStock.branch_id == branch_id,
+            Product.company_id == company_id,
+            Product.is_active.is_(True),
+            Product.classification.in_([
+                "standard",
+                "finished_good",
+            ]),
+        )
+        .order_by(Product.name.asc())
+        .all()
+    )
+
+    products = []
+
+    for stock in branch_stocks:
+
+        product = stock.product
+
+        if not product:
+            continue
+
+        quantity = decimal_value(stock.quantity)
+        reserved = decimal_value(stock.reserved_quantity)
+
+        available = max(
+            quantity - reserved,
+            Decimal("0"),
+        )
+
+        # Branch-specific display attributes.
+        product.display_sku = (
+            stock.branch_sku or product.sku or ""
+        )
+
+        product.display_barcode = (
+            stock.branch_barcode or product.barcode or ""
+        )
+
+        product.display_purchase_price = (
+            stock.branch_purchase_price
+            if stock.branch_purchase_price is not None
+            else product.purchase_price
+        )
+
+        product.display_selling_price = (
+            stock.branch_selling_price
+            if stock.branch_selling_price is not None
+            else product.selling_price
+        )
+
+        product.display_quantity = quantity
+        product.display_reserved_quantity = reserved
+        product.display_available_quantity = available
+
+        product.display_minimum_stock = decimal_value(
+            stock.minimum_stock
+        )
+
+        products.append(product)
+
+    return products
+
+def record_inventory_transaction(
+    company_id,
+    branch_id,
+    product_id,
+    transaction_type,
+    quantity,
+    reference_type,
+    reference_id,
+    notes,
+    user_id,
+):
+
+    transaction = InventoryTransaction(
+        company_id=company_id,
+        branch_id=branch_id,
+        product_id=product_id,
+        transaction_type=transaction_type,
+        quantity=quantity,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        notes=notes,
+        created_by=user_id,
+    )
+
+    db.session.add(transaction)
+
+    return transaction
 
 
 # ============================================================
@@ -108,9 +380,6 @@ def get_sales_company_settings():
 # ============================================================
 
 def company_date_to_utc_start(selected_date):
-    """
-    Convert a company-local calendar date to UTC start.
-    """
 
     if not selected_date:
         return None
@@ -124,127 +393,74 @@ def company_date_to_utc_start(selected_date):
         0,
         0,
         0,
-        tzinfo=company_timezone
+        tzinfo=company_timezone,
     )
 
-    return local_start.astimezone(
-        timezone.utc
-    )
+    return local_start.astimezone(timezone.utc)
 
 
 def company_date_to_utc_end(selected_date):
-    """
-    Return the UTC boundary immediately after
-    the specified company-local date.
-    """
 
     if not selected_date:
         return None
 
-    next_date = selected_date + timedelta(
-        days=1
-    )
-
     return company_date_to_utc_start(
-        next_date
+        selected_date + timedelta(days=1)
     )
 
 
 def company_week_start_to_utc(week_start):
-    """
-    Convert a company-local week start date into UTC.
-    """
-
-    return company_date_to_utc_start(
-        week_start
-    )
+    return company_date_to_utc_start(week_start)
 
 
 def company_month_start_to_utc(year, month):
-    """
-    Convert the beginning of a company-local month
-    into UTC.
-    """
 
     selected_date = datetime(
         year,
         month,
-        1
+        1,
     ).date()
 
-    return company_date_to_utc_start(
-        selected_date
-    )
+    return company_date_to_utc_start(selected_date)
 
 
 def company_year_start_to_utc(year):
-    """
-    Convert the beginning of a company-local year
-    into UTC.
-    """
 
     selected_date = datetime(
         year,
         1,
-        1
+        1,
     ).date()
 
-    return company_date_to_utc_start(
-        selected_date
-    )
+    return company_date_to_utc_start(selected_date)
 
-
-# ============================================================
-# FINANCIAL DAY RANGE
-# ============================================================
 
 def get_company_day_range(value):
-    """
-    Return the UTC start/end range for the company-local
-    calendar day represented by value.
-
-    Used by financial alerts.
-    """
 
     if isinstance(value, datetime):
 
         if value.tzinfo is None:
-
-            value = value.replace(
-                tzinfo=timezone.utc
-            )
+            value = value.replace(tzinfo=timezone.utc)
 
         company_timezone = get_company_timezone()
 
-        local_value = value.astimezone(
-            company_timezone
-        )
+        local_value = value.astimezone(company_timezone)
 
         selected_date = local_value.date()
 
     else:
-
         selected_date = value
 
-    start_datetime = (
-        company_date_to_utc_start(
-            selected_date
-        )
+    start_datetime = company_date_to_utc_start(
+        selected_date
     )
 
     end_datetime = (
-        company_date_to_utc_end(
-            selected_date
-        )
-        - timedelta(
-            microseconds=1
-        )
+        company_date_to_utc_end(selected_date)
+        - timedelta(microseconds=1)
     )
 
-    return (
-        start_datetime,
-        end_datetime
-    )
+    return start_datetime, end_datetime
 
 
 # ============================================================
@@ -253,56 +469,20 @@ def get_company_day_range(value):
 
 def get_payment_data():
 
-    payment_ids = request.form.getlist(
-        "payment_id"
-    )
+    payment_ids = request.form.getlist("payment_id")
+    methods = request.form.getlist("payment_method")
+    amounts = request.form.getlist("payment_amount")
 
-    methods = request.form.getlist(
-        "payment_method"
-    )
-
-    amounts = request.form.getlist(
-        "payment_amount"
-    )
-
-    bank_names = request.form.getlist(
-        "bank_name"
-    )
-
-    account_names = request.form.getlist(
-        "account_name"
-    )
-
-    account_numbers = request.form.getlist(
-        "account_number"
-    )
-
-    references = request.form.getlist(
-        "payment_reference"
-    )
-
-    # --------------------------------------------------------
-    # No payment
-    # --------------------------------------------------------
+    bank_names = request.form.getlist("bank_name")
+    account_names = request.form.getlist("account_name")
+    account_numbers = request.form.getlist("account_number")
+    references = request.form.getlist("payment_reference")
 
     if not methods and not amounts:
-
         return [], Decimal("0.00")
 
-    # --------------------------------------------------------
-    # Payment arrays must match
-    # --------------------------------------------------------
-
     if len(methods) != len(amounts):
-
-        return (
-            None,
-            "Invalid payment information submitted."
-        )
-
-    # --------------------------------------------------------
-    # Pad optional arrays
-    # --------------------------------------------------------
+        return None, "Invalid payment information submitted."
 
     while len(payment_ids) < len(methods):
         payment_ids.append("")
@@ -319,90 +499,48 @@ def get_payment_data():
     while len(references) < len(methods):
         references.append("")
 
-    # --------------------------------------------------------
-    # Valid payment methods
-    # --------------------------------------------------------
-
     valid_methods = {
         "Cash",
         "Bank Transfer",
         "POS",
         "Card",
-        "Other"
+        "Other",
     }
 
     payments = []
-
     total_paid = Decimal("0.00")
 
-    # --------------------------------------------------------
-    # Process payment rows
-    # --------------------------------------------------------
-
-    for index, (
-        method,
-        amount_value
-    ) in enumerate(
-        zip(
-            methods,
-            amounts
-        )
+    for index, (method, amount_value) in enumerate(
+        zip(methods, amounts)
     ):
 
         method = method.strip()
 
         if method not in valid_methods:
+            return None, "Invalid payment method."
 
-            return (
-                None,
-                "Invalid payment method."
-            )
-
-        amount = parse_decimal(
-            amount_value
-        )
+        amount = parse_decimal(amount_value)
 
         if amount is None:
-
-            return (
-                None,
-                "Invalid payment amount."
-            )
+            return None, "Invalid payment amount."
 
         if amount < 0:
-
-            return (
-                None,
-                "Payment amount cannot be negative."
-            )
+            return None, "Payment amount cannot be negative."
 
         if amount == 0:
             continue
 
-        payment_id = (
-            payment_ids[index].strip()
-        )
+        payment_id = payment_ids[index].strip()
 
         if payment_id:
 
             try:
+                payment_id = int(payment_id)
 
-                payment_id = int(
-                    payment_id
-                )
-
-            except (
-                ValueError,
-                TypeError
-            ):
-
-                return (
-                    None,
-                    "Invalid payment information."
-                )
+            except (ValueError, TypeError):
+                return None, "Invalid payment information."
 
         else:
-
             payment_id = None
 
         bank_name = None
@@ -410,449 +548,250 @@ def get_payment_data():
         account_number = None
         reference = None
 
-        # ====================================================
-        # BANK TRANSFER
-        # ====================================================
-
         if method == "Bank Transfer":
 
-            bank_name = (
-                bank_names[index].strip()
-                if bank_names[index]
-                else None
-            )
-
-            account_name = (
-                account_names[index].strip()
-                if account_names[index]
-                else None
-            )
-
-            account_number = (
-                account_numbers[index].strip()
-                if account_numbers[index]
-                else None
-            )
-
-            reference = (
-                references[index].strip()
-                if references[index]
-                else None
-            )
-
-        # ====================================================
-        # POS
-        # ====================================================
+            bank_name = bank_names[index].strip() or None
+            account_name = account_names[index].strip() or None
+            account_number = account_numbers[index].strip() or None
+            reference = references[index].strip() or None
 
         elif method == "POS":
 
-            bank_name = (
-                bank_names[index].strip()
-                if bank_names[index]
-                else None
-            )
-
-            reference = (
-                references[index].strip()
-                if references[index]
-                else None
-            )
-
-        # ====================================================
-        # OTHER PAYMENT METHODS
-        # ====================================================
+            bank_name = bank_names[index].strip() or None
+            reference = references[index].strip() or None
 
         else:
-
-            reference = (
-                references[index].strip()
-                if references[index]
-                else None
-            )
+            reference = references[index].strip() or None
 
         payments.append({
-
             "id": payment_id,
-
             "method": method,
-
             "amount": amount,
-
             "bank_name": bank_name,
-
             "account_name": account_name,
-
             "account_number": account_number,
-
-            "reference": reference
-
+            "reference": reference,
         })
 
         total_paid += amount
 
-    return (
-        payments,
-        total_paid
+    return payments, total_paid
+
+
+# ============================================================
+# SALE FORM RENDER HELPER
+# ============================================================
+
+def render_sale_form(
+    form,
+    sale,
+    products,
+    services,
+    customers,
+    settings,
+):
+
+    return render_template(
+        "sales/sale_form.html",
+        form=form,
+        sale=sale,
+        products=products,
+        services=services,
+        customers=customers,
+        settings=settings,
     )
 
 
 # ============================================================
-# PROCESS SALE NOTIFICATIONS
+# NOTIFICATIONS
 # ============================================================
 
 def process_sale_notifications(
     sale,
     sale_lines,
-    user_id
+    user_id,
 ):
-    """
-    Process all notifications after a sale has been
-    successfully committed.
-
-    Services do not participate in low-stock notifications.
-    """
-
-    # ========================================================
-    # SALE SUCCESS
-    # ========================================================
 
     try:
 
         notify_success(
-
             company_id=sale.company_id,
-
+            branch_id=sale.branch_id,
             user_id=user_id,
-
             title="Sale Completed",
-
             message=(
                 f"Sale {sale.invoice_number} "
                 f"was completed successfully for "
                 f"{format_currency(sale.total or 0)}."
             ),
-
             notification_category="sale",
-
             link=url_for(
                 "sales.view_sale",
-                sale_id=sale.id
+                sale_id=sale.id,
             ),
-
             reference_type="Sale",
-
-            reference_id=sale.id
-
+            reference_id=sale.id,
         )
-
     except Exception:
 
         current_app.logger.exception(
-            "Unable to create sale success notification "
-            "for sale %s.",
-            sale.invoice_number
+            "Unable to create sale success notification for %s.",
+            sale.invoice_number,
         )
-
-    # ========================================================
-    # LOW STOCK
-    # ========================================================
 
     checked_products = set()
 
     for line in sale_lines:
 
+        if line.get("item_type") != "product":
+            continue
+
+        product = line.get("product")
+
+        if not product or product.id in checked_products:
+            continue
+
+        checked_products.add(product.id)
+
         try:
 
-            # Services do not have inventory.
-            if line.get("item_type") != "product":
+            stock = get_branch_stock(
+                sale.branch_id,
+                product.id,
+            )
+
+            if not stock:
                 continue
 
-            product = line.get(
-                "product"
-            )
+            quantity = decimal_value(stock.quantity)
+            minimum = decimal_value(stock.minimum_stock)
 
-            if not product:
-                continue
+            if quantity <= minimum:
 
-            if product.id in checked_products:
-                continue
-
-            checked_products.add(
-                product.id
-            )
-
-            minimum_stock = Decimal(
-                str(
-                    product.minimum_stock or 0
-                )
-            )
-
-            current_quantity = Decimal(
-                str(
-                    product.quantity or 0
-                )
-            )
-
-            current_app.logger.info(
-                "Low-stock check: product=%s "
-                "quantity=%s minimum=%s",
-                product.name,
-                current_quantity,
-                minimum_stock
-            )
-
-            if current_quantity <= minimum_stock:
-
-                notification = notify_low_stock(
-
+                notify_low_stock(
                     product=product,
-
-                    user_id=user_id
-
-                )
-
-                current_app.logger.info(
-                    "Low-stock notification processed "
-                    "for product=%s notification=%s",
-                    product.name,
-                    getattr(
-                        notification,
-                        "id",
-                        None
-                    )
+                    user_id=user_id,
                 )
 
         except Exception:
 
             current_app.logger.exception(
-                "Unable to create low-stock notification."
+                "Unable to process low-stock notification."
             )
-
-    # ========================================================
-    # FINANCIAL LOSS ALERTS
-    # ========================================================
 
     try:
 
-        (
-            start_datetime,
-            end_datetime
-        ) = get_company_day_range(
+        start_datetime, end_datetime = get_company_day_range(
             sale.sale_date
         )
 
-        financial_result = (
-            check_financial_alerts(
-
-                company_id=sale.company_id,
-
-                start_datetime=start_datetime,
-
-                end_datetime=end_datetime,
-
-                user_id=user_id
-
-            )
-        )
-
-        current_app.logger.info(
-            "Financial alert check for %s: "
-            "sales=%s cogs=%s expenses=%s "
-            "gross_profit=%s net_profit=%s",
-            sale.invoice_number,
-            financial_result.get("sales"),
-            financial_result.get("cogs"),
-            financial_result.get("expenses"),
-            financial_result.get("gross_profit"),
-            financial_result.get("net_profit")
+        check_financial_alerts(
+            company_id=sale.company_id,
+            start_datetime=start_datetime,
+            end_datetime=end_datetime,
+            user_id=user_id,
         )
 
     except Exception:
 
         current_app.logger.exception(
-            "Unable to process financial loss "
-            "notifications for sale %s.",
-            sale.invoice_number
+            "Unable to process financial alerts for sale %s.",
+            sale.invoice_number,
         )
 
-
-# ============================================================
-# PROCESS SALE UPDATE NOTIFICATIONS
-# ============================================================
 
 def process_sale_update_notifications(
     sale,
     sale_lines,
-    user_id
+    user_id,
 ):
-    """
-    Process notifications after a sale has been
-    successfully edited.
-
-    Services do not participate in low-stock notifications.
-    """
-
-    # ========================================================
-    # SALE UPDATE SUCCESS
-    # ========================================================
 
     try:
 
         notify_success(
-
             company_id=sale.company_id,
-
+            branch_id=sale.branch_id,
             user_id=user_id,
-
             title="Sale Updated",
-
             message=(
                 f"Sale {sale.invoice_number} "
-                f"was updated successfully."
+                f"was updated successfully to "
+                f"{format_currency(sale.total or 0)}."
             ),
-
             notification_category="sale",
-
             link=url_for(
                 "sales.view_sale",
-                sale_id=sale.id
+                sale_id=sale.id,
             ),
-
             reference_type="Sale",
-
-            reference_id=sale.id
-
+            reference_id=sale.id,
         )
-
     except Exception:
 
         current_app.logger.exception(
-            "Unable to create sale update notification "
-            "for sale %s.",
-            sale.invoice_number
+            "Unable to create sale update notification for %s.",
+            sale.invoice_number,
         )
-
-    # ========================================================
-    # LOW STOCK
-    # ========================================================
 
     checked_products = set()
 
     for line in sale_lines:
 
+        if line.get("item_type") != "product":
+            continue
+
+        product = line.get("product")
+
+        if not product or product.id in checked_products:
+            continue
+
+        checked_products.add(product.id)
+
         try:
 
-            if line.get("item_type") != "product":
+            stock = get_branch_stock(
+                sale.branch_id,
+                product.id,
+            )
+
+            if not stock:
                 continue
 
-            product = line.get(
-                "product"
-            )
+            if (
+                decimal_value(stock.quantity)
+                <= decimal_value(stock.minimum_stock)
+            ):
 
-            if not product:
-                continue
-
-            if product.id in checked_products:
-                continue
-
-            checked_products.add(
-                product.id
-            )
-
-            minimum_stock = Decimal(
-                str(
-                    product.minimum_stock or 0
-                )
-            )
-
-            current_quantity = Decimal(
-                str(
-                    product.quantity or 0
-                )
-            )
-
-            current_app.logger.info(
-                "Low-stock check after sale edit: "
-                "product=%s quantity=%s minimum=%s",
-                product.name,
-                current_quantity,
-                minimum_stock
-            )
-
-            if current_quantity <= minimum_stock:
-
-                notification = notify_low_stock(
-
+                notify_low_stock(
                     product=product,
-
-                    user_id=user_id
-
-                )
-
-                current_app.logger.info(
-                    "Low-stock notification processed "
-                    "for edited sale product=%s notification=%s",
-                    product.name,
-                    getattr(
-                        notification,
-                        "id",
-                        None
-                    )
+                    user_id=user_id,
                 )
 
         except Exception:
 
             current_app.logger.exception(
-                "Unable to create low-stock notification "
-                "after sale edit."
+                "Unable to process low-stock notification after sale edit."
             )
-
-    # ========================================================
-    # FINANCIAL LOSS ALERTS
-    # ========================================================
 
     try:
 
-        (
-            start_datetime,
-            end_datetime
-        ) = get_company_day_range(
+        start_datetime, end_datetime = get_company_day_range(
             sale.sale_date
         )
 
-        financial_result = (
-            check_financial_alerts(
-
-                company_id=sale.company_id,
-
-                start_datetime=start_datetime,
-
-                end_datetime=end_datetime,
-
-                user_id=user_id
-
-            )
-        )
-
-        current_app.logger.info(
-            "Financial alert check after sale edit "
-            "%s: sales=%s cogs=%s expenses=%s "
-            "gross_profit=%s net_profit=%s",
-            sale.invoice_number,
-            financial_result.get("sales"),
-            financial_result.get("cogs"),
-            financial_result.get("expenses"),
-            financial_result.get("gross_profit"),
-            financial_result.get("net_profit")
+        check_financial_alerts(
+            company_id=sale.company_id,
+            start_datetime=start_datetime,
+            end_datetime=end_datetime,
+            user_id=user_id,
         )
 
     except Exception:
 
         current_app.logger.exception(
-            "Unable to process financial loss "
-            "notifications after sale edit %s.",
-            sale.invoice_number
+            "Unable to process financial alerts after sale edit."
         )
+
 
 
 # ============================================================
@@ -864,50 +803,65 @@ def process_sale_update_notifications(
 @company_permission_required("view_sales")
 def sales():
 
-    search = request.args.get(
-        "q",
-        ""
-    ).strip()
+    company = get_sales_company()
 
-    period = request.args.get(
-        "period",
-        "all"
-    ).strip().lower()
+    if not company:
+        flash("Please select a company.", "warning")
+        return redirect(url_for("dashboard.dashboard"))
 
-    month = request.args.get(
-        "month",
-        ""
-    ).strip()
+    search = request.args.get("q", "").strip()
+    period = request.args.get("period", "all").strip().lower()
+    month = request.args.get("month", "").strip()
+    year = request.args.get("year", "").strip()
 
-    year = request.args.get(
-        "year",
-        ""
-    ).strip()
+    # --------------------------------------------------------
+    # COMPANY-WIDE VIEW
+    # --------------------------------------------------------
 
-    query = Sale.query.filter_by(
-        company_id=current_user.company_id
+    company_wide_view = is_company_wide_view()
+
+    query = Sale.query.filter(
+        Sale.company_id == company.id
     )
+
+    # --------------------------------------------------------
+    # BRANCH FILTER
+    # --------------------------------------------------------
+
+    if not company_wide_view:
+
+        branch = get_sales_branch()
+
+        if not branch:
+            flash(
+                "Please select an active branch.",
+                "warning",
+            )
+            return redirect(url_for("dashboard.dashboard"))
+
+        query = query.filter(
+            Sale.branch_id == branch.id
+        )
+
+    # --------------------------------------------------------
+    # SEARCH
+    # --------------------------------------------------------
 
     if search:
 
         query = query.filter(
-            Sale.invoice_number.ilike(
-                f"%{search}%"
-            )
+            Sale.invoice_number.ilike(f"%{search}%")
         )
+
+    # --------------------------------------------------------
+    # DATE FILTERS
+    # --------------------------------------------------------
 
     now = company_now()
 
-    # ========================================================
-    # DAILY
-    # ========================================================
-
     if period == "daily":
 
-        selected_date = request.args.get(
-            "date",
-            ""
-        ).strip()
+        selected_date = request.args.get("date", "").strip()
 
         if selected_date:
 
@@ -915,60 +869,26 @@ def sales():
 
                 selected = datetime.strptime(
                     selected_date,
-                    "%Y-%m-%d"
+                    "%Y-%m-%d",
                 ).date()
 
-                start_date = (
-                    company_date_to_utc_start(
-                        selected
-                    )
-                )
-
-                end_date = (
-                    company_date_to_utc_end(
-                        selected
-                    )
-                )
-
-                query = query.filter(
-                    Sale.sale_date >= start_date,
-                    Sale.sale_date < end_date
-                )
-
             except ValueError:
-                pass
+                selected = now.date()
 
         else:
-
             selected = now.date()
 
-            start_date = (
-                company_date_to_utc_start(
-                    selected
-                )
-            )
+        start_date = company_date_to_utc_start(selected)
+        end_date = company_date_to_utc_end(selected)
 
-            end_date = (
-                company_date_to_utc_end(
-                    selected
-                )
-            )
-
-            query = query.filter(
-                Sale.sale_date >= start_date,
-                Sale.sale_date < end_date
-            )
-
-    # ========================================================
-    # WEEKLY
-    # ========================================================
+        query = query.filter(
+            Sale.sale_date >= start_date,
+            Sale.sale_date < end_date,
+        )
 
     elif period == "weekly":
 
-        selected_week = request.args.get(
-            "week",
-            ""
-        ).strip()
+        selected_week = request.args.get("week", "").strip()
 
         if selected_week:
 
@@ -976,74 +896,42 @@ def sales():
 
                 week_start = datetime.strptime(
                     selected_week,
-                    "%Y-%m-%d"
+                    "%Y-%m-%d",
                 ).date()
 
-                start_date = (
-                    company_week_start_to_utc(
-                        week_start
-                    )
-                )
-
-                end_date = (
-                    start_date
-                    + timedelta(
-                        days=7
-                    )
-                )
-
-                query = query.filter(
-                    Sale.sale_date >= start_date,
-                    Sale.sale_date < end_date
-                )
-
             except ValueError:
-                pass
+
+                current_date = now.date()
+
+                week_start = current_date - timedelta(
+                    days=current_date.weekday()
+                )
 
         else:
 
             current_date = now.date()
 
-            week_start = (
-                current_date
-                - timedelta(
-                    days=current_date.weekday()
-                )
+            week_start = current_date - timedelta(
+                days=current_date.weekday()
             )
 
-            start_date = (
-                company_date_to_utc_start(
-                    week_start
-                )
-            )
+        start_date = company_week_start_to_utc(week_start)
 
-            end_date = (
-                company_date_to_utc_start(
-                    week_start
-                    + timedelta(days=7)
-                )
-            )
+        end_date = company_date_to_utc_start(
+            week_start + timedelta(days=7)
+        )
 
-            query = query.filter(
-                Sale.sale_date >= start_date,
-                Sale.sale_date < end_date
-            )
-
-    # ========================================================
-    # MONTHLY
-    # ========================================================
+        query = query.filter(
+            Sale.sale_date >= start_date,
+            Sale.sale_date < end_date,
+        )
 
     elif period == "monthly":
 
         try:
 
-            selected_month = int(
-                month
-            )
-
-            selected_year = int(
-                year
-            )
+            selected_month = int(month)
+            selected_year = int(year)
 
             if not 1 <= selected_month <= 12:
                 raise ValueError
@@ -1051,101 +939,83 @@ def sales():
             if not 2000 <= selected_year <= 2100:
                 raise ValueError
 
-        except (
-            ValueError,
-            TypeError
-        ):
+        except (ValueError, TypeError):
 
             selected_month = now.month
             selected_year = now.year
 
-        start_date = (
-            company_month_start_to_utc(
-                selected_year,
-                selected_month
-            )
+        start_date = company_month_start_to_utc(
+            selected_year,
+            selected_month,
         )
 
         if selected_month == 12:
 
-            end_date = (
-                company_year_start_to_utc(
-                    selected_year + 1
-                )
+            end_date = company_year_start_to_utc(
+                selected_year + 1
             )
 
         else:
 
-            end_date = (
-                company_month_start_to_utc(
-                    selected_year,
-                    selected_month + 1
-                )
+            end_date = company_month_start_to_utc(
+                selected_year,
+                selected_month + 1,
             )
 
         query = query.filter(
             Sale.sale_date >= start_date,
-            Sale.sale_date < end_date
+            Sale.sale_date < end_date,
         )
-
-    # ========================================================
-    # YEARLY
-    # ========================================================
 
     elif period == "yearly":
 
         try:
 
-            selected_year = int(
-                year
-            )
+            selected_year = int(year)
 
             if not 2000 <= selected_year <= 2100:
                 raise ValueError
 
-        except (
-            ValueError,
-            TypeError
-        ):
-
+        except (ValueError, TypeError):
             selected_year = now.year
 
-        start_date = (
-            company_year_start_to_utc(
-                selected_year
-            )
-        )
-
-        end_date = (
-            company_year_start_to_utc(
-                selected_year + 1
-            )
-        )
+        start_date = company_year_start_to_utc(selected_year)
+        end_date = company_year_start_to_utc(selected_year + 1)
 
         query = query.filter(
             Sale.sale_date >= start_date,
-            Sale.sale_date < end_date
+            Sale.sale_date < end_date,
         )
+
+    # --------------------------------------------------------
+    # FETCH SALES
+    # --------------------------------------------------------
 
     sales = (
         query
         .order_by(
             Sale.sale_date.desc(),
-            Sale.id.desc()
+            Sale.id.desc(),
         )
         .all()
     )
 
-    current_year = now.year
+    # --------------------------------------------------------
+    # AVAILABLE YEARS
+    # --------------------------------------------------------
 
     years = list(
         range(
-            current_year - 10,
-            current_year + 1
+            now.year - 10,
+            now.year + 1,
         )
     )
 
     settings = get_sales_company_settings()
+
+    # --------------------------------------------------------
+    # RENDER TEMPLATE
+    # --------------------------------------------------------
 
     return render_template(
         "sales/sales.html",
@@ -1155,7 +1025,8 @@ def sales():
         month=month,
         year=year,
         years=years,
-        settings=settings
+        settings=settings,
+        company_wide_view=company_wide_view,
     )
 
 
@@ -1165,248 +1036,154 @@ def sales():
 
 @sales_bp.route(
     "/new",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("view_sales")
 def new_sale():
+
+    company = get_sales_company()
+
+    if not company:
+        flash("Please select a company.", "warning")
+        return redirect(url_for("dashboard.dashboard"))
+
+    branch = require_sales_branch()
+
+    if not branch:
+        return redirect(url_for("sales.sales"))
+
+    company_id = company.id
 
     form = SaleForm()
 
     customers = (
         Customer.query
         .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
+            company_id=company_id,
+            is_active=True,
         )
-        .order_by(
-            Customer.name.asc()
-        )
+        .order_by(Customer.name.asc())
         .all()
     )
 
-    products = (
-        Product.query
-        .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
-        )
-        .order_by(
-            Product.name.asc()
-        )
-        .all()
+    products = get_branch_sale_products(
+        branch_id=branch.id,
+        company_id=company_id,
     )
 
     services = (
         Service.query
         .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
+            company_id=company_id,
+            is_active=True,
         )
-        .order_by(
-            Service.name.asc()
-        )
+        .order_by(Service.name.asc())
         .all()
     )
 
     form.customer_id.choices = [
-        (
-            0,
-            "Walk-in Customer"
-        )
+        (0, "Walk-in Customer")
     ] + [
-        (
-            customer.id,
-            customer.name
-        )
+        (customer.id, customer.name)
         for customer in customers
     ]
 
     settings = get_sales_company_settings()
 
-    # ========================================================
-    # GET
-    # ========================================================
-
     if request.method == "GET":
 
         form.customer_id.data = 0
-
-        form.sale_date.data = (
-            company_now().date()
-        )
-
-    # ========================================================
-    # POST
-    # ========================================================
+        form.sale_date.data = company_now().date()
 
     if form.validate_on_submit():
 
-        item_types = request.form.getlist(
-            "item_type"
-        )
-
-        item_ids = request.form.getlist(
-            "item_id"
-        )
-
-        quantities = request.form.getlist(
-            "quantity"
-        )
-
-        # ----------------------------------------------------
-        # At least one item
-        # ----------------------------------------------------
+        item_types = request.form.getlist("item_type")
+        item_ids = request.form.getlist("item_id")
+        quantities = request.form.getlist("quantity")
 
         if not item_types:
 
             flash(
                 "Please add at least one product or service.",
-                "warning"
+                "warning",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
-
-        # ----------------------------------------------------
-        # Arrays must match
-        # ----------------------------------------------------
 
         if not (
-            len(item_types)
-            == len(item_ids)
-            == len(quantities)
+            len(item_types) == len(item_ids) == len(quantities)
         ):
 
             flash(
                 "Invalid item information submitted.",
-                "danger"
+                "danger",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
-
-        # ====================================================
-        # VALIDATE ITEMS
-        # ====================================================
 
         sale_lines = []
-
         subtotal = Decimal("0.00")
 
-        for (
-            item_type,
-            item_id_value,
-            quantity_value
-        ) in zip(
+        requested_quantities = defaultdict(
+            lambda: Decimal("0")
+        )
+
+        # ----------------------------------------------------
+        # VALIDATE ITEMS
+        # ----------------------------------------------------
+
+        for item_type, item_id_value, quantity_value in zip(
             item_types,
             item_ids,
-            quantities
+            quantities,
         ):
 
-            item_type = (
-                item_type
-                .strip()
-                .lower()
-            )
+            item_type = item_type.strip().lower()
 
-            # ------------------------------------------------
-            # Validate type
-            # ------------------------------------------------
+            if item_type not in {"product", "service"}:
 
-            if item_type not in {
-                "product",
-                "service"
-            }:
+                flash("Invalid sale item type.", "danger")
 
-                flash(
-                    "Invalid sale item type.",
-                    "danger"
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
-
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-            # ------------------------------------------------
-            # Parse ID and quantity
-            # ------------------------------------------------
 
             try:
 
-                item_id = int(
-                    item_id_value
-                )
-
-                quantity = Decimal(
-                    str(quantity_value)
-                )
+                item_id = int(item_id_value)
+                quantity = Decimal(str(quantity_value))
 
             except (
                 ValueError,
                 TypeError,
-                InvalidOperation
+                InvalidOperation,
             ):
 
-                flash(
-                    "Invalid item or quantity.",
-                    "danger"
+                flash("Invalid item or quantity.", "danger")
+
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-            # ------------------------------------------------
-            # Quantity validation
-            # ------------------------------------------------
-
-            if quantity <= 0:
+            if not quantity.is_finite() or quantity <= 0:
 
                 flash(
                     "Item quantities must be greater than zero.",
-                    "warning"
+                    "warning",
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
 
-            # =================================================
+            # ------------------------------------------------
             # PRODUCT
-            # =================================================
+            # ------------------------------------------------
 
             if item_type == "product":
 
@@ -1414,8 +1191,8 @@ def new_sale():
                     Product.query
                     .filter_by(
                         id=item_id,
-                        company_id=current_user.company_id,
-                        is_active=True
+                        company_id=company_id,
+                        is_active=True,
                     )
                     .first()
                 )
@@ -1423,81 +1200,74 @@ def new_sale():
                 if not product:
 
                     flash(
-                        "One of the selected products "
-                        "could not be found.",
-                        "danger"
+                        "One of the selected products could not be found.",
+                        "danger",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=None,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, None, products, services, customers, settings
                     )
 
-                available_quantity = (
-                    product.available_quantity
+                # Product must be assigned to this branch.
+                stock = get_branch_stock(
+                    branch.id,
+                    product.id,
                 )
 
-                if quantity > available_quantity:
+                if not stock:
 
                     flash(
-                        f"Insufficient available stock for "
-                        f"{product.name}. "
-                        f"Available stock: "
-                        f"{available_quantity:,.3f} "
-                        f"{product.unit}. "
-                        f"Reserved: "
-                        f"{Decimal(str(product.reserved_quantity or 0)):,.3f} "
+                        f"{product.name} is not assigned to this branch.",
+                        "danger",
+                    )
+
+                    return render_sale_form(
+                        form, None, products, services, customers, settings
+                    )
+
+                available_quantity = get_branch_available_quantity(
+                    stock
+                )
+
+                requested_quantities[product.id] += quantity
+
+                if (
+                    requested_quantities[product.id]
+                    > available_quantity
+                ):
+
+                    flash(
+                        f"Insufficient available stock for {product.name}. "
+                        f"Available stock: {available_quantity:,.3f} "
                         f"{product.unit}.",
-                        "warning"
+                        "warning",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=None,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, None, products, services, customers, settings
                     )
 
-                unit_price = Decimal(
-                    str(
-                        product.selling_price or 0
-                    )
-                )
+                unit_price = get_branch_product_price(stock)
 
-                line_total = (
-                    quantity
-                    * unit_price
-                )
+                line_total = quantity * unit_price
 
                 sale_lines.append({
-
                     "item_type": "product",
-
                     "product": product,
-
+                    "stock": stock,
+                    "sku": get_branch_product_sku(stock),
+                    "barcode": get_branch_product_barcode(stock),
                     "service": None,
-
                     "quantity": quantity,
-
                     "unit_price": unit_price,
-
-                    "total": line_total
-
+                    "total": line_total,
                 })
 
                 subtotal += line_total
 
-            # =================================================
+            # ------------------------------------------------
             # SERVICE
-            # =================================================
+            # ------------------------------------------------
 
             else:
 
@@ -1505,8 +1275,8 @@ def new_sale():
                     Service.query
                     .filter_by(
                         id=item_id,
-                        company_id=current_user.company_id,
-                        is_active=True
+                        company_id=company_id,
+                        is_active=True,
                     )
                     .first()
                 )
@@ -1514,46 +1284,26 @@ def new_sale():
                 if not service:
 
                     flash(
-                        "One of the selected services "
-                        "could not be found.",
-                        "danger"
+                        "One of the selected services could not be found.",
+                        "danger",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=None,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, None, products, services, customers, settings
                     )
 
-                unit_price = Decimal(
-                    str(
-                        service.price or 0
-                    )
-                )
+                unit_price = decimal_value(service.price)
 
-                line_total = (
-                    quantity
-                    * unit_price
-                )
+                line_total = quantity * unit_price
 
                 sale_lines.append({
-
                     "item_type": "service",
-
                     "product": None,
-
+                    "stock": None,
                     "service": service,
-
                     "quantity": quantity,
-
                     "unit_price": unit_price,
-
-                    "total": line_total
-
+                    "total": line_total,
                 })
 
                 subtotal += line_total
@@ -1562,125 +1312,70 @@ def new_sale():
         # FINANCIAL CALCULATIONS
         # ====================================================
 
-        discount = Decimal(
-            str(
-                form.discount.data or 0
-            )
-        )
-
-        tax = Decimal(
-            str(
-                form.tax.data or 0
-            )
-        )
+        discount = decimal_value(form.discount.data)
+        tax = decimal_value(form.tax.data)
 
         if discount < 0:
 
-            flash(
-                "Discount cannot be negative.",
-                "warning"
-            )
+            flash("Discount cannot be negative.", "warning")
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
         if tax < 0:
 
-            flash(
-                "Tax cannot be negative.",
-                "warning"
-            )
+            flash("Tax cannot be negative.", "warning")
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
         if discount > subtotal:
 
             flash(
                 "Discount cannot be greater than the subtotal.",
-                "warning"
+                "warning",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
-        total = (
-            subtotal
-            - discount
-            + tax
-        )
+        total = subtotal - discount + tax
 
         # ====================================================
         # PAYMENTS
         # ====================================================
 
-        payments, payment_result = (
-            get_payment_data()
-        )
+        payments, payment_result = get_payment_data()
 
         if payments is None:
 
-            flash(
-                payment_result,
-                "danger"
-            )
+            flash(payment_result, "danger")
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
         total_paid = payment_result
 
         # ====================================================
-        # DUPLICATE REFERENCES
+        # DUPLICATE PAYMENT REFERENCES
         # ====================================================
 
         for payment_data in payments:
 
-            reference = payment_data.get(
-                "reference"
-            )
+            reference = payment_data.get("reference")
 
             if not reference:
                 continue
 
-            reference = reference.strip()
-
             existing_payment = (
                 Payment.query
                 .filter(
-                    Payment.company_id
-                    == current_user.company_id,
-
-                    Payment.reference
-                    == reference
+                    Payment.company_id == company_id,
+                    Payment.reference == reference,
                 )
                 .first()
             )
@@ -1688,72 +1383,45 @@ def new_sale():
             if existing_payment:
 
                 flash(
-                    f"Payment reference "
-                    f"'{reference}' already exists.",
-                    "danger"
+                    f"Payment reference '{reference}' already exists.",
+                    "danger",
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
-
-        # ====================================================
-        # PAYMENT TOTAL
-        # ====================================================
 
         if total_paid > total:
 
             flash(
-                "Total payment cannot be greater than "
-                "the sale total.",
-                "warning"
+                "Total payment cannot be greater than the sale total.",
+                "warning",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
-        balance = (
-            total
-            - total_paid
-        )
+        balance = total - total_paid
 
         if total_paid <= 0:
-
             payment_status = "Unpaid"
 
         elif total_paid < total:
-
             payment_status = "Partially Paid"
 
         else:
-
             payment_status = "Paid"
 
         # ====================================================
-        # CUSTOMER
+        # CUSTOMER AND CREDIT LIMIT
         # ====================================================
 
-        customer_id = (
-            form.customer_id.data
-        )
+        customer_id = form.customer_id.data
 
         if customer_id == 0:
 
             customer_id = None
-
             customer = None
 
         else:
@@ -1762,83 +1430,54 @@ def new_sale():
                 Customer.query
                 .filter_by(
                     id=customer_id,
-                    company_id=current_user.company_id,
-                    is_active=True
+                    company_id=company_id,
+                    is_active=True,
                 )
                 .first()
             )
 
             if not customer:
 
-                flash(
-                    "Invalid customer selected.",
-                    "danger"
+                flash("Invalid customer selected.", "danger")
+
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-            existing_balance = (
+            existing_balance = decimal_value(
                 customer.opening_balance
-                or Decimal("0.00")
             )
 
             existing_balance += sum(
                 (
-                    sale_record.balance
-                    or Decimal("0.00")
+                    decimal_value(record.balance)
+                    for record in customer.sales
+                ),
+                Decimal("0.00"),
+            )
+
+            credit_limit = decimal_value(customer.credit_limit)
+
+            projected_balance = existing_balance + balance
+
+            if balance > 0 and projected_balance > credit_limit:
+
+                available_credit = max(
+                    credit_limit - existing_balance,
+                    Decimal("0.00"),
                 )
-                for sale_record in customer.sales
-            )
-
-            credit_limit = (
-                customer.credit_limit
-                or Decimal("0.00")
-            )
-
-            projected_balance = (
-                existing_balance
-                + balance
-            )
-
-            if (
-                balance > 0
-                and projected_balance > credit_limit
-            ):
-
-                available_credit = (
-                    credit_limit
-                    - existing_balance
-                )
-
-                if available_credit < 0:
-                    available_credit = Decimal("0.00")
 
                 flash(
-                    f"Credit limit exceeded for "
-                    f"{customer.name}. "
+                    f"Credit limit exceeded for {customer.name}. "
                     f"Current outstanding balance: "
                     f"{format_currency(existing_balance)}. "
                     f"Available credit: "
                     f"{format_currency(available_credit)}.",
-                    "danger"
+                    "danger",
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=None,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
+                return render_sale_form(
+                    form, None, products, services, customers, settings
                 )
 
         # ====================================================
@@ -1846,170 +1485,100 @@ def new_sale():
         # ====================================================
 
         sale = Sale(
-
-            company_id=current_user.company_id,
-
+            company_id=company_id,
+            branch_id=branch.id,
             customer_id=customer_id,
-
             invoice_number=generate_invoice_number(),
-
             sale_date=form.sale_date.data,
-
             subtotal=subtotal,
-
             discount=discount,
-
             tax=tax,
-
             total=total,
-
             paid_amount=total_paid,
-
             balance=balance,
-
             status="Completed",
-
             payment_status=payment_status,
-
-            notes=(
-                form.notes.data.strip()
-                if form.notes.data
-                else None
-            ),
-
-            created_by=current_user.id
-
+            notes=form.notes.data.strip() if form.notes.data else None,
+            created_by=current_user.id,
         )
 
-        db.session.add(
-            sale
-        )
-
+        db.session.add(sale)
         db.session.flush()
 
         # ====================================================
-        # SALE ITEMS
+        # SALE ITEMS AND BRANCH INVENTORY
         # ====================================================
 
         for line in sale_lines:
 
+            quantity = line["quantity"]
+
             if line["item_type"] == "product":
 
                 product = line["product"]
-
-                quantity = line["quantity"]
+                stock = line["stock"]
 
                 sale_item = SaleItem(
-
                     sale_id=sale.id,
-
                     item_type="product",
-
                     product_id=product.id,
-
                     service_id=None,
-
                     item_name=product.name,
-
-                    item_code=product.sku,
-
+                    item_code=line["sku"],
                     quantity=quantity,
-
                     unit_price=line["unit_price"],
-
-                    discount=Decimal("0.00"),
-
-                    tax=Decimal("0.00"),
-
-                    total=line["total"]
-
-                )
-
-                db.session.add(
-                    sale_item
-                )
-
-                # --------------------------------------------
-                # Deduct product inventory
-                # --------------------------------------------
-
-                product.quantity = (
-                    Decimal(
-                        str(
-                            product.quantity or 0
-                        )
-                    )
-                    - quantity
-                )
-
-                transaction = InventoryTransaction(
-
-                    company_id=current_user.company_id,
-
-                    product_id=product.id,
-
-                    transaction_type="Sale",
-
-                    quantity=-quantity,
-
-                    reference_type="Sale",
-
-                    reference_id=sale.id,
-
-                    notes=(
-                        f"Sale {sale.invoice_number}"
+                    unit_cost=(
+                        line["stock"].branch_purchase_price
+                        if line["stock"].branch_purchase_price is not None
+                        else None
                     ),
-
-                    created_by=current_user.id
-
+                    discount=Decimal("0.00"),
+                    tax=Decimal("0.00"),
+                    total=line["total"],
                 )
 
-                db.session.add(
-                    transaction
+                db.session.add(sale_item)
+
+                if decimal_value(stock.quantity) < quantity:
+                    raise ValueError(
+                        f"Insufficient physical stock for {product.name}."
+                    )
+
+                stock.quantity = (
+                    decimal_value(stock.quantity) - quantity
+                )
+
+                record_inventory_transaction(
+                    company_id=company_id,
+                    branch_id=branch.id,
+                    product_id=product.id,
+                    transaction_type="Sale",
+                    quantity=-quantity,
+                    reference_type="Sale",
+                    reference_id=sale.id,
+                    notes=f"Sale {sale.invoice_number}",
+                    user_id=current_user.id,
                 )
 
             else:
 
                 service = line["service"]
 
-                quantity = line["quantity"]
-
                 sale_item = SaleItem(
-
                     sale_id=sale.id,
-
                     item_type="service",
-
                     product_id=None,
-
                     service_id=service.id,
-
                     item_name=service.name,
-
                     item_code=service.service_code,
-
                     quantity=quantity,
-
                     unit_price=line["unit_price"],
-
                     discount=Decimal("0.00"),
-
                     tax=Decimal("0.00"),
-
-                    total=line["total"]
-
+                    total=line["total"],
                 )
 
-                db.session.add(
-                    sale_item
-                )
-
-                # ------------------------------------------------
-                # IMPORTANT:
-                #
-                # Services DO NOT change inventory.
-                # No InventoryTransaction is created.
-                # ------------------------------------------------
+                db.session.add(sale_item)
 
         # ====================================================
         # PAYMENTS
@@ -2018,36 +1587,21 @@ def new_sale():
         for payment_data in payments:
 
             payment = Payment(
-
-                company_id=current_user.company_id,
-
+                company_id=company_id,
+                branch_id=branch.id,
                 sale_id=sale.id,
-
                 amount=payment_data["amount"],
-
                 method=payment_data["method"],
-
                 bank_name=payment_data["bank_name"],
-
                 account_name=payment_data["account_name"],
-
                 account_number=payment_data["account_number"],
-
                 reference=payment_data["reference"],
-
-                payment_date=datetime.now(
-                    timezone.utc
-                ),
-
+                payment_date=datetime.now(timezone.utc),
                 notes=None,
-
-                created_by=current_user.id
-
+                created_by=current_user.id,
             )
 
-            db.session.add(
-                payment
-            )
+            db.session.add(payment)
 
         # ====================================================
         # COMMIT
@@ -2067,17 +1621,11 @@ def new_sale():
 
             flash(
                 f"Unable to complete sale: {error}",
-                "danger"
+                "danger",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=None,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, None, products, services, customers, settings
             )
 
         # ====================================================
@@ -2085,40 +1633,30 @@ def new_sale():
         # ====================================================
 
         process_sale_notifications(
-
             sale=sale,
-
             sale_lines=sale_lines,
-
-            user_id=current_user.id
-
+            user_id=current_user.id,
         )
 
-        # ====================================================
-        # SUCCESS
-        # ====================================================
-
         flash(
-            f"Sale {sale.invoice_number} "
-            f"completed successfully.",
-            "success"
+            f"Sale {sale.invoice_number} completed successfully.",
+            "success",
         )
 
         return redirect(
             url_for(
                 "sales.view_sale",
-                sale_id=sale.id
+                sale_id=sale.id,
             )
         )
 
-    return render_template(
-        "sales/sale_form.html",
-        form=form,
-        sale=None,
-        products=products,
-        services=services,
-        customers=customers,
-        settings=settings
+    return render_sale_form(
+        form,
+        None,
+        products,
+        services,
+        customers,
+        settings,
     )
 
 
@@ -2126,22 +1664,18 @@ def new_sale():
 # PUBLIC COMPANY PAGE
 # ============================================================
 
-@sales_bp.route(
-    "/company/<string:qr_code>"
-)
+@sales_bp.route("/company/<string:qr_code>")
 def public_company(qr_code):
 
     company = (
         Company.query
-        .filter_by(
-            qr_code=qr_code
-        )
+        .filter_by(qr_code=qr_code)
         .first_or_404()
     )
 
     return render_template(
         "sales/public_company.html",
-        company=company
+        company=company,
     )
 
 
@@ -2149,30 +1683,43 @@ def public_company(qr_code):
 # VIEW SALE
 # ============================================================
 
-@sales_bp.route(
-    "/<int:sale_id>"
-)
+@sales_bp.route("/<int:sale_id>")
 @login_required
 @company_permission_required("view_sales")
 def view_sale(sale_id):
+
+    company = get_sales_company()
+
+    if not company:
+        flash("Please select a company.", "warning")
+        return redirect(url_for("sales.sales"))
 
     sale = (
         Sale.query
         .filter_by(
             id=sale_id,
-            company_id=current_user.company_id
+            company_id=company.id,
         )
         .first_or_404()
     )
 
-    company = Company.query.get_or_404(
+    if not sale_is_accessible(sale):
+
+        flash(
+            "This sale does not belong to the selected branch.",
+            "danger",
+        )
+
+        return redirect(url_for("sales.sales"))
+
+    company_record = Company.query.get_or_404(
         sale.company_id
     )
 
     company_url = url_for(
         "sales.public_company",
-        qr_code=company.qr_code,
-        _external=True
+        qr_code=company_record.qr_code,
+        _external=True,
     )
 
     qr_image_url = (
@@ -2186,10 +1733,10 @@ def view_sale(sale_id):
     return render_template(
         "sales/view_sale.html",
         sale=sale,
-        company=company,
+        company=company_record,
         company_url=company_url,
         qr_image_url=qr_image_url,
-        settings=settings
+        settings=settings,
     )
 
 
@@ -2199,168 +1746,168 @@ def view_sale(sale_id):
 
 @sales_bp.route(
     "/<int:sale_id>/edit",
-    methods=["GET", "POST"]
+    methods=["GET", "POST"],
 )
 @login_required
 @company_permission_required("manage_sales")
 def edit_sale(sale_id):
 
+    company = get_sales_company()
+
+    if not company:
+        flash("Please select a company.", "warning")
+        return redirect(url_for("sales.sales"))
+
+    company_id = company.id
+
     sale = (
         Sale.query
         .filter_by(
             id=sale_id,
-            company_id=current_user.company_id
+            company_id=company_id,
         )
         .first_or_404()
     )
+
+    if not sale_is_manageable(sale):
+
+        flash(
+            "You can only edit a sale while viewing its own branch.",
+            "warning",
+        )
+
+        return redirect(url_for("sales.sales"))
+
+    branch = get_sales_branch()
 
     form = SaleForm()
 
     customers = (
         Customer.query
         .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
+            company_id=company_id,
+            is_active=True,
         )
-        .order_by(
-            Customer.name.asc()
-        )
+        .order_by(Customer.name.asc())
         .all()
     )
 
-    products = (
-        Product.query
-        .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
-        )
-        .order_by(
-            Product.name.asc()
-        )
-        .all()
+    products = get_branch_sale_products(
+        branch_id=branch.id,
+        company_id=company_id,
     )
 
     services = (
         Service.query
         .filter_by(
-            company_id=current_user.company_id,
-            is_active=True
+            company_id=company_id,
+            is_active=True,
         )
-        .order_by(
-            Service.name.asc()
-        )
+        .order_by(Service.name.asc())
         .all()
     )
 
+    # Include previously sold products if their assignment
+    # still exists, even if the product was subsequently made inactive.
+    # This helps the user edit historical sales safely.
+    existing_product_ids = {
+        item.product_id
+        for item in sale.items
+        if item.item_type == "product" and item.product_id
+    }
+
+    loaded_product_ids = {
+        product.id for product in products
+    }
+
+    missing_existing_ids = (
+        existing_product_ids - loaded_product_ids
+    )
+
+    for product_id in missing_existing_ids:
+
+        product = (
+            Product.query
+            .filter_by(
+                id=product_id,
+                company_id=company_id,
+            )
+            .first()
+        )
+
+        stock = get_branch_stock(
+            branch.id,
+            product_id,
+        )
+
+        if product and stock:
+
+            product.display_sku = get_branch_product_sku(stock)
+            product.display_barcode = get_branch_product_barcode(stock)
+            product.display_selling_price = get_branch_product_price(stock)
+            product.available_quantity = get_branch_available_quantity(stock)
+            product.display_quantity = decimal_value(stock.quantity)
+            product.display_minimum_stock = decimal_value(stock.minimum_stock)
+            product.branch_stock = stock
+
+            products.append(product)
+
     form.customer_id.choices = [
-        (
-            0,
-            "Walk-in Customer"
-        )
+        (0, "Walk-in Customer")
     ] + [
-        (
-            customer.id,
-            customer.name
-        )
+        (customer.id, customer.name)
         for customer in customers
     ]
 
     settings = get_sales_company_settings()
 
-    # ========================================================
-    # GET
-    # ========================================================
-
     if request.method == "GET":
 
         form.customer_id.data = (
-            sale.customer_id
-            if sale.customer_id
-            else 0
+            sale.customer_id if sale.customer_id else 0
         )
 
         form.sale_date.data = (
             sale.sale_date.date()
-            if hasattr(
-                sale.sale_date,
-                "date"
-            )
+            if hasattr(sale.sale_date, "date")
             else sale.sale_date
         )
 
         form.discount.data = sale.discount
-
         form.tax.data = sale.tax
-
         form.notes.data = sale.notes
-
-    # ========================================================
-    # POST
-    # ========================================================
 
     if form.validate_on_submit():
 
-        item_types = request.form.getlist(
-            "item_type"
-        )
-
-        item_ids = request.form.getlist(
-            "item_id"
-        )
-
-        quantities = request.form.getlist(
-            "quantity"
-        )
+        item_types = request.form.getlist("item_type")
+        item_ids = request.form.getlist("item_id")
+        quantities = request.form.getlist("quantity")
 
         if not item_types:
 
             flash(
                 "Please add at least one product or service.",
-                "warning"
+                "warning",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
         if not (
-            len(item_types)
-            == len(item_ids)
-            == len(quantities)
+            len(item_types) == len(item_ids) == len(quantities)
         ):
 
             flash(
                 "Invalid item information submitted.",
-                "danger"
+                "danger",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
-        # ====================================================
-        # ORIGINAL ITEMS
-        # ====================================================
-
-        original_items = list(
-            sale.items
-        )
-
-        # ====================================================
-        # ORIGINAL PRODUCT QUANTITIES
-        # ====================================================
+        original_items = list(sale.items)
 
         original_quantities = defaultdict(
             lambda: Decimal("0")
@@ -2368,122 +1915,71 @@ def edit_sale(sale_id):
 
         for item in original_items:
 
-            # Services have no inventory.
-            if item.item_type != "product":
+            if item.item_type != "product" or not item.product_id:
                 continue
 
-            if not item.product_id:
-                continue
-
-            original_quantities[
-                item.product_id
-            ] += Decimal(
-                str(
-                    item.quantity or 0
-                )
+            original_quantities[item.product_id] += decimal_value(
+                item.quantity
             )
 
-        # ====================================================
+        # ----------------------------------------------------
         # VALIDATE NEW ITEMS
-        # ====================================================
+        # ----------------------------------------------------
 
         sale_lines = []
-
         subtotal = Decimal("0.00")
 
-        for (
-            item_type,
-            item_id_value,
-            quantity_value
-        ) in zip(
+        requested_quantities = defaultdict(
+            lambda: Decimal("0")
+        )
+
+        for item_type, item_id_value, quantity_value in zip(
             item_types,
             item_ids,
-            quantities
+            quantities,
         ):
 
-            item_type = (
-                item_type
-                .strip()
-                .lower()
-            )
+            item_type = item_type.strip().lower()
 
-            if item_type not in {
-                "product",
-                "service"
-            }:
+            if item_type not in {"product", "service"}:
 
-                db.session.rollback()
+                flash("Invalid sale item type.", "danger")
 
-                flash(
-                    "Invalid sale item type.",
-                    "danger"
-                )
-
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
             try:
 
-                item_id = int(
-                    item_id_value
-                )
-
-                quantity = Decimal(
-                    str(quantity_value)
-                )
+                item_id = int(item_id_value)
+                quantity = Decimal(str(quantity_value))
 
             except (
                 ValueError,
                 TypeError,
-                InvalidOperation
+                InvalidOperation,
             ):
 
-                db.session.rollback()
+                flash("Invalid item or quantity.", "danger")
 
-                flash(
-                    "Invalid item or quantity.",
-                    "danger"
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-            if quantity <= 0:
-
-                db.session.rollback()
+            if not quantity.is_finite() or quantity <= 0:
 
                 flash(
                     "Item quantities must be greater than zero.",
-                    "warning"
+                    "warning",
                 )
 
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
-            # =================================================
+            # ------------------------------------------------
             # PRODUCT
-            # =================================================
+            # ------------------------------------------------
 
             if item_type == "product":
 
@@ -2491,121 +1987,110 @@ def edit_sale(sale_id):
                     Product.query
                     .filter_by(
                         id=item_id,
-                        company_id=current_user.company_id,
-                        is_active=True
+                        company_id=company_id,
+                        is_active=True,
                     )
                     .first()
                 )
 
+                # Existing inactive products can remain in the
+                # edited sale only if they belong to the same company.
+                if not product and item_id in existing_product_ids:
+
+                    product = (
+                        Product.query
+                        .filter_by(
+                            id=item_id,
+                            company_id=company_id,
+                        )
+                        .first()
+                    )
+
                 if not product:
 
-                    db.session.rollback()
+                    flash(
+                        "One of the selected products could not be found.",
+                        "danger",
+                    )
+
+                    return render_sale_form(
+                        form, sale, products, services, customers, settings
+                    )
+
+                stock = get_branch_stock(
+                    branch.id,
+                    product.id,
+                )
+
+                if not stock:
 
                     flash(
-                        "One of the selected products "
-                        "could not be found.",
-                        "danger"
+                        f"{product.name} is not assigned to this branch. "
+                        "Assign it before editing this sale.",
+                        "danger",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=sale,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, sale, products, services, customers, settings
                     )
 
-                physical_quantity = Decimal(
-                    str(
-                        product.quantity or 0
-                    )
+                physical_quantity = decimal_value(stock.quantity)
+
+                reserved_quantity = decimal_value(
+                    stock.reserved_quantity
                 )
 
-                reserved_quantity = Decimal(
-                    str(
-                        product.reserved_quantity or 0
-                    )
+                original_quantity = original_quantities.get(
+                    product.id,
+                    Decimal("0"),
                 )
 
-                original_quantity = (
-                    original_quantities.get(
-                        product.id,
-                        Decimal("0")
-                    )
-                )
-
-                available_for_edit = (
+                available_for_edit = max(
                     physical_quantity
                     + original_quantity
-                    - reserved_quantity
+                    - reserved_quantity,
+                    Decimal("0"),
                 )
 
-                if available_for_edit < 0:
+                requested_quantities[product.id] += quantity
 
-                    available_for_edit = (
-                        Decimal("0")
-                    )
-
-                if quantity > available_for_edit:
-
-                    db.session.rollback()
+                if (
+                    requested_quantities[product.id]
+                    > available_for_edit
+                ):
 
                     flash(
-                        f"Insufficient available stock for "
-                        f"{product.name}. "
+                        f"Insufficient available stock for {product.name}. "
                         f"Available for this sale: "
-                        f"{available_for_edit:,.3f} "
-                        f"{product.unit}. "
-                        f"Reserved: "
-                        f"{reserved_quantity:,.3f} "
-                        f"{product.unit}.",
-                        "warning"
+                        f"{available_for_edit:,.3f} {product.unit}.",
+                        "warning",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=sale,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, sale, products, services, customers, settings
                     )
 
-                unit_price = Decimal(
-                    str(
-                        product.selling_price or 0
-                    )
-                )
+                unit_price = get_branch_product_price(stock)
 
-                line_total = (
-                    quantity
-                    * unit_price
-                )
+                line_total = quantity * unit_price
 
                 sale_lines.append({
-
                     "item_type": "product",
-
                     "product": product,
-
+                    "stock": stock,
+                    "sku": get_branch_product_sku(stock),
+                    "barcode": get_branch_product_barcode(stock),
                     "service": None,
-
                     "quantity": quantity,
-
                     "unit_price": unit_price,
-
-                    "total": line_total
-
+                    "total": line_total,
                 })
 
                 subtotal += line_total
 
-            # =================================================
+            # ------------------------------------------------
             # SERVICE
-            # =================================================
+            # ------------------------------------------------
 
             else:
 
@@ -2613,57 +2098,35 @@ def edit_sale(sale_id):
                     Service.query
                     .filter_by(
                         id=item_id,
-                        company_id=current_user.company_id,
-                        is_active=True
+                        company_id=company_id,
+                        is_active=True,
                     )
                     .first()
                 )
 
                 if not service:
 
-                    db.session.rollback()
-
                     flash(
-                        "One of the selected services "
-                        "could not be found.",
-                        "danger"
+                        "One of the selected services could not be found.",
+                        "danger",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=sale,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, sale, products, services, customers, settings
                     )
 
-                unit_price = Decimal(
-                    str(
-                        service.price or 0
-                    )
-                )
+                unit_price = decimal_value(service.price)
 
-                line_total = (
-                    quantity
-                    * unit_price
-                )
+                line_total = quantity * unit_price
 
                 sale_lines.append({
-
                     "item_type": "service",
-
                     "product": None,
-
+                    "stock": None,
                     "service": service,
-
                     "quantity": quantity,
-
                     "unit_price": unit_price,
-
-                    "total": line_total
-
+                    "total": line_total,
                 })
 
                 subtotal += line_total
@@ -2672,552 +2135,59 @@ def edit_sale(sale_id):
         # FINANCIAL CALCULATIONS
         # ====================================================
 
-        discount = Decimal(
-            str(
-                form.discount.data or 0
-            )
-        )
-
-        tax = Decimal(
-            str(
-                form.tax.data or 0
-            )
-        )
+        discount = decimal_value(form.discount.data)
+        tax = decimal_value(form.tax.data)
 
         if discount < 0:
 
-            db.session.rollback()
+            flash("Discount cannot be negative.", "warning")
 
-            flash(
-                "Discount cannot be negative.",
-                "warning"
-            )
-
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
         if tax < 0:
 
-            db.session.rollback()
+            flash("Tax cannot be negative.", "warning")
 
-            flash(
-                "Tax cannot be negative.",
-                "warning"
-            )
-
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
         if discount > subtotal:
 
-            db.session.rollback()
-
             flash(
                 "Discount cannot be greater than the subtotal.",
-                "warning"
+                "warning",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
-        total = (
-            subtotal
-            - discount
-            + tax
-        )
+        total = subtotal - discount + tax
 
         # ====================================================
         # PAYMENTS
         # ====================================================
 
-        payments, payment_result = (
-            get_payment_data()
-        )
+        payments, payment_result = get_payment_data()
 
         if payments is None:
 
-            db.session.rollback()
+            flash(payment_result, "danger")
 
-            flash(
-                payment_result,
-                "danger"
-            )
-
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
         total_paid = payment_result
 
         # ====================================================
-        # DUPLICATE PAYMENT REFERENCES
+        # EXISTING PAYMENTS
         # ====================================================
 
-        for payment_data in payments:
-
-            reference = payment_data.get(
-                "reference"
-            )
-
-            if not reference:
-                continue
-
-            reference = reference.strip()
-
-            query = Payment.query.filter(
-
-                Payment.company_id
-                == current_user.company_id,
-
-                Payment.reference
-                == reference
-
-            )
-
-            payment_id = payment_data.get(
-                "id"
-            )
-
-            if payment_id:
-
-                query = query.filter(
-                    Payment.id != payment_id
-                )
-
-            existing_payment = (
-                query.first()
-            )
-
-            if existing_payment:
-
-                db.session.rollback()
-
-                flash(
-                    f"Payment reference "
-                    f"'{reference}' already exists.",
-                    "danger"
-                )
-
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-        # ====================================================
-        # PAYMENT TOTAL
-        # ====================================================
-
-        if total_paid > total:
-
-            db.session.rollback()
-
-            flash(
-                "Total payment cannot be greater than "
-                "the sale total.",
-                "warning"
-            )
-
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
-            )
-
-        balance = (
-            total
-            - total_paid
-        )
-
-        if total_paid <= 0:
-
-            payment_status = "Unpaid"
-
-        elif total_paid < total:
-
-            payment_status = "Partially Paid"
-
-        else:
-
-            payment_status = "Paid"
-
-        # ====================================================
-        # CUSTOMER
-        # ====================================================
-
-        customer_id = (
-            form.customer_id.data
-        )
-
-        if customer_id == 0:
-
-            customer_id = None
-
-            customer = None
-
-        else:
-
-            customer = (
-                Customer.query
-                .filter_by(
-                    id=customer_id,
-                    company_id=current_user.company_id,
-                    is_active=True
-                )
-                .first()
-            )
-
-            if not customer:
-
-                db.session.rollback()
-
-                flash(
-                    "Invalid customer selected.",
-                    "danger"
-                )
-
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-            existing_balance = (
-                customer.opening_balance
-                or Decimal("0.00")
-            )
-
-            existing_balance += sum(
-                (
-                    sale_record.balance
-                    or Decimal("0.00")
-                )
-                for sale_record in customer.sales
-                if sale_record.id != sale.id
-            )
-
-            credit_limit = (
-                customer.credit_limit
-                or Decimal("0.00")
-            )
-
-            projected_balance = (
-                existing_balance
-                + balance
-            )
-
-            if (
-                balance > 0
-                and projected_balance > credit_limit
-            ):
-
-                available_credit = (
-                    credit_limit
-                    - existing_balance
-                )
-
-                if available_credit < 0:
-
-                    available_credit = (
-                        Decimal("0.00")
-                    )
-
-                db.session.rollback()
-
-                flash(
-                    f"Credit limit exceeded for "
-                    f"{customer.name}. "
-                    f"Current outstanding balance: "
-                    f"{format_currency(existing_balance)}. "
-                    f"Available credit: "
-                    f"{format_currency(available_credit)}.",
-                    "danger"
-                )
-
-                return render_template(
-                    "sales/sale_form.html",
-                    form=form,
-                    sale=sale,
-                    products=products,
-                    services=services,
-                    customers=customers,
-                    settings=settings
-                )
-
-        # ====================================================
-        # UPDATE SALE HEADER
-        # ====================================================
-
-        sale.customer_id = customer_id
-
-        sale.sale_date = form.sale_date.data
-
-        sale.subtotal = subtotal
-
-        sale.discount = discount
-
-        sale.tax = tax
-
-        sale.total = total
-
-        sale.paid_amount = total_paid
-
-        sale.balance = balance
-
-        sale.payment_status = payment_status
-
-        sale.notes = (
-            form.notes.data.strip()
-            if form.notes.data
-            else None
-        )
-
-        # ====================================================
-        # RESTORE ORIGINAL PRODUCT STOCK
-        # ====================================================
-
-        for item in original_items:
-
-            # Services have no inventory.
-            if item.item_type != "product":
-                continue
-
-            product = item.product
-
-            if not product:
-                continue
-
-            original_quantity = Decimal(
-                str(
-                    item.quantity or 0
-                )
-            )
-
-            product.quantity = (
-                Decimal(
-                    str(
-                        product.quantity or 0
-                    )
-                )
-                + original_quantity
-            )
-
-            reversal = InventoryTransaction(
-
-                company_id=current_user.company_id,
-
-                product_id=product.id,
-
-                transaction_type="Sale Edit Reversal",
-
-                quantity=original_quantity,
-
-                reference_type="Sale",
-
-                reference_id=sale.id,
-
-                notes=(
-                    f"Reversed previous quantity "
-                    f"from edited sale "
-                    f"{sale.invoice_number}"
-                ),
-
-                created_by=current_user.id
-
-            )
-
-            db.session.add(
-                reversal
-            )
-
-        # ====================================================
-        # DELETE OLD ITEMS
-        # ====================================================
-
-        for item in original_items:
-
-            db.session.delete(
-                item
-            )
-
-        db.session.flush()
-
-        # ====================================================
-        # CREATE UPDATED ITEMS
-        # ====================================================
-
-        for line in sale_lines:
-
-            # =================================================
-            # PRODUCT
-            # =================================================
-
-            if line["item_type"] == "product":
-
-                product = line["product"]
-
-                quantity = line["quantity"]
-
-                sale_item = SaleItem(
-
-                    sale_id=sale.id,
-
-                    item_type="product",
-
-                    product_id=product.id,
-
-                    service_id=None,
-
-                    item_name=product.name,
-
-                    item_code=product.sku,
-
-                    quantity=quantity,
-
-                    unit_price=line["unit_price"],
-
-                    discount=Decimal("0.00"),
-
-                    tax=Decimal("0.00"),
-
-                    total=line["total"]
-
-                )
-
-                db.session.add(
-                    sale_item
-                )
-
-                # --------------------------------------------
-                # Deduct inventory
-                # --------------------------------------------
-
-                product.quantity = (
-                    Decimal(
-                        str(
-                            product.quantity or 0
-                        )
-                    )
-                    - quantity
-                )
-
-                transaction = InventoryTransaction(
-
-                    company_id=current_user.company_id,
-
-                    product_id=product.id,
-
-                    transaction_type="Sale Edit",
-
-                    quantity=-quantity,
-
-                    reference_type="Sale",
-
-                    reference_id=sale.id,
-
-                    notes=(
-                        f"Applied updated quantity "
-                        f"to sale {sale.invoice_number}"
-                    ),
-
-                    created_by=current_user.id
-
-                )
-
-                db.session.add(
-                    transaction
-                )
-
-            # =================================================
-            # SERVICE
-            # =================================================
-
-            else:
-
-                service = line["service"]
-
-                quantity = line["quantity"]
-
-                sale_item = SaleItem(
-
-                    sale_id=sale.id,
-
-                    item_type="service",
-
-                    product_id=None,
-
-                    service_id=service.id,
-
-                    item_name=service.name,
-
-                    item_code=service.service_code,
-
-                    quantity=quantity,
-
-                    unit_price=line["unit_price"],
-
-                    discount=Decimal("0.00"),
-
-                    tax=Decimal("0.00"),
-
-                    total=line["total"]
-
-                )
-
-                db.session.add(
-                    sale_item
-                )
-
-                # ------------------------------------------------
-                # Services do not affect inventory.
-                # ------------------------------------------------
-
-        # ====================================================
-        # UPDATE PAYMENTS
-        # ====================================================
-
-        old_payments = list(
-            sale.payments
-        )
+        old_payments = list(sale.payments)
 
         old_payment_map = {
             payment.id: payment
@@ -3228,116 +2198,394 @@ def edit_sale(sale_id):
 
         for payment_data in payments:
 
-            payment_id = (
-                payment_data.get("id")
-            )
+            payment_id = payment_data.get("id")
 
             if payment_id:
 
-                payment = (
-                    old_payment_map.get(
-                        payment_id
-                    )
-                )
+                payment = old_payment_map.get(payment_id)
 
                 if not payment:
 
-                    db.session.rollback()
-
                     flash(
                         "Invalid payment information submitted.",
-                        "danger"
+                        "danger",
                     )
 
-                    return render_template(
-                        "sales/sale_form.html",
-                        form=form,
-                        sale=sale,
-                        products=products,
-                        services=services,
-                        customers=customers,
-                        settings=settings
+                    return render_sale_form(
+                        form, sale, products, services, customers, settings
                     )
 
-                submitted_payment_ids.add(
-                    payment.id
+                submitted_payment_ids.add(payment.id)
+
+        # ====================================================
+        # DUPLICATE PAYMENT REFERENCES
+        # ====================================================
+
+        for payment_data in payments:
+
+            reference = payment_data.get("reference")
+
+            if not reference:
+                continue
+
+            query = Payment.query.filter(
+                Payment.company_id == company_id,
+                Payment.reference == reference,
+            )
+
+            payment_id = payment_data.get("id")
+
+            if payment_id:
+
+                query = query.filter(
+                    Payment.id != payment_id
                 )
 
-                payment.amount = (
-                    payment_data["amount"]
+            if query.first():
+
+                flash(
+                    f"Payment reference '{reference}' already exists.",
+                    "danger",
                 )
 
-                payment.method = (
-                    payment_data["method"]
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
-                payment.bank_name = (
-                    payment_data["bank_name"]
+        if total_paid > total:
+
+            flash(
+                "Total payment cannot be greater than the sale total.",
+                "warning",
+            )
+
+            return render_sale_form(
+                form, sale, products, services, customers, settings
+            )
+
+        balance = total - total_paid
+
+        if total_paid <= 0:
+            payment_status = "Unpaid"
+
+        elif total_paid < total:
+            payment_status = "Partially Paid"
+
+        else:
+            payment_status = "Paid"
+
+        # ====================================================
+        # CUSTOMER AND CREDIT LIMIT
+        # ====================================================
+
+        customer_id = form.customer_id.data
+
+        if customer_id == 0:
+
+            customer_id = None
+            customer = None
+
+        else:
+
+            customer = (
+                Customer.query
+                .filter_by(
+                    id=customer_id,
+                    company_id=company_id,
+                    is_active=True,
+                )
+                .first()
+            )
+
+            if not customer:
+
+                flash("Invalid customer selected.", "danger")
+
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
-                payment.account_name = (
-                    payment_data["account_name"]
+            existing_balance = decimal_value(
+                customer.opening_balance
+            )
+
+            existing_balance += sum(
+                (
+                    decimal_value(record.balance)
+                    for record in customer.sales
+                    if record.id != sale.id
+                ),
+                Decimal("0.00"),
+            )
+
+            credit_limit = decimal_value(customer.credit_limit)
+
+            projected_balance = existing_balance + balance
+
+            if balance > 0 and projected_balance > credit_limit:
+
+                available_credit = max(
+                    credit_limit - existing_balance,
+                    Decimal("0.00"),
                 )
 
-                payment.account_number = (
-                    payment_data["account_number"]
+                flash(
+                    f"Credit limit exceeded for {customer.name}. "
+                    f"Current outstanding balance: "
+                    f"{format_currency(existing_balance)}. "
+                    f"Available credit: "
+                    f"{format_currency(available_credit)}.",
+                    "danger",
                 )
 
-                payment.reference = (
-                    payment_data["reference"]
-                )
-
-            else:
-
-                payment = Payment(
-
-                    company_id=current_user.company_id,
-
-                    sale_id=sale.id,
-
-                    amount=payment_data["amount"],
-
-                    method=payment_data["method"],
-
-                    bank_name=payment_data["bank_name"],
-
-                    account_name=payment_data["account_name"],
-
-                    account_number=payment_data["account_number"],
-
-                    reference=payment_data["reference"],
-
-                    payment_date=datetime.now(
-                        timezone.utc
-                    ),
-
-                    notes=None,
-
-                    created_by=current_user.id
-
-                )
-
-                db.session.add(
-                    payment
+                return render_sale_form(
+                    form, sale, products, services, customers, settings
                 )
 
         # ====================================================
-        # DELETE REMOVED PAYMENTS
+        # UPDATE SALE HEADER
         # ====================================================
 
-        for payment in old_payments:
+        sale.customer_id = customer_id
+        sale.sale_date = form.sale_date.data
+        sale.subtotal = subtotal
+        sale.discount = discount
+        sale.tax = tax
+        sale.total = total
+        sale.paid_amount = total_paid
+        sale.balance = balance
+        sale.payment_status = payment_status
 
-            if payment.id not in submitted_payment_ids:
-
-                db.session.delete(
-                    payment
-                )
+        sale.notes = (
+            form.notes.data.strip()
+            if form.notes.data
+            else None
+        )
 
         # ====================================================
-        # COMMIT
+        # RESTORE ORIGINAL BRANCH STOCK
         # ====================================================
 
         try:
+
+            original_stocks = {}
+
+            for item in original_items:
+
+                if (
+                    item.item_type != "product"
+                    or not item.product_id
+                ):
+                    continue
+
+                stock = get_branch_stock(
+                    sale.branch_id,
+                    item.product_id,
+                )
+
+                if not stock:
+
+                    raise ValueError(
+                        f"Branch assignment for product "
+                        f"'{item.item_name}' is missing. "
+                        "Restore the assignment before editing this sale."
+                    )
+
+                original_stocks[item.product_id] = stock
+
+            for item in original_items:
+
+                if (
+                    item.item_type != "product"
+                    or not item.product_id
+                ):
+                    continue
+
+                product = item.product
+
+                if not product:
+                    continue
+
+                original_quantity = decimal_value(item.quantity)
+
+                stock = original_stocks[product.id]
+
+                stock.quantity = (
+                    decimal_value(stock.quantity)
+                    + original_quantity
+                )
+
+                record_inventory_transaction(
+                    company_id=company_id,
+                    branch_id=sale.branch_id,
+                    product_id=product.id,
+                    transaction_type="Sale Edit Reversal",
+                    quantity=original_quantity,
+                    reference_type="Sale",
+                    reference_id=sale.id,
+                    notes=(
+                        f"Reversed previous quantity from edited sale "
+                        f"{sale.invoice_number}"
+                    ),
+                    user_id=current_user.id,
+                )
+
+            # ------------------------------------------------
+            # DELETE OLD SALE ITEMS
+            # ------------------------------------------------
+
+            for item in original_items:
+                db.session.delete(item)
+
+            db.session.flush()
+
+            # ------------------------------------------------
+            # CREATE UPDATED SALE ITEMS
+            # ------------------------------------------------
+
+            for line in sale_lines:
+
+                quantity = line["quantity"]
+
+                if line["item_type"] == "product":
+
+                    product = line["product"]
+
+                    stock = get_branch_stock(
+                        sale.branch_id,
+                        product.id,
+                    )
+
+                    if not stock:
+
+                        raise ValueError(
+                            f"Branch stock record is missing for {product.name}."
+                        )
+
+                    # The original stock has already been restored.
+                    # Recheck available stock before deducting.
+                    if (
+                        get_branch_available_quantity(stock)
+                        < quantity
+                    ):
+
+                        raise ValueError(
+                            f"Insufficient available stock for {product.name}."
+                        )
+
+                    sale_item = SaleItem(
+                        sale_id=sale.id,
+                        item_type="product",
+                        product_id=product.id,
+                        service_id=None,
+                        item_name=product.name,
+                        item_code=line["sku"],
+                        quantity=quantity,
+                        unit_price=line["unit_price"],
+
+                        # Preserve branch-specific historical cost.
+                        unit_cost=(
+                            stock.branch_purchase_price
+                            if stock.branch_purchase_price is not None
+                            else None
+                        ),
+
+                        discount=Decimal("0.00"),
+                        tax=Decimal("0.00"),
+                        total=line["total"],
+                    )
+                    db.session.add(sale_item)
+
+                    stock.quantity = (
+                        decimal_value(stock.quantity) - quantity
+                    )
+
+                    record_inventory_transaction(
+                        company_id=company_id,
+                        branch_id=sale.branch_id,
+                        product_id=product.id,
+                        transaction_type="Sale Edit",
+                        quantity=-quantity,
+                        reference_type="Sale",
+                        reference_id=sale.id,
+                        notes=(
+                            f"Applied updated quantity to sale "
+                            f"{sale.invoice_number}"
+                        ),
+                        user_id=current_user.id,
+                    )
+
+                else:
+
+                    service = line["service"]
+
+                    sale_item = SaleItem(
+                        sale_id=sale.id,
+                        item_type="service",
+                        product_id=None,
+                        service_id=service.id,
+                        item_name=service.name,
+                        item_code=service.service_code,
+                        quantity=quantity,
+                        unit_price=line["unit_price"],
+                        discount=Decimal("0.00"),
+                        tax=Decimal("0.00"),
+                        total=line["total"],
+                    )
+
+                    db.session.add(sale_item)
+
+            # ====================================================
+            # UPDATE AND CREATE PAYMENTS
+            # ====================================================
+
+            for payment_data in payments:
+
+                payment_id = payment_data.get("id")
+
+                if payment_id:
+
+                    payment = old_payment_map[payment_id]
+
+                    payment.branch_id = sale.branch_id
+                    payment.amount = payment_data["amount"]
+                    payment.method = payment_data["method"]
+                    payment.bank_name = payment_data["bank_name"]
+                    payment.account_name = payment_data["account_name"]
+                    payment.account_number = payment_data["account_number"]
+                    payment.reference = payment_data["reference"]
+
+                else:
+
+                    payment = Payment(
+                        company_id=company_id,
+                        branch_id=sale.branch_id,
+                        sale_id=sale.id,
+                        amount=payment_data["amount"],
+                        method=payment_data["method"],
+                        bank_name=payment_data["bank_name"],
+                        account_name=payment_data["account_name"],
+                        account_number=payment_data["account_number"],
+                        reference=payment_data["reference"],
+                        payment_date=datetime.now(timezone.utc),
+                        notes=None,
+                        created_by=current_user.id,
+                    )
+
+                    db.session.add(payment)
+
+            # ====================================================
+            # DELETE REMOVED PAYMENTS
+            # ====================================================
+
+            for payment in old_payments:
+
+                if payment.id not in submitted_payment_ids:
+                    db.session.delete(payment)
+
+            # ====================================================
+            # COMMIT
+            # ====================================================
 
             db.session.commit()
 
@@ -3351,17 +2599,11 @@ def edit_sale(sale_id):
 
             flash(
                 f"Unable to update sale: {error}",
-                "danger"
+                "danger",
             )
 
-            return render_template(
-                "sales/sale_form.html",
-                form=form,
-                sale=sale,
-                products=products,
-                services=services,
-                customers=customers,
-                settings=settings
+            return render_sale_form(
+                form, sale, products, services, customers, settings
             )
 
         # ====================================================
@@ -3369,44 +2611,30 @@ def edit_sale(sale_id):
         # ====================================================
 
         process_sale_update_notifications(
-
             sale=sale,
-
             sale_lines=sale_lines,
-
-            user_id=current_user.id
-
+            user_id=current_user.id,
         )
 
-        # ====================================================
-        # SUCCESS
-        # ====================================================
-
         flash(
-            f"Sale {sale.invoice_number} "
-            f"updated successfully.",
-            "success"
+            f"Sale {sale.invoice_number} updated successfully.",
+            "success",
         )
 
         return redirect(
             url_for(
                 "sales.view_sale",
-                sale_id=sale.id
+                sale_id=sale.id,
             )
         )
 
-    # ========================================================
-    # RETURN FORM
-    # ========================================================
-
-    return render_template(
-        "sales/sale_form.html",
-        form=form,
-        sale=sale,
-        products=products,
-        services=services,
-        customers=customers,
-        settings=settings
+    return render_sale_form(
+        form,
+        sale,
+        products,
+        services,
+        customers,
+        settings,
     )
 
 
@@ -3416,31 +2644,79 @@ def edit_sale(sale_id):
 
 @sales_bp.route(
     "/<int:sale_id>/delete",
-    methods=["POST"]
+    methods=["POST"],
 )
 @login_required
 @company_permission_required("manage_sales")
 def delete_sale(sale_id):
 
+    company = get_sales_company()
+
+    if not company:
+        flash("Please select a company.", "warning")
+        return redirect(url_for("sales.sales"))
+
+    company_id = company.id
+
     sale = (
         Sale.query
         .filter_by(
             id=sale_id,
-            company_id=current_user.company_id
+            company_id=company_id,
         )
         .first_or_404()
     )
 
+    if not sale_is_manageable(sale):
+
+        flash(
+            "You can only delete a sale while viewing its own branch.",
+            "warning",
+        )
+
+        return redirect(url_for("sales.sales"))
+
     try:
 
-        # ====================================================
-        # RESTORE PRODUCT STOCK ONLY
-        # ====================================================
+        # ----------------------------------------------------
+        # VERIFY ALL ORIGINAL ASSIGNMENTS BEFORE RESTORING
+        # ----------------------------------------------------
+
+        original_stocks = {}
 
         for item in sale.items:
 
-            # Services have no inventory.
-            if item.item_type != "product":
+            if (
+                item.item_type != "product"
+                or not item.product_id
+            ):
+                continue
+
+            stock = get_branch_stock(
+                sale.branch_id,
+                item.product_id,
+            )
+
+            if not stock:
+
+                raise ValueError(
+                    f"Branch assignment for product "
+                    f"'{item.item_name}' is missing. "
+                    "Restore the assignment before deleting this sale."
+                )
+
+            original_stocks[item.product_id] = stock
+
+        # ----------------------------------------------------
+        # RESTORE PRODUCT STOCK TO THE ORIGINAL BRANCH
+        # ----------------------------------------------------
+
+        for item in sale.items:
+
+            if (
+                item.item_type != "product"
+                or not item.product_id
+            ):
                 continue
 
             product = item.product
@@ -3448,66 +2724,37 @@ def delete_sale(sale_id):
             if not product:
                 continue
 
-            quantity = Decimal(
-                str(
-                    item.quantity or 0
-                )
+            quantity = decimal_value(item.quantity)
+
+            stock = original_stocks[product.id]
+
+            stock.quantity = (
+                decimal_value(stock.quantity) + quantity
             )
 
-            product.quantity = (
-                Decimal(
-                    str(
-                        product.quantity or 0
-                    )
-                )
-                + quantity
-            )
-
-            reversal = InventoryTransaction(
-
-                company_id=current_user.company_id,
-
+            record_inventory_transaction(
+                company_id=company_id,
+                branch_id=sale.branch_id,
                 product_id=product.id,
-
                 transaction_type="Sale Reversal",
-
                 quantity=quantity,
-
                 reference_type="Sale Deletion",
-
                 reference_id=sale.id,
-
                 notes=(
                     f"Stock restored after deleting "
                     f"{sale.invoice_number}"
                 ),
-
-                created_by=current_user.id
-
+                user_id=current_user.id,
             )
 
-            db.session.add(
-                reversal
-            )
+        invoice_number = sale.invoice_number
 
-        invoice_number = (
-            sale.invoice_number
-        )
-
-        # ====================================================
-        # DELETE SALE
-        # ====================================================
-
-        db.session.delete(
-            sale
-        )
-
+        db.session.delete(sale)
         db.session.commit()
 
         flash(
-            f"Sale {invoice_number} deleted "
-            ,
-            "success"
+            f"Sale {invoice_number} deleted successfully.",
+            "success",
         )
 
     except Exception as error:
@@ -3516,16 +2763,14 @@ def delete_sale(sale_id):
 
         current_app.logger.exception(
             "Unable to delete sale %s.",
-            sale_id
+            sale_id,
         )
 
         flash(
             f"Unable to delete sale: {error}",
-            "danger"
+            "danger",
         )
 
     return redirect(
-        url_for(
-            "sales.sales"
-        )
+        url_for("sales.sales")
     )
