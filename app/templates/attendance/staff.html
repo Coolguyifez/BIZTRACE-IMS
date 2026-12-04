@@ -1,0 +1,271 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance Staff{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Staff Attendance</h1>
+            <p class="page-subtitle">
+                Enrol company staff and manage their attendance access.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-lg-4">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <h5 class="fw-semibold mb-1">
+                        <i class="bi bi-person-plus me-2"></i>
+                        Enrol Staff
+                    </h5>
+
+                    <p class="text-muted small mb-4">
+                        Create an attendance profile for an active company member.
+                    </p>
+
+                    {% if available_staff %}
+
+                        <form method="POST">
+
+                            {% if csrf_token is defined %}
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            {% endif %}
+
+                            <div class="mb-3">
+
+                                <label class="form-label">
+                                    Staff Member
+                                </label>
+
+                                <select name="user_id"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">Select staff member</option>
+
+                                    {% for user in available_staff %}
+
+                                        <option value="{{ user.id }}">
+                                            {{ user.username or user.email }}
+                                            {% if user.email %}
+                                                ({{ user.email }})
+                                            {% endif %}
+                                        </option>
+
+                                    {% endfor %}
+
+                                </select>
+
+                            </div>
+
+                            <div class="mb-4">
+
+                                <label class="form-label">
+                                    Employee Number
+                                </label>
+
+                                <input type="text"
+                                       name="employee_number"
+                                       class="form-control"
+                                       placeholder="e.g. EMP-001">
+
+                            </div>
+
+                            <button type="submit"
+                                    class="btn btn-primary w-100">
+                                <i class="bi bi-person-check me-1"></i>
+                                Enrol Staff
+                            </button>
+
+                        </form>
+
+                    {% else %}
+
+                        <div class="text-center py-4">
+
+                            <i class="bi bi-people fs-1 text-muted"></i>
+
+                            <p class="text-muted mt-2 mb-0">
+                                All active company members have already
+                                been enrolled.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-lg-8">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-0">
+
+                    <div class="p-4">
+
+                        <h5 class="fw-semibold mb-1">
+                            Enrolled Staff
+                        </h5>
+
+                        <p class="text-muted small mb-0">
+                            Manage staff attendance access.
+                        </p>
+
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="table align-middle mb-0">
+
+                            <thead class="table">
+
+                                <tr>
+                                    <th class="ps-4">Staff Member</th>
+                                    <th>Employee Number</th>
+                                    <th>Biometric</th>
+                                    <th>Status</th>
+                                    <th class="text-end pe-4">Action</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {% for profile in profiles %}
+
+                                    <tr>
+
+                                        <td class="ps-4">
+
+                                            <div class="fw-semibold text-dark">
+                                                {{ profile.user.username or profile.user.email }}
+                                            </div>
+
+                                            <div class="small text-muted">
+                                                {{ profile.user.email }}
+                                            </div>
+
+                                        </td>
+
+                                        <td class="text-primary">
+                                            {{ profile.employee_number or "—" }}
+                                        </td>
+
+                                        <td>
+
+                                            {% if profile.biometric_enrolled %}
+                                                <span class="badge bg-success">
+                                                    Enrolled
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">
+                                                    Not Enrolled
+                                                </span>
+                                            {% endif %}
+
+                                        </td>
+
+                                        <td>
+
+                                            {% if profile.is_enabled %}
+                                                <span class="badge bg-success">
+                                                    Active
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">
+                                                    Disabled
+                                                </span>
+                                            {% endif %}
+
+                                        </td>
+
+                                        <td class="text-end pe-4">
+
+                                            <form method="POST"
+                                                  action="{{ url_for('attendance.toggle_staff_profile', profile_id=profile.id) }}"
+                                                  class="d-inline">
+
+                                                {% if csrf_token is defined %}
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                {% endif %}
+
+                                                {% if profile.is_enabled %}
+
+                                                    <button type="submit"
+                                                            class="btn btn-sm btn-outline-danger">
+                                                        Disable
+                                                    </button>
+
+                                                {% else %}
+
+                                                    <button type="submit"
+                                                            class="btn btn-sm btn-outline-success">
+                                                        Enable
+                                                    </button>
+
+                                                {% endif %}
+
+                                            </form>
+
+                                        </td>
+
+                                    </tr>
+
+                                {% else %}
+
+                                    <tr>
+                                        <td colspan="5"
+                                            class="text-center py-5">
+
+                                            <i class="bi bi-people fs-1 text-muted"></i>
+
+                                            <p class="text-muted mt-2 mb-0">
+                                                No attendance profiles have been created.
+                                            </p>
+
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

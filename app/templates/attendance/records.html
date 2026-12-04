@@ -1,0 +1,377 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance Records{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Attendance Records</h1>
+            <p class="page-subtitle">
+                Review and filter staff attendance records.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <form method="GET">
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-3">
+
+                        <label class="form-label">
+                            Staff Member
+                        </label>
+
+                        <select name="user_id"
+                                class="form-select">
+
+                            <option value="">All Staff</option>
+
+                            {% for user in staff_members %}
+
+                                <option value="{{ user.id }}"
+                                    {% if selected_user == user.id %}selected{% endif %}>
+
+                                    {{ user.username or user.email }}
+
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-md-3">
+
+                        <label class="form-label">
+                            Branch
+                        </label>
+
+                        <select name="branch_id"
+                                class="form-select">
+
+                            <option value="">All Branches</option>
+
+                            {% for branch in branches %}
+
+                                <option value="{{ branch.id }}"
+                                    {% if selected_branch == branch.id %}selected{% endif %}>
+
+                                    {{ branch.name }}
+
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            Start Date
+                        </label>
+
+                        <input type="date"
+                               name="start_date"
+                               class="form-control"
+                               value="{{ start_date or '' }}">
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <label class="form-label">
+                            End Date
+                        </label>
+
+                        <input type="date"
+                               name="end_date"
+                               class="form-control"
+                               value="{{ end_date or '' }}">
+
+                    </div>
+
+                    <div class="col-md-2 d-flex gap-2">
+
+                        <button type="submit"
+                                class="btn btn-light border rounded">
+                            <i class="bi bi-funnel me-1"></i>
+                            Filter
+                        </button>
+
+                        <a href="{{ url_for('attendance.records') }}"
+                           class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                            Reset
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Total Records
+                    </div>
+
+                    <div class="fs-3 fw-semibold">
+                        {{ records|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Completed Attendance
+                    </div>
+
+                    <div class="fs-3 fw-semibold text-success">
+                        {{ records|selectattr('clock_out_at')|list|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Incomplete Attendance
+                    </div>
+
+                    <div class="fs-3 fw-semibold text-warning">
+                        {{ records|rejectattr('clock_out_at')|list|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-0">
+
+            <div class="p-4">
+
+                <h5 class="fw-semibold mb-1">
+                    Attendance Register
+                </h5>
+
+                <p class="text-muted small mb-0">
+                    Attendance records for the selected filters.
+                </p>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mb-0">
+
+                    <thead class="table">
+
+                        <tr>
+                            <th class="ps-4">Date</th>
+                            <th>Staff</th>
+                            <th>Branch</th>
+                            <th>Clock In</th>
+                            <th>Clock Out</th>
+                            <th>Working Time</th>
+                            <th>Verification</th>
+                            <th>Status</th>
+                            <th>Absence Reason / Notes</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for record in records %}
+
+                            <tr>
+
+                                <td class="ps-4 text-dark">
+                                    {{ record.attendance_date.strftime('%d/%m/%Y') }}
+                                </td>
+
+                                <td>
+
+                                    <div class="fw-semibold text-dark">
+                                        {{ record.user.username or record.user.email }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        {{ record.user.email }}
+                                    </div>
+
+                                </td>
+
+                                <td class="text-dark">
+                                    {{ record.branch.name if record.branch else "—" }}
+                                </td>
+
+                                <td class="text-success">
+                                    {{ record.clock_in_at.strftime('%I:%M %p') if record.clock_in_at else "—" }}
+                                </td>
+
+                                <td class="text-danger">
+                                    {{ record.clock_out_at.strftime('%I:%M %p') if record.clock_out_at else "—" }}
+                                </td>
+
+                                <td class="text-primary">
+
+                                    {% if record.total_minutes is not none %}
+
+                                        {{ record.total_minutes // 60 }}h
+                                        {{ record.total_minutes % 60 }}m
+
+                                    {% else %}
+
+                                        —
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td class="text-secondary">
+                                    {{ (record.verification_method or "—")|replace('_', ' ')|title }}
+                                </td>
+
+                                <td>
+
+                                    {% if record.status == "present" %}
+
+                                        <span class="badge bg-success">
+                                            Present
+                                        </span>
+
+                                    {% elif record.status == "late" %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Late
+                                        </span>
+
+                                    {% elif record.status == "absent" %}
+
+                                        <span class="badge bg-danger">
+                                            Absent
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-secondary">
+                                            {{ record.status|title }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                            <!-- Absence Reason / Notes -->
+                                <td style="min-width: 220px; max-width: 320px;">
+
+                                    {% if record.status == "absent" %}
+
+                                        {% if record.absence_reason %}
+                                            <span class="text-danger">
+                                                {{ record.absence_reason }}
+                                            </span>
+                                        {% else %}
+                                            <span class="text-muted">
+                                                No absence reason provided
+                                            </span>
+                                        {% endif %}
+
+                                    {% elif record.status == "incomplete" %}
+
+                                        <span class="text-warning">
+                                            Clock-out not recorded
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="text-muted">—</span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+
+                                <td colspan="8"
+                                    class="text-center py-5">
+
+                                    <i class="bi bi-calendar-x fs-1 text-muted"></i>
+
+                                    <p class="text-muted mt-2 mb-0">
+                                        No attendance records found.
+                                    </p>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

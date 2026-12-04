@@ -1,0 +1,287 @@
+
+{% extends "base.html" %}
+
+{% block title %}Pending Absence Confirmation{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Pending Absence Confirmation</h1>
+            <p class="page-subtitle">
+                Review employees who have not clocked in after their scheduled shift cutoff.
+                Confirm an absence only after verifying the employee's attendance.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+    </div>
+
+    <div class="alert alert-info border-0 shadow-sm mb-4">
+        <div class="d-flex align-items-start gap-2">
+            <i class="bi bi-info-circle-fill mt-1"></i>
+            <div>
+                <strong>Important:</strong>
+                Employees listed here have not yet been marked absent.
+                The system only identifies possible absences. An authorized attendance
+                officer must review and confirm each absence.
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small">Pending Confirmation</div>
+                    <div class="fs-3 fw-semibold">{{ candidates|length }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small">Attendance Date</div>
+                    <div class="fs-5 fw-semibold">
+                        {{ today.strftime('%d/%m/%Y') }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small">Current View</div>
+                    <div class="fs-5 fw-semibold">
+                        {{ current_branch.name if current_branch else "Company-wide" }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-0">
+
+            <div class="p-4">
+                <h5 class="fw-semibold mb-1">Employees Awaiting Review</h5>
+                <p class="text-muted small mb-0">
+                    Employees whose assigned shift cutoff has passed without a clock-in record.
+                </p>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Staff Member</th>
+                            <th>Branch</th>
+                            <th>Shift</th>
+                            <th>Scheduled Time</th>
+                            <th>Cutoff Passed</th>
+                            <th>Status</th>
+                            <th class="text-end pe-4">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for candidate in candidates %}
+
+                        <tr>
+
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">
+                                    {{ candidate.employee.username
+                                       or candidate.employee.email
+                                       or "Employee" }}
+                                </div>
+                                <div class="small text-muted">
+                                    {{ candidate.employee.email or "" }}
+                                </div>
+                            </td>
+
+                            <td>
+                                {% if candidate.branch %}
+                                    {{ candidate.branch.name }}
+                                {% else %}
+                                    <span class="text-muted">Not assigned</span>
+                                {% endif %}
+                            </td>
+
+                            <td>{{ candidate.shift.name }}</td>
+
+                            <td>
+                                <div>
+                                    {{ candidate.shift.start_time.strftime('%I:%M %p') }}
+                                    –
+                                    {{ candidate.shift.end_time.strftime('%I:%M %p') }}
+                                </div>
+                                <div class="small text-muted">
+                                    Grace period:
+                                    {{ candidate.shift.grace_minutes }} minutes
+                                </div>
+                            </td>
+
+                            <td>
+                                {{ candidate.cutoff.strftime('%I:%M %p') }}
+                            </td>
+
+                            <td>
+                                <span class="badge bg-warning text-dark">
+                                    Pending Review
+                                </span>
+                            </td>
+
+                            <td class="text-end pe-4">
+
+                                {% if candidate.can_confirm %}
+
+                                    <details class="text-start">
+
+                                        <summary class="btn btn-sm btn-outline-danger rounded-pill">
+                                            <i class="bi bi-check-circle me-1"></i>
+                                            Review
+                                        </summary>
+
+                                        <div class="card border shadow-sm mt-2 p-3"
+                                            style="min-width: 280px;">
+
+                                            <form method="POST"
+                                                action="{{ url_for(
+                                                    'attendance.confirm_absence',
+                                                    assignment_id=candidate.assignment_id
+                                                ) }}">
+
+                                                <input type="hidden"
+                                                    name="csrf_token"
+                                                    value="{{ csrf_token() }}">
+
+                                                <div class="fw-semibold mb-2">
+                                                    Confirm Employee Absence
+                                                </div>
+
+                                                <div class="alert alert-warning small">
+                                                    Mark
+                                                    <strong>
+                                                        {{ candidate.employee.username
+                                                        or candidate.employee.email }}
+                                                    </strong>
+                                                    as absent for
+                                                    {{ today.strftime('%d/%m/%Y') }}?
+                                                </div>
+
+                                                <div class="mb-3">
+                                                    <label class="form-label small">
+                                                        Employee
+                                                    </label>
+
+                                                    <input type="text"
+                                                        class="form-control form-control-sm"
+                                                        value="{{ candidate.employee.username or candidate.employee.email }}"
+                                                        readonly>
+                                                </div>
+
+                                                <div class="mb-3">
+                                                    <label class="form-label small">
+                                                        Shift
+                                                    </label>
+
+                                                    <input type="text"
+                                                        class="form-control form-control-sm"
+                                                        value="{{ candidate.shift.name }}"
+                                                        readonly>
+                                                </div>
+
+                                                <div class="mb-3">
+                                                    <label class="form-label small">
+                                                        Reason / Verification Notes
+                                                        <span class="text-danger">*</span>
+                                                    </label>
+
+                                                    <textarea name="absence_reason"
+                                                            class="form-control form-control-sm"
+                                                            rows="3"
+                                                            placeholder="Explain how you verified the absence..."
+                                                            required></textarea>
+                                                </div>
+
+                                                <div class="d-flex gap-2">
+
+                                                    <button type="submit"
+                                                            class="btn btn-danger btn-sm">
+                                                        Confirm Absence
+                                                    </button>
+
+                                                    <button type="button"
+                                                            class="btn btn-light border btn-sm"
+                                                            onclick="this.closest('details').open = false">
+                                                        Cancel
+                                                    </button>
+
+                                                </div>
+
+                                            </form>
+
+                                        </div>
+
+                                    </details>
+
+                                {% else %}
+
+                                    <span class="text-muted small">
+                                        Branch unavailable
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="bi bi-calendar-check fs-1 text-success"></i>
+
+                                <p class="fw-semibold mt-2 mb-1">
+                                    No Pending Absences
+                                </p>
+
+                                <p class="text-muted small mb-0">
+                                    There are no employees awaiting absence confirmation
+                                    for this attendance date.
+                                </p>
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

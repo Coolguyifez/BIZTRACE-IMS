@@ -1,0 +1,251 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance Settings{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Attendance Settings</h1>
+            <p class="page-subtitle">
+                Configure staff attendance and verification requirements.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+    </div>
+
+    <form method="POST">
+
+        {% if csrf_token is defined %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% endif %}
+
+        <div class="row g-4">
+
+            <div class="col-lg-8">
+
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-4">
+
+                        <h5 class="fw-semibold mb-1">
+                            <i class="bi bi-sliders me-2"></i>
+                            General Settings
+                        </h5>
+
+                        <p class="text-muted small mb-4">
+                            Control whether attendance is available to company staff.
+                        </p>
+
+                        <div class="form-check form-switch mb-4">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="is_enabled"
+                                   name="is_enabled"
+                                   {% if settings.is_enabled %}checked{% endif %}>
+
+                            <label class="form-check-label fw-semibold"
+                                   for="is_enabled">
+                                Enable Attendance
+                            </label>
+
+                            <div class="small text-muted">
+                                Allow enabled staff to clock in and clock out.
+                            </div>
+                        </div>
+
+                        <div class="form-check form-switch mb-4">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="allow_cross_branch_clocking"
+                                   name="allow_cross_branch_clocking"
+                                   {% if settings.allow_cross_branch_clocking %}checked{% endif %}>
+
+                            <label class="form-check-label fw-semibold"
+                                   for="allow_cross_branch_clocking">
+                                Allow Cross-Branch Clocking
+                            </label>
+
+                            <div class="small text-muted">
+                                Allow staff to record attendance at any active branch
+                                belonging to this company.
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-4">
+
+                        <h5 class="fw-semibold mb-1">
+                            <i class="bi bi-shield-lock me-2"></i>
+                            Biometric Verification
+                        </h5>
+
+                        <p class="text-muted small mb-4">
+                            Configure the biometric methods that may be used
+                            for attendance verification.
+                        </p>
+
+                        <div class="form-check form-switch mb-4">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="allow_fingerprint_verification"
+                                   name="allow_fingerprint_verification"
+                                   {% if settings.allow_fingerprint_verification %}checked{% endif %}>
+
+                            <label class="form-check-label fw-semibold"
+                                   for="allow_fingerprint_verification">
+                                Fingerprint / Passkey Verification
+                            </label>
+
+                            <div class="small text-muted">
+                                Allow supported device authenticators through WebAuthn.
+                            </div>
+                        </div>
+
+                        <div class="form-check form-switch mb-4">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="allow_face_verification"
+                                   name="allow_face_verification"
+                                   {% if settings.allow_face_verification %}checked{% endif %}>
+
+                            <label class="form-check-label fw-semibold"
+                                   for="allow_face_verification">
+                                Face Verification
+                            </label>
+
+                            <div class="small text-muted">
+                                Allow face verification when a compatible
+                                verification service is integrated.
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <div class="form-check form-switch">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="require_biometric"
+                                   name="require_biometric"
+                                   {% if settings.require_biometric %}checked{% endif %}>
+
+                            <label class="form-check-label fw-semibold"
+                                   for="require_biometric">
+                                Require Biometric Verification
+                            </label>
+
+                            <div class="small text-muted">
+                                Require biometric verification before clocking in or out.
+                                Enable this only after verification has been implemented.
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+
+                    <a href="{{ url_for('attendance.dashboard') }}"
+                       class="btn btn-light">
+                        Cancel
+                    </a>
+
+                    <button type="submit"
+                            class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        Save Settings
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="col-lg-4">
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+
+                        <h6 class="fw-semibold mb-3">
+                            Configuration Summary
+                        </h6>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <span class="text-muted small">Attendance</span>
+
+                            {% if settings.is_enabled %}
+                                <span class="badge bg-success">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Disabled</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <span class="text-muted small">Cross-Branch</span>
+
+                            {% if settings.allow_cross_branch_clocking %}
+                                <span class="badge bg-success">Allowed</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Restricted</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <span class="text-muted small">Fingerprint</span>
+
+                            {% if settings.allow_fingerprint_verification %}
+                                <span class="badge bg-success">Allowed</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Disabled</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <span class="text-muted small">Face Verification</span>
+
+                            {% if settings.allow_face_verification %}
+                                <span class="badge bg-success">Allowed</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Disabled</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted small">Biometric Required</span>
+
+                            {% if settings.require_biometric %}
+                                <span class="badge bg-warning text-dark">Required</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Optional</span>
+                            {% endif %}
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="alert alert-info mt-4">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Biometric settings configure availability only.
+                    Actual fingerprint and face verification require
+                    their respective integrations.
+                </div>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

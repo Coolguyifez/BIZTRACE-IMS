@@ -1,0 +1,146 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Attendance Shift{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Edit Shift</h1>
+            <p class="page-subtitle">
+                Update working hours, working days and grace period.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.shifts') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Shifts
+        </a>
+
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <form method="POST">
+
+                        {% if csrf_token is defined %}
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label">Shift Name</label>
+
+                            <input type="text"
+                                   name="name"
+                                   class="form-control"
+                                   value="{{ shift.name }}"
+                                   maxlength="100"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Start Time</label>
+
+                            <input type="time"
+                                   name="start_time"
+                                   class="form-control"
+                                   value="{{ shift.start_time.strftime('%H:%M') }}"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">End Time</label>
+
+                            <input type="time"
+                                   name="end_time"
+                                   class="form-control"
+                                   value="{{ shift.end_time.strftime('%H:%M') }}"
+                                   required>
+
+                            <div class="form-text text-muted">
+                                An end time earlier than the start time
+                                represents an overnight shift.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Working Days</label>
+
+                            <div class="border rounded-3 p-3">
+                                <div class="row g-2">
+
+                                    {% for day_number, day_name in weekdays.items() %}
+                                        <div class="col-6">
+
+                                            <div class="form-check">
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       name="working_days"
+                                                       value="{{ day_number }}"
+                                                       id="working_day_{{ day_number }}"
+                                                       {% if day_number in (shift.working_days or []) %}checked{% endif %}>
+
+                                                <label class="form-check-label"
+                                                       for="working_day_{{ day_number }}">
+                                                    {{ day_name }}
+                                                </label>
+                                            </div>
+
+                                        </div>
+                                    {% endfor %}
+
+                                </div>
+                            </div>
+
+                            <div class="form-text text-muted">
+                                Select at least one working day.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                Grace Period (Minutes)
+                            </label>
+
+                            <input type="number"
+                                   name="grace_minutes"
+                                   class="form-control"
+                                   min="0"
+                                   value="{{ shift.grace_minutes }}"
+                                   required>
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary">
+                            <i class="bi bi-check-circle me-1"></i>
+                            Save Changes
+                        </button>
+
+                        <a href="{{ url_for('attendance.shifts') }}"
+                           class="btn btn-light border">
+                            Cancel
+                        </a>
+
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

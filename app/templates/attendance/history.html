@@ -1,0 +1,394 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Attendance History
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">
+                ATTENDANCE MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                My Attendance History
+            </h1>
+
+            <p class="page-subtitle">
+                Review your previous attendance records and working hours.
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a
+                href="{{ url_for('attendance.dashboard') }}"
+                class="btn btn-light border rounded-pill"
+            >
+                <i class="bi bi-arrow-left me-2"></i>
+                My Attendance
+            </a>
+
+        </div>
+
+    </div>
+
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-transparent border-0 pt-4 px-4">
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+                <div>
+                    <h5 class="fw-semibold mb-1">
+                        Attendance Records
+                    </h5>
+
+                    <p class="text-muted small mb-0">
+                        Review your records and request corrections where necessary.
+                    </p>
+                </div>
+
+                <span class="badge text-bg-light border">
+                    {{ records|length }}
+                    Record{{ 's' if records|length != 1 else '' }}
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mb-0">
+
+                    <thead>
+
+                        <tr>
+
+                            <th class="ps-4">Date</th>
+                            <th>Branch</th>
+                            <th>Clock In</th>
+                            <th>Clock Out</th>
+                            <th>Working Time</th>
+                            <th>Verification</th>
+                            <th>Status</th>
+                            <th>Correction</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                    {% for record in records %}
+
+                        {% set correction = corrections_by_attendance.get(record.id) %}
+
+                        <tr>
+
+                            <td class="ps-4">
+
+                                <div class="fw-semibold text-dark">
+                                    {{ record.attendance_date.strftime('%d/%m/%Y') }}
+                                </div>
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.branch %}
+                                    <span class="badge text-bg-light border">
+                                        {{ record.branch.name }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.clock_in_at %}
+                                    <span class="fw-semibold text-success">
+                                        {{ record.clock_in_at.strftime('%I:%M %p') }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.clock_out_at %}
+                                    <span class="fw-semibold text-danger">
+                                        {{ record.clock_out_at.strftime('%I:%M %p') }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">
+                                        Not clocked out
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.total_minutes is not none %}
+                                    <strong class="text-primary">
+                                        {{ record.total_minutes // 60 }}h
+                                        {{ record.total_minutes % 60 }}m
+                                    </strong>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.verification_method %}
+                                    <span class="badge text-bg-light border">
+                                        {{ record.verification_method|replace('_', ' ')|title }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if record.status == "present" %}
+                                    <span class="badge text-bg-success">
+                                        Present
+                                    </span>
+
+                                {% elif record.status == "late" %}
+                                    <span class="badge text-bg-warning">
+                                        Late
+                                    </span>
+
+                                {% elif record.status == "absent" %}
+                                    <span class="badge text-bg-danger">
+                                        Absent
+                                    </span>
+
+                                {% elif record.status == "incomplete" %}
+                                    <span class="badge text-bg-secondary">
+                                        Incomplete
+                                    </span>
+
+                                {% else %}
+                                    <span class="badge text-bg-light border">
+                                        {{ record.status|replace('_', ' ')|title }}
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+
+                            <!-- CORRECTION REQUEST -->
+
+                            <td style="min-width: 220px;">
+
+                                {% if correction and correction.status == "pending" %}
+
+                                    <span class="badge bg-warning text-dark">
+                                        Pending Review
+                                    </span>
+
+                                    <div class="small text-muted mt-1">
+                                        Your request is awaiting review.
+                                    </div>
+
+
+                                {% else %}
+
+                                    {% if correction %}
+
+                                        {% if correction.status == "approved" %}
+
+                                            <span class="badge bg-success">
+                                                Approved
+                                            </span>
+
+                                        {% elif correction.status == "rejected" %}
+
+                                            <span class="badge bg-danger">
+                                                Rejected
+                                            </span>
+
+                                        {% endif %}
+
+                                        <div class="small text-muted mt-1 mb-2">
+                                            {{ correction.reason|truncate(60) }}
+                                        </div>
+
+                                    {% endif %}
+
+
+                                    <details>
+
+                                        <summary class="btn btn-sm btn-outline-secondary rounded-pill me-2">
+
+                                            <i class="bi bi-pencil-square me-1"></i>
+                                            Request Correction
+
+                                        </summary>
+
+
+                                        <form
+                                            method="POST"
+                                            action="{{ url_for('attendance.request_correction', attendance_id=record.id) }}"
+                                            class="mt-3 p-3 border rounded-3 bg-body-tertiary"
+                                        >
+
+                                            {% if csrf_token is defined %}
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="{{ csrf_token() }}"
+                                                >
+                                            {% endif %}
+
+
+                                            <div class="mb-3">
+
+                                                <label class="form-label small fw-semibold">
+                                                    Correct Clock In
+                                                </label>
+
+                                                <input
+                                                    type="datetime-local"
+                                                    name="new_clock_in"
+                                                    class="form-control form-control-sm"
+                                                    step="60"
+                                                >
+
+                                                <div class="form-text">
+                                                    Leave blank if this time is correct.
+                                                </div>
+
+                                            </div>
+
+
+                                            <div class="mb-3">
+
+                                                <label class="form-label small fw-semibold">
+                                                    Correct Clock Out
+                                                </label>
+
+                                                <input
+                                                    type="datetime-local"
+                                                    name="new_clock_out"
+                                                    class="form-control form-control-sm"
+                                                    step="60"
+                                                >
+
+                                                <div class="form-text">
+                                                    Leave blank if this time is correct.
+                                                </div>
+
+                                            </div>
+
+
+                                            <div class="mb-3">
+
+                                                <label class="form-label small fw-semibold">
+                                                    Reason for Correction
+                                                </label>
+
+                                                <textarea
+                                                    name="reason"
+                                                    class="form-control form-control-sm"
+                                                    rows="3"
+                                                    maxlength="1000"
+                                                    placeholder="Explain why this attendance record needs correction..."
+                                                    required
+                                                ></textarea>
+
+                                            </div>
+
+
+                                            <button
+                                                type="submit"
+                                                class="btn btn-primary btn-sm w-100"
+                                                onclick="return confirm('Submit this attendance correction request?')"
+                                            >
+
+                                                <i class="bi bi-send me-1"></i>
+                                                Submit Request
+
+                                            </button>
+
+                                        </form>
+
+                                    </details>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+
+                    {% else %}
+
+                        <tr>
+
+                            <td colspan="8" class="text-center">
+
+                                <div class="empty-state py-5">
+
+                                    <div class="empty-state-icon">
+                                        <i class="bi bi-calendar-x"></i>
+                                    </div>
+
+                                    <h5 class="mt-3">
+                                        No Attendance Records
+                                    </h5>
+
+                                    <p class="text-muted mb-0">
+                                        Your attendance records will appear here after you clock in.
+                                    </p>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

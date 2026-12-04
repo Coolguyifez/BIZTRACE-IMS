@@ -1,0 +1,651 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Biometric Enrollment
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">
+                ATTENDANCE MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                Biometric Enrollment
+            </h1>
+
+            <p class="text-muted mb-0">
+                Register your device's authenticator for secure attendance verification.
+            </p>
+        </div>
+
+        <div>
+            <a href="{{ url_for('attendance.dashboard') }}"
+               class="btn btn-light border rounded-pill">
+                <i class="bi bi-arrow-left me-1"></i>
+                Back to Attendance
+            </a>
+        </div>
+
+    </div>
+
+
+    <div class="row g-4">
+
+        <!-- ENROLLMENT CARD -->
+        <div class="col-lg-7">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex align-items-center mb-4">
+
+                        <div class="rounded-circle bg-primary bg-opacity-10
+                                    p-3 me-3">
+
+                            <i class="bi bi-fingerprint text-primary fs-2"></i>
+
+                        </div>
+
+                        <div>
+                            <h5 class="mb-1">
+                                Register Your Device
+                            </h5>
+
+                            <p class="text-muted small mb-0">
+                                Secure your attendance account with WebAuthn.
+                            </p>
+                        </div>
+
+                    </div>
+
+
+                    <div class="alert alert-info border-0">
+
+                        <div class="d-flex">
+
+                            <i class="bi bi-info-circle-fill me-2 mt-1"></i>
+
+                            <div>
+                                <strong>How it works</strong>
+
+                                <p class="mb-0 mt-1 small">
+                                    Your browser will ask you to verify your
+                                    identity using an authenticator supported
+                                    by your device. This may be fingerprint,
+                                    face recognition, or your device PIN.
+                                </p>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="mb-4">
+
+                        <h6 class="fw-semibold mb-2">
+                            Before you continue
+                        </h6>
+
+                        <ul class="text-muted small ps-3 mb-0">
+
+                            <li class="mb-2">
+                                Use a device with a supported authenticator.
+                            </li>
+
+                            <li class="mb-2">
+                                Make sure your browser supports WebAuthn.
+                            </li>
+
+                            <li class="mb-2">
+                                Your device may request fingerprint,
+                                face recognition, or a PIN.
+                            </li>
+
+                            <li>
+                                Complete the verification prompt displayed
+                                by your browser.
+                            </li>
+
+                        </ul>
+
+                    </div>
+
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="enrollBiometricBtn">
+
+                        <i class="bi bi-fingerprint me-2"></i>
+
+                        Enroll Biometric
+
+                    </button>
+
+
+                    <div id="biometricMessage"
+                         class="mt-3"
+                         role="status"
+                         aria-live="polite">
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- REGISTERED AUTHENTICATORS -->
+        <div class="col-lg-5">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex align-items-center mb-4">
+
+                        <div class="rounded-circle bg-success bg-opacity-10
+                                    p-3 me-3">
+
+                            <i class="bi bi-shield-check text-success fs-3"></i>
+
+                        </div>
+
+                        <div>
+                            <h5 class="mb-1">
+                                Registered Authenticators
+                            </h5>
+
+                            <p class="text-muted small mb-0">
+                                Your active attendance credentials.
+                            </p>
+                        </div>
+
+                    </div>
+
+
+                    {% if biometrics %}
+
+                        {% for biometric in biometrics %}
+
+                            <div class="border rounded-3 p-3 mb-3">
+
+                                <div class="d-flex justify-content-between
+                                            align-items-center">
+
+                                    <div class="d-flex align-items-center">
+
+                                        <i class="bi bi-fingerprint fs-3
+                                                  text-primary me-3"></i>
+
+                                        <div>
+
+                                            <div class="fw-semibold">
+                                                WebAuthn Authenticator
+                                            </div>
+
+                                            <small class="text-muted">
+                                                Registered
+                                                {{ format_company_datetime(biometric.enrolled_at)}}
+                                            </small>
+
+                                        </div>
+
+                                    </div>
+
+                                    <span class="badge bg-success">
+                                        Active
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <div class="text-center py-5">
+
+                            <i class="bi bi-shield-lock text-muted"
+                               style="font-size: 3rem;"></i>
+
+                            <h6 class="mt-3">
+                                No Authenticator Registered
+                            </h6>
+
+                            <p class="text-muted small mb-0">
+                                Your registered device authenticators
+                                will appear here.
+                            </p>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const enrollButton = document.getElementById(
+        "enrollBiometricBtn"
+    );
+
+    const messageBox = document.getElementById(
+        "biometricMessage"
+    );
+
+    const csrfElement = document.querySelector(
+        'meta[name="csrf-token"]'
+    );
+
+    const csrfToken = csrfElement
+        ? csrfElement.getAttribute("content")
+        : "";
+
+
+    // ========================================================
+    // DISPLAY MESSAGE
+    // ========================================================
+
+    function showMessage(message, type = "info") {
+
+        messageBox.innerHTML = "";
+
+        const alert = document.createElement("div");
+
+        alert.className = `alert alert-${type} mb-0`;
+
+        alert.textContent = message;
+
+        messageBox.appendChild(alert);
+    }
+
+
+    // ========================================================
+    // BASE64URL TO ARRAY BUFFER
+    // ========================================================
+
+    function base64urlToBuffer(value) {
+
+        const base64 = value
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const padded = base64.padEnd(
+            Math.ceil(base64.length / 4) * 4,
+            "="
+        );
+
+        const binary = window.atob(padded);
+
+        const bytes = new Uint8Array(binary.length);
+
+        for (let i = 0; i < binary.length; i++) {
+
+            bytes[i] = binary.charCodeAt(i);
+
+        }
+
+        return bytes;
+    }
+
+
+    // ========================================================
+    // ARRAY BUFFER TO BASE64URL
+    // ========================================================
+
+    function bufferToBase64url(buffer) {
+
+        const bytes = new Uint8Array(buffer);
+
+        let binary = "";
+
+        for (let i = 0; i < bytes.length; i++) {
+
+            binary += String.fromCharCode(bytes[i]);
+
+        }
+
+        return window.btoa(binary)
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=/g, "");
+
+    }
+
+
+    // ========================================================
+    // PREPARE REGISTRATION OPTIONS
+    // ========================================================
+
+    function prepareRegistrationOptions(options) {
+
+        options.challenge = base64urlToBuffer(
+            options.challenge
+        );
+
+        options.user.id = base64urlToBuffer(
+            options.user.id
+        );
+
+        if (options.excludeCredentials) {
+
+            options.excludeCredentials =
+                options.excludeCredentials.map(item => {
+
+                    return {
+                        ...item,
+                        id: base64urlToBuffer(item.id)
+                    };
+
+                });
+
+        }
+
+        return options;
+    }
+
+
+    // ========================================================
+    // SERIALIZE CREDENTIAL
+    // ========================================================
+
+    function serializeCredential(credential) {
+
+        return {
+
+            id: credential.id,
+
+            rawId: bufferToBase64url(
+                credential.rawId
+            ),
+
+            type: credential.type,
+
+            response: {
+
+                attestationObject: bufferToBase64url(
+                    credential.response.attestationObject
+                ),
+
+                clientDataJSON: bufferToBase64url(
+                    credential.response.clientDataJSON
+                ),
+
+                transports:
+                    typeof credential.response.getTransports === "function"
+                        ? credential.response.getTransports()
+                        : []
+
+            },
+
+            clientExtensionResults:
+                credential.getClientExtensionResults()
+
+        };
+
+    }
+
+
+    // ========================================================
+    // SEND JSON REQUEST
+    // ========================================================
+
+    async function postJson(url, payload = {}) {
+
+        const response = await fetch(url, {
+
+            method: "POST",
+
+            headers: {
+
+                "Content-Type": "application/json",
+
+                "X-CSRFToken": csrfToken
+
+            },
+
+            credentials: "same-origin",
+
+            body: JSON.stringify(payload)
+
+        });
+
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.message ||
+                data.error ||
+                "The request could not be completed."
+            );
+
+        }
+
+        return data;
+
+    }
+
+
+    // ========================================================
+    // START BIOMETRIC ENROLLMENT
+    // ========================================================
+
+    enrollButton.addEventListener("click", async function () {
+
+        if (
+            !window.PublicKeyCredential ||
+            !navigator.credentials ||
+            !navigator.credentials.create
+        ) {
+
+            showMessage(
+                "Your browser does not support WebAuthn authentication.",
+                "danger"
+            );
+
+            return;
+
+        }
+
+
+        if (!window.isSecureContext) {
+
+            showMessage(
+                "WebAuthn requires a secure browser context. Use your configured HTTPS or loopback development address.",
+                "danger"
+            );
+
+            return;
+
+        }
+
+
+        enrollButton.disabled = true;
+
+        enrollButton.innerHTML =
+            '<span class="spinner-border spinner-border-sm me-2"></span>Preparing Enrollment...';
+
+
+        showMessage(
+            "Preparing biometric enrollment...",
+            "info"
+        );
+
+
+        try {
+
+            // STEP 1: Request registration options.
+
+            const optionsResponse = await postJson(
+                "{{ url_for('attendance.biometric_registration_options') }}"
+            );
+
+
+            const publicKeyOptions =
+                optionsResponse.publicKey ||
+                optionsResponse.options ||
+                optionsResponse;
+            console.log("WebAuthn RP:", publicKeyOptions.rp);
+            console.log("WebAuthn Origin:", window.location.origin);
+            console.log("WebAuthn Options:", publicKeyOptions);
+
+            // STEP 2: Convert server options.
+
+            const publicKey = prepareRegistrationOptions(
+                publicKeyOptions
+            );
+
+
+            showMessage(
+                "Follow your device instructions to verify your identity.",
+                "info"
+            );
+
+
+            enrollButton.innerHTML =
+                '<span class="spinner-border spinner-border-sm me-2"></span>Waiting for Device...';
+
+
+            // STEP 3: Ask the browser to create a credential.
+
+            const credential = await navigator.credentials.create({
+
+                publicKey: publicKey
+
+            });
+
+
+            if (!credential) {
+
+                throw new Error(
+                    "No authenticator credential was returned."
+                );
+
+            }
+
+
+            // STEP 4: Serialize the credential.
+
+            const serializedCredential = serializeCredential(
+                credential
+            );
+
+
+            showMessage(
+                "Verifying your registered authenticator...",
+                "info"
+            );
+
+
+            enrollButton.innerHTML =
+                '<span class="spinner-border spinner-border-sm me-2"></span>Verifying...';
+
+
+            // STEP 5: Send credential to the server.
+
+            const verificationResponse = await postJson(
+                "{{ url_for('attendance.biometric_registration_verify') }}",
+                {
+                    credential: serializedCredential
+                }
+            );
+
+
+            if (!verificationResponse.success) {
+
+                throw new Error(
+                    verificationResponse.message ||
+                    "Biometric enrollment failed."
+                );
+
+            }
+
+
+            // STEP 6: Enrollment completed.
+
+            showMessage(
+                verificationResponse.message ||
+                "Your authenticator was successfully registered.",
+                "success"
+            );
+
+
+            enrollButton.innerHTML =
+                '<i class="bi bi-check-circle me-2"></i>Enrollment Complete';
+
+
+            // Refresh to display the new authenticator.
+
+            setTimeout(function () {
+
+                window.location.reload();
+
+            }, 1500);
+
+
+        } catch (error) {
+
+            console.error(
+                "Biometric enrollment error:",
+                error
+            );
+
+
+            let errorMessage = error.message ||
+                "Biometric enrollment failed. Please try again.";
+
+
+            if (error.name === "NotAllowedError") {
+
+                errorMessage =
+                    "Enrollment was cancelled or the device did not complete verification.";
+
+            }
+
+
+            showMessage(
+                errorMessage,
+                "danger"
+            );
+
+
+            enrollButton.disabled = false;
+
+            enrollButton.innerHTML =
+                '<i class="bi bi-fingerprint me-2"></i>Enroll Biometric';
+
+        }
+
+    });
+
+});
+</script>
+
+{% endblock %}

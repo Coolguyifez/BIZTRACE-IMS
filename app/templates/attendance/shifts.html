@@ -1,0 +1,285 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance Shifts{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Attendance Shifts</h1>
+            <p class="page-subtitle">
+                Create and manage your company's working shifts.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <h5 class="fw-semibold mb-1">
+                        <i class="bi bi-clock me-2"></i>
+                        Create Shift
+                    </h5>
+
+                    <p class="text-muted small mb-4">
+                        Define working hours, working days and the
+                        lateness grace period.
+                    </p>
+
+                    <form method="POST">
+
+                        {% if csrf_token is defined %}
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label">Shift Name</label>
+                            <input type="text"
+                                   name="name"
+                                   class="form-control"
+                                   placeholder="e.g. Morning Shift"
+                                   maxlength="100"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Start Time</label>
+                            <input type="time"
+                                   name="start_time"
+                                   class="form-control"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">End Time</label>
+                            <input type="time"
+                                   name="end_time"
+                                   class="form-control"
+                                   required>
+
+                            <div class="form-text text-muted">
+                                If the end time is earlier than the start
+                                time, the shift continues into the next day.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Working Days
+                            </label>
+
+                            <div class="border rounded-3 p-3">
+                                <div class="row g-2">
+
+                                    {% for day_number, day_name in weekdays.items() %}
+                                        <div class="col-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       name="working_days"
+                                                       value="{{ day_number }}"
+                                                       id="working_day_{{ day_number }}"
+                                                       {% if day_number < 5 %}checked{% endif %}>
+
+                                                <label class="form-check-label"
+                                                       for="working_day_{{ day_number }}">
+                                                    {{ day_name }}
+                                                </label>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+
+                                </div>
+                            </div>
+
+                            <div class="form-text text-muted">
+                                Select the days on which employees are
+                                expected to work this shift.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                Grace Period (Minutes)
+                            </label>
+
+                            <input type="number"
+                                   name="grace_minutes"
+                                   class="form-control"
+                                   min="0"
+                                   value="0"
+                                   required>
+
+                            <div class="form-text text-muted">
+                                Additional minutes allowed after the shift
+                                start time before marking an employee late.
+                            </div>
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+                            <i class="bi bi-plus-circle me-1"></i>
+                            Create Shift
+                        </button>
+
+                    </form>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-0">
+
+                    <div class="p-4">
+                        <h5 class="fw-semibold mb-1">
+                            Company Shifts
+                        </h5>
+                        <p class="text-muted small mb-0">
+                            All shifts configured for this company.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="table align-middle mb-0">
+
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Shift</th>
+                                    <th>Working Days</th>
+                                    <th>Start</th>
+                                    <th>End</th>
+                                    <th>Grace</th>
+                                    <th>Status</th>
+                                    <th class="text-end pe-4">Actions</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for shift in shifts %}
+                                    <tr>
+
+                                        <td class="ps-4">
+                                            <div class="fw-semibold text-dark">
+                                                {{ shift.name }}
+                                            </div>
+                                        </td>
+
+                                        <td class="text-dark">
+                                            {% set shift_days = get_shift_working_day_names(shift) %}
+
+                                            {% if shift_days %}
+                                                <div class="small">
+                                                    {{ shift_days | join(', ') }}
+                                                </div>
+                                            {% else %}
+                                                <span class="badge bg-warning text-dark">
+                                                    Not configured
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="text-success">
+                                            {{ shift.start_time.strftime('%H:%M') }}
+                                        </td>
+
+                                        <td class="text-primary">
+                                            {{ shift.end_time.strftime('%H:%M') }}
+                                        </td>
+
+                                        <td class="text-warning">
+                                            {{ shift.grace_minutes }} min
+                                        </td>
+
+                                        <td>
+                                            {% if shift.is_active %}
+                                                <span class="badge bg-success">
+                                                    Active
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">
+                                                    Inactive
+                                                </span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="text-end pe-4">
+
+                                            <a href="{{ url_for('attendance.edit_shift', shift_id=shift.id) }}"
+                                               class="btn btn-sm btn-outline-primary">
+                                                Edit
+                                            </a>
+
+                                            <form method="POST"
+                                                  action="{{ url_for('attendance.toggle_shift', shift_id=shift.id) }}"
+                                                  class="d-inline">
+
+                                                {% if csrf_token is defined %}
+                                                    <input type="hidden"
+                                                           name="csrf_token"
+                                                           value="{{ csrf_token() }}">
+                                                {% endif %}
+
+                                                <button type="submit"
+                                                        class="btn btn-sm {% if shift.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                                    {% if shift.is_active %}
+                                                        Disable
+                                                    {% else %}
+                                                        Activate
+                                                    {% endif %}
+                                                </button>
+
+                                            </form>
+
+                                        </td>
+
+                                    </tr>
+
+                                {% else %}
+
+                                    <tr>
+                                        <td colspan="7"
+                                            class="text-center py-5">
+                                            <i class="bi bi-clock-history fs-1 text-muted"></i>
+                                            <p class="text-muted mt-2 mb-0">
+                                                No attendance shifts have been created.
+                                            </p>
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

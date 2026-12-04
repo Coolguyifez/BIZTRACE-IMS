@@ -1,0 +1,299 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance Corrections{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">ATTENDANCE MANAGEMENT</div>
+            <h1 class="page-title">Attendance Corrections</h1>
+            <p class="page-subtitle">
+                Review and approve staff attendance correction requests.
+            </p>
+        </div>
+
+        <a href="{{ url_for('attendance.dashboard') }}"
+           class="btn btn-light border rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Attendance
+        </a>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Total Requests
+                    </div>
+
+                    <div class="fs-3 fw-semibold">
+                        {{ corrections|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Pending Requests
+                    </div>
+
+                    <div class="fs-3 fw-semibold text-warning">
+                        {{ corrections|selectattr('status', 'equalto', 'pending')|list|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Approved Requests
+                    </div>
+
+                    <div class="fs-3 fw-semibold text-success">
+                        {{ corrections|selectattr('status', 'equalto', 'approved')|list|length }}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-0">
+
+            <div class="p-4">
+
+                <h5 class="fw-semibold mb-1">
+                    Correction Requests
+                </h5>
+
+                <p class="text-muted small mb-0">
+                    Review the original and requested attendance times.
+                </p>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle mb-0">
+
+                    <thead class="table">
+
+                        <tr>
+                            <th class="ps-4">Staff</th>
+                            <th>Attendance Date</th>
+                            <th>Original Time</th>
+                            <th>Requested Time</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th class="text-end pe-4">Action</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for correction in corrections %}
+
+                            <tr>
+
+                                <td class="ps-4">
+
+                                    <div class="fw-semibold text-dark">
+                                        {{ correction.requester.full_name or correction.requester.email }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        {{ correction.requester.email }}
+                                    </div>
+
+                                </td>
+
+                                <td class="text-dark">
+                                    {{ correction.attendance.attendance_date.strftime('%d/%m/%Y') }}
+                                </td>
+
+                                <td>
+
+                                    <div class="small text-info">
+                                        In:
+                                        {{ correction.old_clock_in_at.strftime('%I:%M %p') if correction.old_clock_in_at else "—" }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        Out:
+                                        {{ correction.old_clock_out_at.strftime('%I:%M %p') if correction.old_clock_out_at else "—" }}
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    <div class="small fw-semibold text-warning">
+                                        In:
+                                        {{ correction.new_clock_in_at.strftime('%I:%M %p') if correction.new_clock_in_at else "—" }}
+                                    </div>
+
+                                    <div class="small fw-semibold text-muted">
+                                        Out:
+                                        {{ correction.new_clock_out_at.strftime('%I:%M %p') if correction.new_clock_out_at else "—" }}
+                                    </div>
+
+                                </td>
+
+                                <td class="text-dark">
+                                    <span title="{{ correction.reason }}">
+                                        {{ correction.reason|truncate(60) }}
+                                    </span>
+                                </td>
+
+                                <td>
+
+                                    {% if correction.status == "pending" %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Pending
+                                        </span>
+
+                                    {% elif correction.status == "approved" %}
+
+                                        <span class="badge bg-success">
+                                            Approved
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-danger">
+                                            Rejected
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td class="text-end pe-4">
+
+                                    {% if correction.status == "pending" %}
+
+                                        <div class="d-flex justify-content-end gap-2">
+
+                                            <form method="POST"
+                                                  action="{{ url_for('attendance.review_correction', correction_id=correction.id) }}">
+
+                                                {% if csrf_token is defined %}
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                {% endif %}
+
+                                                <input type="hidden"
+                                                       name="decision"
+                                                       value="approved">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-success"
+                                                        onclick="return confirm('Approve this attendance correction?')">
+
+                                                    <i class="bi bi-check-lg"></i>
+                                                    Approve
+
+                                                </button>
+
+                                            </form>
+
+                                            <form method="POST"
+                                                  action="{{ url_for('attendance.review_correction', correction_id=correction.id) }}">
+
+                                                {% if csrf_token is defined %}
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                {% endif %}
+
+                                                <input type="hidden"
+                                                       name="decision"
+                                                       value="rejected">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Reject this attendance correction?')">
+
+                                                    <i class="bi bi-x-lg"></i>
+                                                    Reject
+
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    {% else %}
+
+                                        <span class="text-muted small">
+                                            {% if correction.approver %}
+                                                Reviewed by {{ correction.approver.full_name or correction.approver.email }}
+                                            {% else %}
+                                                Reviewed
+                                            {% endif %}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+
+                                <td colspan="7"
+                                    class="text-center py-5">
+
+                                    <i class="bi bi-clipboard-check fs-1 text-muted"></i>
+
+                                    <p class="text-muted mt-2 mb-0">
+                                        No attendance correction requests found.
+                                    </p>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

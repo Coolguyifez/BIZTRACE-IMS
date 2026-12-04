@@ -1,0 +1,552 @@
+{% extends "base.html" %}
+
+{% block title %}
+Attendance
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">
+                ATTENDANCE MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                My Attendance
+            </h1>
+
+            <p class="page-subtitle">
+                View your attendance status and monitor your attendance records.
+
+                {% if company_wide %}
+                    <span class="badge text-bg-info ms-2">
+                        Company-Wide View
+                    </span>
+                {% elif current_branch %}
+                    <span class="badge text-bg-primary ms-2">
+                        {{ current_branch.name }}
+                    </span>
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a
+                href="{{ url_for('attendance.history') }}"
+                class="btn btn-light border rounded-pill"
+            >
+                <i class="bi bi-clock-history me-2"></i>
+                My History
+            </a>
+
+            {% if current_user.has_permission("manage_attendance") %}
+
+                <a
+                    href="{{ url_for('attendance.records') }}"
+                    class="btn btn-light border rounded-pill"
+                >
+                    <i class="bi bi-clipboard-data me-2"></i>
+                    Attendance Records
+                </a>
+
+                {% if company_wide or current_branch %}
+
+                    <a
+                        href="{{ url_for('attendance.pending_absences') }}"
+                        class="btn btn-light border rounded-pill"
+                    >
+                        <i class="bi bi-calendar-x me-2"></i>
+                        Pending Absences
+                    </a>
+
+                {% endif %}
+
+            {% endif %}
+            
+            {% if current_user.has_permission("manage_attendance") %}
+
+                <a href="{{ url_for('attendance.terminal') }}"
+                class="btn btn-primary rounded-pill">
+                    <i class="bi bi-fingerprint me-2"></i>
+                    Attendance Terminal
+                </a>
+
+                <a href="{{ url_for('attendance.staff') }}"
+                class="btn btn-light border rounded-pill">
+                    <i class="bi bi-people me-2"></i>
+                    Manage Staff
+                </a>
+
+                <a href="{{ url_for('attendance.shifts') }}"
+                class="btn btn-light border rounded-pill">
+                    <i class="bi bi-clock me-2"></i>
+                    Manage Shifts
+                </a>
+
+                <a href="{{ url_for('attendance.assignments') }}"
+                class="btn btn-light border rounded-pill">
+                    <i class="bi bi-person-workspace me-2"></i>
+                    Assign Shifts
+                </a>
+
+                <a href="{{ url_for('attendance.corrections') }}"
+                class="btn btn-light border rounded-pill">
+                    <i class="bi bi-pencil-square me-2"></i>
+                    Corrections
+                </a>
+
+            {% endif %}
+                {% if current_user.has_permission("manage_company") %}
+
+                <a
+                    href="{{ url_for('attendance.settings') }}"
+                    class="btn btn-light border rounded-pill"
+                >
+                    <i class="bi bi-gear me-2"></i>
+                    Settings
+                </a>
+                {% endif %}
+
+            
+
+            <a
+                href="{{ url_for('attendance.biometric') }}"
+                class="btn btn-light border rounded-pill"
+            >
+                <i class="bi bi-fingerprint me-2"></i>
+                My biometric
+            </a>
+
+        </div>
+
+    </div>
+
+
+    {% if not settings.is_enabled %}
+
+        <div class="alert alert-warning border-0 shadow-sm mb-4">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            Attendance is currently disabled by your company administrator.
+        </div>
+
+    {% elif not profile %}
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5">
+
+                <div class="empty-state-icon">
+                    <i class="bi bi-person-exclamation"></i>
+                </div>
+
+                <h5 class="mt-3">
+                    Attendance Profile Not Available
+                </h5>
+
+                <p class="text-muted mb-0">
+                    Your attendance profile has not been enabled.
+                    Please contact your company administrator.
+                </p>
+
+            </div>
+        </div>
+
+    {% else %}
+
+
+        <!-- TODAY'S ATTENDANCE STATUS -->
+        <div class="row g-4 mb-4">
+
+            <!-- STATUS -->
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+                    <div class="stats-card-body">
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Today's Status
+                                </div>
+
+                                <div class="stats-card-value">
+
+                                    {% if attendance and attendance.clock_out_at %}
+                                        Completed
+                                    {% elif attendance and attendance.clock_in_at %}
+                                        Clocked In
+                                    {% else %}
+                                        Not Clocked In
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-primary-subtle text-primary">
+                                <i class="bi bi-calendar-check"></i>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- CLOCK IN -->
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+                    <div class="stats-card-body">
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Clock In
+                                </div>
+
+                                <div class="stats-card-value">
+                                    {{ attendance.clock_in_at.strftime('%I:%M %p') if attendance and attendance.clock_in_at else '—' }}
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-success-subtle text-success">
+                                <i class="bi bi-box-arrow-in-right"></i>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- CLOCK OUT -->
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+                    <div class="stats-card-body">
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Clock Out
+                                </div>
+
+                                <div class="stats-card-value">
+                                    {{ attendance.clock_out_at.strftime('%I:%M %p') if attendance and attendance.clock_out_at else '—' }}
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-danger-subtle text-danger">
+                                <i class="bi bi-box-arrow-right"></i>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- WORKING TIME -->
+            <div class="col-12 col-sm-6 col-xl-3">
+
+                <div class="stats-card h-100">
+                    <div class="stats-card-body">
+                        <div class="stats-card-content">
+
+                            <div class="stats-card-info">
+
+                                <div class="stats-card-label">
+                                    Total Working Time
+                                </div>
+
+                                <div class="stats-card-value">
+
+                                    {% if attendance and attendance.total_minutes is not none %}
+                                        {{ attendance.total_minutes // 60 }}h
+                                        {{ attendance.total_minutes % 60 }}m
+                                    {% else %}
+                                        —
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
+                            <div class="stats-card-icon bg-info-subtle text-info">
+                                <i class="bi bi-hourglass-split"></i>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- ATTENDANCE INFORMATION -->
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body p-4">
+
+                <div class="row align-items-center g-4">
+
+                    <div class="col-lg-7">
+
+                        <div class="page-eyebrow mb-2">
+                            TODAY'S ATTENDANCE
+                        </div>
+
+                        <h3 class="fw-bold mb-1" id="attendance-clock">
+                            --:--:--
+                        </h3>
+
+                        <p class="text-muted mb-0" id="attendance-date">
+                            Loading date...
+                        </p>
+
+                        <div class="mt-3">
+
+                            {% if attendance and attendance.clock_out_at %}
+
+                                <span class="badge text-bg-secondary">
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    Attendance Completed
+                                </span>
+
+                            {% elif attendance and attendance.clock_in_at %}
+
+                                <span class="badge text-bg-success">
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    Currently Clocked In
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge text-bg-warning">
+                                    <i class="bi bi-clock me-1"></i>
+                                    Awaiting Clock In
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                    <div class="col-lg-5">
+
+                        <div class="rounded-4 bg-body-tertiary p-4">
+
+                            <div class="d-flex align-items-center gap-3 mb-3">
+
+                                <div class="stats-card-icon bg-primary-subtle text-primary">
+                                    <i class="bi bi-shield-lock"></i>
+                                </div>
+
+                                <div>
+                                    <div class="fw-semibold">
+                                        Secure Attendance
+                                    </div>
+
+                                    <small class="text-muted">
+                                        Administrator-controlled verification
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            <p class="text-muted small mb-0">
+                                Clock-in and clock-out operations are initiated
+                                by authorised attendance officers. Each employee
+                                must complete their own registered authenticator
+                                verification before attendance is recorded.
+                            </p>
+
+                            {% if current_user.has_permission("manage_attendance") %}
+
+                                <a
+                                    href="{{ url_for('attendance.terminal') }}"
+                                    class="btn btn-primary rounded-pill w-100 mt-3"
+                                >
+                                    <i class="bi bi-fingerprint me-2"></i>
+                                    Open Attendance Terminal
+                                </a>
+
+                            {% else %}
+
+                                <div class="small text-muted mt-3">
+                                    Contact your attendance officer if you need
+                                    assistance with clocking in or out.
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- TODAY'S DETAILS -->
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-transparent border-0 pt-4 px-4">
+
+                <h5 class="fw-semibold mb-0">
+                    <i class="bi bi-list-check me-2"></i>
+                    Today's Attendance Details
+                </h5>
+
+            </div>
+
+            <div class="card-body px-4">
+
+                <div class="row g-4">
+
+                    <div class="col-md-4">
+
+                        <div class="text-muted small mb-1">
+                            Attendance Date
+                        </div>
+
+                        <div class="fw-semibold">
+                            {{ attendance.attendance_date.strftime('%d/%m/%Y') if attendance else today.strftime('%d/%m/%Y') }}
+                        </div>
+
+                    </div>
+
+
+                    <div class="col-md-4">
+
+                        <div class="text-muted small mb-1">
+                            Clock In Branch
+                        </div>
+
+                        <div class="fw-semibold">
+                            {{ attendance.branch.name if attendance and attendance.branch else '—' }}
+                        </div>
+
+                    </div>
+
+
+                    <div class="col-md-4">
+
+                        <div class="text-muted small mb-1">
+                            Verification Method
+                        </div>
+
+                        <div class="fw-semibold">
+                            {{ attendance.verification_method|replace('_', ' ')|title if attendance and attendance.verification_method else '—' }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- HISTORY SHORTCUT -->
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+                <div>
+
+                    <h5 class="fw-semibold mb-1">
+                        Attendance History
+                    </h5>
+
+                    <p class="text-muted mb-0">
+                        Review your previous clock-in and clock-out records.
+                    </p>
+
+                </div>
+
+                <a
+                    href="{{ url_for('attendance.history') }}"
+                    class="btn btn-light border rounded-pill px-4"
+                >
+                    View History
+                    <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const companyTimezone = {{ company_timezone|tojson }};
+
+    const clockElement = document.getElementById("attendance-clock");
+    const dateElement = document.getElementById("attendance-date");
+
+    function updateClock() {
+
+        const now = new Date();
+
+        if (clockElement) {
+            clockElement.textContent = new Intl.DateTimeFormat(
+                "en-NG",
+                {
+                    timeZone: companyTimezone,
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true
+                }
+            ).format(now);
+        }
+
+        if (dateElement) {
+            dateElement.textContent = new Intl.DateTimeFormat(
+                "en-NG",
+                {
+                    timeZone: companyTimezone,
+                    weekday: "long",
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric"
+                }
+            ).format(now);
+        }
+
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+});
+</script>
+
+{% endblock %}
