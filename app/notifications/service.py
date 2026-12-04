@@ -1,5 +1,8 @@
 import json
 import logging
+import os
+import html
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -12,11 +15,15 @@ from app.models import (
     NotificationAssignment,
     PushSubscription,
     User,
+    Branch,
+    BranchMembership,
     Sale,
     SaleItem,
     Product,
     Expense,
+    BranchStock,
 )
+
 from app.utils.company_settings import (
     company_now,
     format_currency,
@@ -29,26 +36,6 @@ logger = logging.getLogger(__name__)
 # =========================================================
 # NOTIFICATION CATEGORIES
 # =========================================================
-#
-# These control NOTIFICATION DELIVERY.
-#
-# NotificationAssignment uses these values.
-#
-# IMPORTANT:
-#
-# Sound names are NOT notification categories.
-#
-# Sound-only values:
-#
-#     success
-#     system
-#     error
-#     low_stock
-#     gross_loss
-#     net_loss
-#
-# must NEVER be used as Notification.category.
-# =========================================================
 
 NOTIFICATION_CATEGORIES = [
     ("sale", "Sales"),
@@ -57,9 +44,7 @@ NOTIFICATION_CATEGORIES = [
     ("expense", "Expenses"),
     ("cash_deposit", "Cash Deposits"),
     ("financial", "Financial"),
-
 ]
-
 
 VALID_NOTIFICATION_CATEGORIES = {
     category
@@ -70,68 +55,23 @@ VALID_NOTIFICATION_CATEGORIES = {
 # =========================================================
 # SOUND TYPES
 # =========================================================
-#
-# These control ONLY the sound.
-#
-# They do NOT control:
-#
-#     NotificationAssignment
-#     NotificationRecipient
-#     browser delivery
-#     email delivery
-#
-# Example:
-#
-#     category = "sale"
-#     sound = "success"
-#
-# means:
-#
-#     Sales assignment controls WHO receives it.
-#     Success sound preference controls WHETHER the sound
-#     is played.
-# =========================================================
 
 SOUND_TYPES = {
-    "success": {
-        "sound": "success",
-    },
-
-    "system": {
-        "sound": "system",
-    },
-
-    "error": {
-        "sound": "error",
-    },
-
-    "net_loss": {
-        "sound": "net-loss",
-    },
-
-    "gross_loss": {
-        "sound": "gross-loss",
-    },
-
-    "low_stock": {
-        "sound": "low-stock",
-    },
+    "success": {"sound": "success"},
+    "system": {"sound": "system"},
+    "error": {"sound": "error"},
+    "net_loss": {"sound": "net-loss"},
+    "gross_loss": {"sound": "gross-loss"},
+    "low_stock": {"sound": "low-stock"},
 }
-
 
 VALID_SOUND_TYPES = set(SOUND_TYPES.keys())
 
-# Backward-compatible alias.
 SOUND_CATEGORIES = VALID_SOUND_TYPES
 
 
 # =========================================================
 # NOTIFICATION TYPE CONFIGURATION
-# =========================================================
-#
-# These are DELIVERY categories.
-#
-# "sound" is only the optional default sound.
 # =========================================================
 
 NOTIFICATION_TYPES = {
@@ -139,47 +79,38 @@ NOTIFICATION_TYPES = {
         "priority": "normal",
         "sound": None,
     },
-
     "payment": {
         "priority": "normal",
         "sound": None,
     },
-
     "purchase": {
         "priority": "normal",
         "sound": None,
     },
-
     "inventory": {
         "priority": "normal",
         "sound": None,
     },
-
     "expense": {
         "priority": "normal",
         "sound": None,
     },
-
     "cash_deposit": {
         "priority": "normal",
         "sound": None,
     },
-
     "receivable": {
         "priority": "high",
         "sound": None,
     },
-
     "payable": {
         "priority": "high",
         "sound": None,
     },
-
     "financial": {
         "priority": "critical",
         "sound": None,
     },
-
     "security": {
         "priority": "high",
         "sound": None,
@@ -192,11 +123,7 @@ NOTIFICATION_TYPES = {
 # =========================================================
 
 def utc_now():
-    """
-    Return current UTC datetime.
-
-    Database timestamps remain UTC.
-    """
+    """Return current timezone-aware UTC datetime."""
     return datetime.now(timezone.utc)
 
 
@@ -211,29 +138,20 @@ def normalize_utc_datetime(value):
         return None
 
     if value.tzinfo is None:
-        return value.replace(
-            tzinfo=timezone.utc
-        )
+        return value.replace(tzinfo=timezone.utc)
 
-    return value.astimezone(
-        timezone.utc
-    )
+    return value.astimezone(timezone.utc)
 
 
 def to_company_datetime(value):
-    """
-    Convert UTC datetime into the current company's
-    configured timezone.
-    """
+    """Convert UTC datetime into the company timezone."""
 
     value = normalize_utc_datetime(value)
 
     if value is None:
         return None
 
-    return value.astimezone(
-        get_company_timezone()
-    )
+    return value.astimezone(get_company_timezone())
 
 
 def company_day_boundaries(target_date=None):
@@ -254,10 +172,7 @@ def company_day_boundaries(target_date=None):
         tzinfo=company_timezone,
     )
 
-    local_end = (
-        local_start
-        + timedelta(days=1)
-    )
+    local_end = local_start + timedelta(days=1)
 
     return (
         local_start.astimezone(timezone.utc),
@@ -270,16 +185,6 @@ def company_day_boundaries(target_date=None):
 # =========================================================
 
 def normalize_sound(sound):
-    """
-    Normalize sound names.
-
-    Examples:
-
-        low_stock  -> low-stock
-        gross_loss -> gross-loss
-        net_loss   -> net-loss
-    """
-
     if not sound:
         return None
 
@@ -292,12 +197,6 @@ def normalize_sound(sound):
 
 
 def is_sound_type(sound):
-    """
-    Check whether a value is a valid sound type.
-
-    This does NOT check notification delivery.
-    """
-
     if not sound:
         return False
 
@@ -312,10 +211,6 @@ def is_sound_type(sound):
 
 
 def get_sound_config(sound):
-    """
-    Return sound configuration.
-    """
-
     if not sound:
         return None
 
@@ -326,39 +221,24 @@ def get_sound_config(sound):
         .replace("-", "_")
     )
 
-    return SOUND_TYPES.get(
-        normalized
-    )
+    return SOUND_TYPES.get(normalized)
 
 
 # =========================================================
-# NOTIFICATION CATEGORY HELPERS
+# CATEGORY HELPERS
 # =========================================================
 
 def is_notification_category(category):
-    """
-    Check whether a value is a valid notification-delivery
-    category.
-    """
-
     if not category:
         return False
 
     return (
-        str(category)
-        .strip()
-        .lower()
+        str(category).strip().lower()
         in VALID_NOTIFICATION_CATEGORIES
     )
 
 
 def normalize_notification_category(category):
-    """
-    Normalize and validate a notification-delivery category.
-
-    Sound-only values are rejected.
-    """
-
     if not category:
         return None
 
@@ -370,16 +250,61 @@ def normalize_notification_category(category):
     )
 
     if category not in VALID_NOTIFICATION_CATEGORIES:
-
         logger.warning(
-            "BIZFLOW NOTIFICATION: "
-            "invalid delivery category=%s",
+            "BIZTRACE NOTIFICATION: invalid delivery category=%s",
             category,
         )
-
         return None
 
     return category
+
+
+# =========================================================
+# BRANCH VALIDATION
+# =========================================================
+
+def get_notification_branch(company_id, branch_id):
+    """
+    Return a branch only when it belongs to the supplied company.
+
+    None means company-wide notification.
+    """
+
+    if branch_id is None:
+        return None
+
+    if not company_id:
+        return None
+
+    return (
+        Branch.query
+        .filter(
+            Branch.id == branch_id,
+            Branch.company_id == company_id,
+        )
+        .first()
+    )
+
+
+def user_belongs_to_notification_branch(user_id, branch_id):
+    """
+    Check whether a user is an active member of a branch.
+    """
+
+    if not user_id or not branch_id:
+        return False
+
+    membership = (
+        BranchMembership.query
+        .filter(
+            BranchMembership.user_id == user_id,
+            BranchMembership.branch_id == branch_id,
+            BranchMembership.status == "active",
+        )
+        .first()
+    )
+
+    return membership is not None
 
 
 # =========================================================
@@ -389,14 +314,19 @@ def normalize_notification_category(category):
 def get_company_notification_users(
     company_id,
     notification_category=None,
+    branch_id=None,
 ):
     """
-    Return active company users.
+    Return eligible company users.
 
-    If notification_category is provided, only users
-    assigned to that category are returned.
+    Branch-specific notification:
+        Only active members of that branch.
 
-    Sound preferences are NEVER checked here.
+    Company-wide notification:
+        Eligible users across the company.
+
+    NotificationAssignment controls category delivery.
+    Sound preferences are not checked here.
     """
 
     if not company_id:
@@ -410,6 +340,42 @@ def get_company_notification_users(
             User.notification_enabled.is_(True),
         )
     )
+
+    # -----------------------------------------------------
+    # BRANCH FILTER
+    # -----------------------------------------------------
+
+    if branch_id is not None:
+
+        branch = get_notification_branch(
+            company_id,
+            branch_id,
+        )
+
+        if not branch:
+            logger.warning(
+                "BIZTRACE NOTIFICATION: "
+                "invalid branch. company=%s branch=%s",
+                company_id,
+                branch_id,
+            )
+            return []
+
+        query = (
+            query
+            .join(
+                BranchMembership,
+                BranchMembership.user_id == User.id,
+            )
+            .filter(
+                BranchMembership.branch_id == branch_id,
+                BranchMembership.status == "active",
+            )
+        )
+
+    # -----------------------------------------------------
+    # CATEGORY ASSIGNMENT
+    # -----------------------------------------------------
 
     if notification_category:
 
@@ -426,22 +392,17 @@ def get_company_notification_users(
             query
             .join(
                 NotificationAssignment,
-                NotificationAssignment.user_id
-                == User.id,
+                NotificationAssignment.user_id == User.id,
             )
             .filter(
-                NotificationAssignment.company_id
-                == company_id,
-
+                NotificationAssignment.company_id == company_id,
                 NotificationAssignment.notification_category
                 == notification_category,
-
                 NotificationAssignment.enabled.is_(True),
             )
-            .distinct()
         )
 
-    return query.all()
+    return query.distinct().all()
 
 
 def user_has_notification_assignment(
@@ -451,8 +412,6 @@ def user_has_notification_assignment(
 ):
     """
     Check whether a user is assigned to a delivery category.
-
-    Sound preferences are NOT checked.
     """
 
     if not user_id or not company_id:
@@ -470,15 +429,10 @@ def user_has_notification_assignment(
     assignment = (
         NotificationAssignment.query
         .filter(
-            NotificationAssignment.company_id
-            == company_id,
-
-            NotificationAssignment.user_id
-            == user_id,
-
+            NotificationAssignment.company_id == company_id,
+            NotificationAssignment.user_id == user_id,
             NotificationAssignment.notification_category
             == notification_category,
-
             NotificationAssignment.enabled.is_(True),
         )
         .first()
@@ -491,10 +445,7 @@ def get_user_notification_categories(
     user_id,
     company_id,
 ):
-    """
-    Return all enabled notification-delivery categories
-    assigned to a user.
-    """
+    """Return all enabled notification categories for a user."""
 
     if not user_id or not company_id:
         return []
@@ -502,18 +453,12 @@ def get_user_notification_categories(
     assignments = (
         NotificationAssignment.query
         .filter(
-            NotificationAssignment.company_id
-            == company_id,
-
-            NotificationAssignment.user_id
-            == user_id,
-
+            NotificationAssignment.company_id == company_id,
+            NotificationAssignment.user_id == user_id,
             NotificationAssignment.enabled.is_(True),
         )
         .order_by(
-            NotificationAssignment
-            .notification_category
-            .asc()
+            NotificationAssignment.notification_category.asc()
         )
         .all()
     )
@@ -537,10 +482,13 @@ def create_notification_recipients(
     """
     Create NotificationRecipient records.
 
-    NotificationAssignment is the ONLY category-level
-    delivery control.
+    Branch-specific notifications:
+        Require active BranchMembership.
 
-    Sound preferences are completely ignored.
+    All notifications:
+        Require NotificationAssignment.
+
+    Sound preferences are not checked here.
     """
 
     if notification is None:
@@ -553,25 +501,47 @@ def create_notification_recipients(
     )
 
     if not notification_category:
-
         logger.error(
-            "BIZFLOW NOTIFICATION: "
-            "cannot create recipients because "
-            "category=%s is not valid.",
+            "BIZTRACE NOTIFICATION: invalid category=%s",
             notification.category,
         )
-
         return 0
 
+    company_id = notification.company_id
+    branch_id = notification.branch_id
+
     # -----------------------------------------------------
-    # GET USERS
+    # VALIDATE BRANCH
+    # -----------------------------------------------------
+
+    if branch_id is not None:
+
+        branch = get_notification_branch(
+            company_id,
+            branch_id,
+        )
+
+        if not branch:
+            logger.error(
+                "BIZTRACE NOTIFICATION: "
+                "branch does not belong to company. "
+                "notification=%s company=%s branch=%s",
+                notification.id,
+                company_id,
+                branch_id,
+            )
+            return 0
+
+    # -----------------------------------------------------
+    # GET ELIGIBLE USERS
     # -----------------------------------------------------
 
     if users is None:
 
         users = get_company_notification_users(
-            notification.company_id,
-            notification_category,
+            company_id=company_id,
+            notification_category=notification_category,
+            branch_id=branch_id,
         )
 
     created_count = 0
@@ -586,32 +556,30 @@ def create_notification_recipients(
             continue
 
         # Company isolation
-        if user.company_id != notification.company_id:
-
-            logger.warning(
-                "BIZFLOW NOTIFICATION: "
-                "company mismatch. "
-                "user=%s user_company=%s "
-                "notification_company=%s",
-                user.id,
-                user.company_id,
-                notification.company_id,
-            )
-
+        if user.company_id != company_id:
             continue
 
         # Active user
         if not user.is_active:
             continue
 
-        # Master in-app notification switch
+        # Master notification switch
         if not user.notification_enabled:
             continue
+
+        # Branch membership
+        if branch_id is not None:
+
+            if not user_belongs_to_notification_branch(
+                user.id,
+                branch_id,
+            ):
+                continue
 
         # Category assignment
         if not user_has_notification_assignment(
             user.id,
-            notification.company_id,
+            company_id,
             notification_category,
         ):
             continue
@@ -622,9 +590,7 @@ def create_notification_recipients(
             .filter(
                 NotificationRecipient.notification_id
                 == notification.id,
-
-                NotificationRecipient.user_id
-                == user.id,
+                NotificationRecipient.user_id == user.id,
             )
             .first()
         )
@@ -639,14 +605,16 @@ def create_notification_recipients(
         )
 
         db.session.add(recipient)
-
         created_count += 1
 
     logger.info(
-        "BIZFLOW NOTIFICATION: "
-        "created=%s notification=%s category=%s",
+        "BIZTRACE NOTIFICATION: "
+        "created=%s notification=%s company=%s "
+        "branch=%s category=%s",
         created_count,
         notification.id,
+        company_id,
+        branch_id,
         notification_category,
     )
 
@@ -672,23 +640,18 @@ def create_notification(
     send_email=False,
     dedupe_key=None,
     commit=True,
+    branch_id=None,
 ):
     """
     Create a notification.
 
+    branch_id:
+        Specific branch = notify eligible members of that branch.
+        None = company-wide notification.
+
     CATEGORY controls DELIVERY.
 
     SOUND controls ONLY SOUND.
-
-    Example:
-
-        category="sale"
-        sound="success"
-
-    means:
-
-        Sales assignment controls recipients.
-        Success sound controls audio.
     """
 
     # -----------------------------------------------------
@@ -696,48 +659,54 @@ def create_notification(
     # -----------------------------------------------------
 
     if not company_id:
-
         logger.warning(
             "BIZTRACE NOTIFICATION: "
             "notification attempted without company_id."
         )
-
         return None
+
+    # -----------------------------------------------------
+    # BRANCH VALIDATION
+    # -----------------------------------------------------
+
+    if branch_id is not None:
+
+        branch = get_notification_branch(
+            company_id,
+            branch_id,
+        )
+
+        if not branch:
+            logger.error(
+                "BIZTRACE NOTIFICATION: "
+                "invalid branch_id=%s for company_id=%s",
+                branch_id,
+                company_id,
+            )
+            return None
 
     # -----------------------------------------------------
     # CATEGORY
     # -----------------------------------------------------
 
-    category = (
-        normalize_notification_category(
-            category
-        )
-    )
+    category = normalize_notification_category(category)
 
     if not category:
-
         logger.error(
             "BIZTRACE NOTIFICATION: "
-            "notification rejected because "
-            "delivery category is invalid. "
-            "title=%s",
+            "invalid delivery category. title=%s",
             title,
         )
-
         return None
 
-    config = NOTIFICATION_TYPES.get(
-        category
-    )
+    config = NOTIFICATION_TYPES.get(category)
 
     if config is None:
-
         logger.error(
             "BIZTRACE NOTIFICATION: "
             "missing configuration for category=%s",
             category,
         )
-
         return None
 
     # -----------------------------------------------------
@@ -753,32 +722,20 @@ def create_notification(
 
     if sound is not None:
 
-        normalized_sound = normalize_sound(
-            sound
-        )
+        normalized_sound = normalize_sound(sound)
 
-        if not is_sound_type(
-            normalized_sound
-        ):
-
+        if not is_sound_type(normalized_sound):
             logger.warning(
                 "BIZTRACE NOTIFICATION: "
-                "unknown sound=%s. "
-                "No sound attached.",
+                "unknown sound=%s. No sound attached.",
                 sound,
             )
-
             sound = None
-
         else:
-
             sound = normalized_sound
 
     else:
-
-        sound = normalize_sound(
-            config.get("sound")
-        )
+        sound = normalize_sound(config.get("sound"))
 
     # -----------------------------------------------------
     # DEDUPE
@@ -789,22 +746,18 @@ def create_notification(
         existing = (
             Notification.query
             .filter(
-                Notification.dedupe_key
-                == dedupe_key
+                Notification.dedupe_key == dedupe_key
             )
             .first()
         )
 
         if existing:
-
             logger.info(
                 "BIZTRACE NOTIFICATION: "
-                "duplicate prevented. "
-                "existing=%s dedupe_key=%s",
+                "duplicate prevented. existing=%s key=%s",
                 existing.id,
                 dedupe_key,
             )
-
             return existing
 
     # -----------------------------------------------------
@@ -813,52 +766,40 @@ def create_notification(
 
     notification = Notification(
         company_id=company_id,
-
+        branch_id=branch_id,
         user_id=user_id,
-
         title=title,
-
         message=message,
-
         category=category,
-
         priority=priority,
-
         sound=sound,
-
         reference_type=reference_type,
-
         reference_id=reference_id,
-
         link=link,
-
         dedupe_key=dedupe_key,
-
         is_read=False,
     )
 
     db.session.add(notification)
-
-    # Get notification ID.
     db.session.flush()
 
     logger.info(
         "BIZTRACE NOTIFICATION: "
-        "created id=%s category=%s sound=%s company=%s",
+        "created id=%s category=%s sound=%s "
+        "company=%s branch=%s",
         notification.id,
         notification.category,
         notification.sound,
         company_id,
+        branch_id,
     )
 
     # -----------------------------------------------------
     # RECIPIENTS
     # -----------------------------------------------------
 
-    recipient_count = (
-        create_notification_recipients(
-            notification
-        )
+    recipient_count = create_notification_recipients(
+        notification
     )
 
     logger.info(
@@ -879,22 +820,14 @@ def create_notification(
     # BROWSER PUSH
     # -----------------------------------------------------
 
-    if (
-        send_browser
-        and recipient_count > 0
-    ):
+    if send_browser and recipient_count > 0:
 
         try:
-
-            send_browser_push(
-                notification
-            )
+            send_browser_push(notification)
 
         except Exception:
-
             logger.exception(
-                "BIZTRACE PUSH: "
-                "failed notification=%s",
+                "BIZTRACE PUSH: failed notification=%s",
                 notification.id,
             )
 
@@ -902,22 +835,14 @@ def create_notification(
     # EMAIL
     # -----------------------------------------------------
 
-    if (
-        send_email
-        and recipient_count > 0
-    ):
+    if send_email and recipient_count > 0:
 
         try:
-
-            send_email_notification(
-                notification
-            )
+            send_email_notification(notification)
 
         except Exception:
-
             logger.exception(
-                "BIZTRACE EMAIL: "
-                "failed notification=%s",
+                "BIZTRACE EMAIL: failed notification=%s",
                 notification.id,
             )
 
@@ -928,9 +853,7 @@ def create_notification(
 # GET ACTUAL RECIPIENT IDS
 # =========================================================
 
-def get_notification_recipient_user_ids(
-    notification,
-):
+def get_notification_recipient_user_ids(notification):
     """
     NotificationRecipient is the source of truth for
     actual notification recipients.
@@ -960,49 +883,32 @@ def get_notification_recipient_user_ids(
 
 def send_browser_push(notification):
     """
-    Send Web Push only to users who actually received
-    the notification.
+    Send Web Push only to actual notification recipients.
 
-    Sound preferences are NOT checked here.
-
-    The browser/client receives the sound identifier and
-    decides whether the user's sound preference allows it.
+    Branch filtering has already happened when recipients
+    were created.
     """
 
     logger.info(
-        "================================================="
-    )
-
-    logger.info(
-        "BIZTRACE PUSH: starting "
-        "notification=%s "
-        "company=%s "
-        "category=%s "
-        "sound=%s",
+        "BIZTRACE PUSH: starting notification=%s "
+        "company=%s branch=%s category=%s sound=%s",
         notification.id,
         notification.company_id,
+        notification.branch_id,
         notification.category,
         notification.sound,
     )
 
-    # -----------------------------------------------------
-    # IMPORT
-    # -----------------------------------------------------
-
     try:
-
         from pywebpush import (
             webpush,
             WebPushException,
         )
 
     except ImportError:
-
         logger.error(
-            "BIZTRACE PUSH: "
-            "pywebpush is not installed."
+            "BIZTRACE PUSH: pywebpush is not installed."
         )
-
         return
 
     # -----------------------------------------------------
@@ -1010,19 +916,14 @@ def send_browser_push(notification):
     # -----------------------------------------------------
 
     recipient_user_ids = (
-        get_notification_recipient_user_ids(
-            notification
-        )
+        get_notification_recipient_user_ids(notification)
     )
 
     if not recipient_user_ids:
-
         logger.info(
-            "BIZTRACE PUSH: "
-            "no recipients notification=%s",
+            "BIZTRACE PUSH: no recipients notification=%s",
             notification.id,
         )
-
         return
 
     # -----------------------------------------------------
@@ -1032,59 +933,42 @@ def send_browser_push(notification):
     subscriptions = (
         PushSubscription.query
         .filter(
-            PushSubscription.company_id
-            == notification.company_id,
-
-            PushSubscription.user_id.in_(
-                recipient_user_ids
-            ),
+            PushSubscription.company_id == notification.company_id,
+            PushSubscription.user_id.in_(recipient_user_ids),
         )
         .all()
     )
 
     if not subscriptions:
-
         logger.info(
-            "BIZTRACE PUSH: "
-            "no browser subscriptions "
+            "BIZTRACE PUSH: no browser subscriptions "
             "notification=%s",
             notification.id,
         )
-
         return
 
     # -----------------------------------------------------
     # VAPID
     # -----------------------------------------------------
 
-    vapid_private_key = (
-        current_app.config.get(
-            "VAPID_PRIVATE_KEY"
-        )
+    vapid_private_key = current_app.config.get(
+        "VAPID_PRIVATE_KEY"
     )
 
-    vapid_subject = (
-        current_app.config.get(
-            "VAPID_SUBJECT"
-        )
+    vapid_subject = current_app.config.get(
+        "VAPID_SUBJECT"
     )
 
     if not vapid_private_key:
-
         logger.error(
-            "BIZTRACE PUSH: "
-            "VAPID_PRIVATE_KEY is missing."
+            "BIZTRACE PUSH: VAPID_PRIVATE_KEY is missing."
         )
-
         return
 
     if not vapid_subject:
-
         logger.error(
-            "BIZTRACE PUSH: "
-            "VAPID_SUBJECT is missing."
+            "BIZTRACE PUSH: VAPID_SUBJECT is missing."
         )
-
         return
 
     # -----------------------------------------------------
@@ -1093,33 +977,15 @@ def send_browser_push(notification):
 
     payload = {
         "id": notification.id,
-
         "title": notification.title,
-
         "message": notification.message,
-
-        # DELIVERY CATEGORY
         "category": notification.category,
-
         "priority": notification.priority,
-
-        # SOUND ONLY
-        "sound": normalize_sound(
-            notification.sound
-        ),
-
-        # Backward compatibility
-        "sound_type": normalize_sound(
-            notification.sound
-        ),
-
+        "sound": normalize_sound(notification.sound),
+        "sound_type": normalize_sound(notification.sound),
         "link": notification.link,
-
-        "details_url": (
-            f"/notifications/"
-            f"{notification.id}"
-        ),
-
+        "details_url": f"/notifications/{notification.id}",
+        "branch_id": notification.branch_id,
         "created_at": (
             normalize_utc_datetime(
                 notification.created_at
@@ -1128,11 +994,6 @@ def send_browser_push(notification):
             else None
         ),
     }
-
-    logger.info(
-        "BIZTRACE PUSH PAYLOAD: %s",
-        payload,
-    )
 
     # -----------------------------------------------------
     # SEND
@@ -1145,7 +1006,6 @@ def send_browser_push(notification):
 
         subscription_info = {
             "endpoint": subscription.endpoint,
-
             "keys": {
                 "p256dh": subscription.p256dh,
                 "auth": subscription.auth,
@@ -1156,35 +1016,21 @@ def send_browser_push(notification):
 
             webpush(
                 subscription_info,
-
-                json.dumps(
-                    payload
-                ),
-
-                vapid_private_key=
-                    vapid_private_key,
-
+                json.dumps(payload),
+                vapid_private_key=vapid_private_key,
                 vapid_claims={
-                    "sub":
-                        vapid_subject
+                    "sub": vapid_subject,
                 },
             )
 
             successful_sends += 1
-
-            subscription.updated_at = (
-                utc_now()
-            )
+            subscription.updated_at = utc_now()
 
         except WebPushException as exc:
 
             failed_sends += 1
 
-            response = getattr(
-                exc,
-                "response",
-                None,
-            )
+            response = getattr(exc, "response", None)
 
             status_code = getattr(
                 response,
@@ -1193,36 +1039,24 @@ def send_browser_push(notification):
             )
 
             logger.error(
-                "BIZTRACE PUSH: "
-                "WebPushException "
-                "subscription=%s "
-                "user=%s "
-                "status=%s "
-                "error=%s",
+                "BIZTRACE PUSH: WebPushException "
+                "subscription=%s user=%s status=%s error=%s",
                 subscription.id,
                 subscription.user_id,
                 status_code,
                 exc,
             )
 
-            if status_code in {
-                404,
-                410,
-            }:
-
-                db.session.delete(
-                    subscription
-                )
+            if status_code in {404, 410}:
+                db.session.delete(subscription)
 
         except Exception as exc:
 
             failed_sends += 1
 
             logger.exception(
-                "BIZTRACE PUSH: "
-                "unexpected error "
-                "subscription=%s "
-                "user=%s: %s",
+                "BIZTRACE PUSH: unexpected error "
+                "subscription=%s user=%s: %s",
                 subscription.id,
                 subscription.user_id,
                 exc,
@@ -1233,53 +1067,67 @@ def send_browser_push(notification):
     # -----------------------------------------------------
 
     if successful_sends > 0:
-
         notification.browser_sent = True
 
     db.session.commit()
 
     logger.info(
-        "BIZTRACE PUSH: completed "
-        "notification=%s "
-        "successful=%s "
-        "failed=%s",
+        "BIZTRACE PUSH: completed notification=%s "
+        "successful=%s failed=%s",
         notification.id,
         successful_sends,
         failed_sends,
     )
 
-    logger.info(
-        "================================================="
-    )
-
 
 # =========================================================
-# EMAIL
+# EMAIL - RESEND
 # =========================================================
 
-def send_email_notification(
-    notification,
-):
+def send_email_notification(notification):
     """
-    Send email only to users with NotificationRecipient.
+    Send notification emails using Resend.
 
-    Therefore email follows notification assignment.
-
-    Sound preferences have no effect on email.
+    Only actual NotificationRecipient users are considered.
+    Branch filtering is inherited from recipient creation.
     """
 
     try:
-
-        from flask_mail import Message
-        from app.extensions import mail
+        import resend
 
     except ImportError:
-
-        logger.warning(
-            "Flask-Mail is not installed."
+        logger.exception(
+            "Resend SDK is not installed."
         )
-
         return
+
+    # -----------------------------------------------------
+    # RESEND CONFIGURATION
+    # -----------------------------------------------------
+
+    api_key = (
+        current_app.config.get("RESEND_API_KEY")
+        or os.getenv("RESEND_API_KEY")
+    )
+
+    sender_email = (
+        current_app.config.get("RESEND_FROM_EMAIL")
+        or os.getenv("RESEND_FROM_EMAIL")
+    )
+
+    if not api_key:
+        logger.error(
+            "RESEND ERROR: RESEND_API_KEY is missing."
+        )
+        return
+
+    if not sender_email:
+        logger.error(
+            "RESEND ERROR: RESEND_FROM_EMAIL is missing."
+        )
+        return
+
+    resend.api_key = api_key
 
     # -----------------------------------------------------
     # ACTUAL RECIPIENTS
@@ -1289,18 +1137,12 @@ def send_email_notification(
         User.query
         .join(
             NotificationRecipient,
-            NotificationRecipient.user_id
-            == User.id,
+            NotificationRecipient.user_id == User.id,
         )
         .filter(
             NotificationRecipient.notification_id
             == notification.id,
-
-            User.company_id
-            == notification.company_id,
-
             User.is_active.is_(True),
-
             User.email.isnot(None),
         )
         .distinct()
@@ -1308,9 +1150,146 @@ def send_email_notification(
     )
 
     sent_count = 0
+    failed_count = 0
 
     # -----------------------------------------------------
-    # SEND
+    # SAFE EMAIL CONTENT
+    # -----------------------------------------------------
+
+    safe_title = html.escape(
+        notification.title or "BizTrace IMS Notification"
+    )
+
+    safe_message = html.escape(
+        notification.message or ""
+    ).replace("\n", "<br>")
+
+    notification_link = (
+        notification.link
+        or current_app.config.get("APP_URL")
+        or "https://biztraceimsapp.online"
+    )
+
+    safe_link = html.escape(
+        notification_link,
+        quote=True,
+    )
+
+    # -----------------------------------------------------
+    # EMAIL HTML
+    # -----------------------------------------------------
+
+    email_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1.0">
+    </head>
+
+    <body style="
+        margin:0;
+        padding:0;
+        background:#f4f6fa;
+        font-family:Arial,Helvetica,sans-serif;
+    ">
+
+        <div style="
+            max-width:600px;
+            margin:30px auto;
+            background:#ffffff;
+            border-radius:12px;
+            overflow:hidden;
+            border:1px solid #e5e7eb;
+        ">
+
+            <div style="
+                background:#0a84ff;
+                padding:25px;
+                color:#ffffff;
+            ">
+                <h2 style="margin:0;">
+                    BizTrace IMS
+                </h2>
+
+                <p style="
+                    margin:8px 0 0;
+                    font-size:13px;
+                ">
+                    Business Management Notification
+                </p>
+            </div>
+
+            <div style="padding:30px;">
+
+                <h2 style="
+                    color:#1f2937;
+                    font-size:21px;
+                    margin-top:0;
+                ">
+                    {safe_title}
+                </h2>
+
+                <p style="
+                    color:#4b5563;
+                    font-size:15px;
+                    line-height:1.7;
+                ">
+                    {safe_message}
+                </p>
+
+                <div style="margin-top:30px;">
+
+                    <a href="{safe_link}"
+                       style="
+                           display:inline-block;
+                           background:#0a84ff;
+                           color:#ffffff;
+                           padding:13px 22px;
+                           text-decoration:none;
+                           border-radius:7px;
+                           font-weight:bold;
+                       ">
+                        Open BizTrace IMS
+                    </a>
+
+                </div>
+
+            </div>
+
+            <div style="
+                padding:20px;
+                background:#f9fafb;
+                text-align:center;
+                color:#9ca3af;
+                font-size:12px;
+            ">
+                This is an automated notification from BizTrace IMS.
+                <br>
+                Please do not reply directly to this email.
+            </div>
+
+        </div>
+
+    </body>
+    </html>
+    """
+
+    # -----------------------------------------------------
+    # PLAIN TEXT
+    # -----------------------------------------------------
+
+    email_text = (
+        f"{notification.title}\n\n"
+        f"{notification.message}\n\n"
+        f"Open BizTrace IMS:\n"
+        f"{notification_link}\n\n"
+        f"BizTrace IMS"
+    )
+
+    # -----------------------------------------------------
+    # SEND EMAILS
     # -----------------------------------------------------
 
     for user in users:
@@ -1318,76 +1297,52 @@ def send_email_notification(
         if not user.email_notification_enabled:
             continue
 
-        message = Message(
-            subject=notification.title,
-
-            recipients=[
-                user.email
-            ],
-        )
-
-        message.body = (
-            f"{notification.title}\n\n"
-            f"{notification.message}\n\n"
-            f"BizTrace IMS"
-        )
-
-        message.html = f"""
-        <div style="
-            font-family:Arial,sans-serif;
-            max-width:600px;
-            margin:auto;
-            padding:30px;
-        ">
-
-            <h2>
-                {notification.title}
-            </h2>
-
-            <p>
-                {notification.message}
-            </p>
-
-            <p>
-                <a href="{notification.link or '#'}">
-                    Open BizTrace IMS
-                </a>
-            </p>
-
-        </div>
-        """
-
         try:
 
-            mail.send(
-                message
-            )
+            response = resend.Emails.send({
+                "from": sender_email,
+                "to": [user.email],
+                "subject": notification.title,
+                "html": email_html,
+                "text": email_text,
+            })
 
-            sent_count += 1
+            if response:
+                sent_count += 1
+
+                logger.info(
+                    "BIZTRACE RESEND: notification=%s "
+                    "email=%s sent successfully.",
+                    notification.id,
+                    user.email,
+                )
 
         except Exception:
 
+            failed_count += 1
+
             logger.exception(
-                "Unable to send notification "
-                "email to %s",
+                "BIZTRACE RESEND: "
+                "unable to send notification email to %s",
                 user.email,
             )
 
     # -----------------------------------------------------
-    # STATUS
+    # UPDATE EMAIL STATUS
     # -----------------------------------------------------
 
     if sent_count > 0:
-
         notification.email_sent = True
 
     db.session.commit()
 
     logger.info(
-        "BIZTRACE EMAIL: "
-        "notification=%s sent=%s",
+        "BIZTRACE RESEND SUMMARY: "
+        "notification=%s sent=%s failed=%s total=%s",
         notification.id,
         sent_count,
+        failed_count,
+        len(users),
     )
 
 
@@ -1404,45 +1359,31 @@ def notify_success(
     link=None,
     reference_type=None,
     reference_id=None,
+    branch_id=None,
 ):
     """
-    Create a notification with SUCCESS sound.
+    Create a success notification.
 
-    Delivery:
-        notification_category
+    branch_id=None:
+        Company-wide notification.
 
-    Sound:
-        success
-
-    Example:
-
-        category = sale
-        sound    = success
+    branch_id supplied:
+        Only eligible members of that branch.
     """
 
     return create_notification(
         company_id=company_id,
-
+        branch_id=branch_id,
         user_id=user_id,
-
         title=title,
-
         message=message,
-
         category=notification_category,
-
         priority="normal",
-
         sound="success",
-
         link=link,
-
         reference_type=reference_type,
-
         reference_id=reference_id,
-
         send_browser=True,
-
         send_email=False,
     )
 
@@ -1460,40 +1401,31 @@ def notify_error(
     link=None,
     reference_type=None,
     reference_id=None,
+    branch_id=None,
 ):
     """
-    Create a notification with ERROR sound.
+    Create an error notification.
 
-    Delivery:
-        notification_category
+    branch_id=None:
+        Company-wide notification.
 
-    Sound:
-        error
+    branch_id supplied:
+        Only eligible members of that branch.
     """
 
     return create_notification(
         company_id=company_id,
-
+        branch_id=branch_id,
         user_id=user_id,
-
         title=title,
-
         message=message,
-
         category=notification_category,
-
         priority="high",
-
         sound="error",
-
         link=link,
-
         reference_type=reference_type,
-
         reference_id=reference_id,
-
         send_browser=True,
-
         send_email=True,
     )
 
@@ -1505,51 +1437,105 @@ def notify_error(
 def notify_low_stock(
     product,
     user_id=None,
+    branch_id=None,
 ):
     """
     Create a low-stock notification.
+
+    BRANCH-SPECIFIC:
+        Uses BranchStock.quantity and BranchStock.minimum_stock.
+
+    COMPANY-WIDE:
+        Uses Product.quantity and Product.minimum_stock.
 
     DELIVERY CATEGORY:
         inventory
 
     SOUND:
         low-stock
-
-    Therefore:
-
-        Inventory assignment controls delivery.
-
-        Low Stock sound preference controls audio.
-
-    Sound preferences do NOT create recipients.
     """
 
     if not product:
-
         logger.warning(
             "BIZTRACE LOW STOCK: "
             "notify_low_stock called without product."
         )
-
         return None
 
     company_id = product.company_id
 
     # -----------------------------------------------------
-    # STOCK
+    # STOCK SOURCE
     # -----------------------------------------------------
 
-    quantity = Decimal(
-        str(
-            product.quantity or 0
-        )
-    )
+    if branch_id is not None:
 
-    minimum_stock = Decimal(
-        str(
-            product.minimum_stock or 0
+        branch = get_notification_branch(
+            company_id,
+            branch_id,
         )
-    )
+
+        if not branch:
+            logger.warning(
+                "BIZTRACE LOW STOCK: invalid branch=%s",
+                branch_id,
+            )
+            return None
+
+        # Find the product's stock record in this branch.
+        branch_stock = (
+            BranchStock.query
+            .filter_by(
+                branch_id=branch_id,
+                product_id=product.id,
+            )
+            .first()
+        )
+
+        if not branch_stock:
+            logger.warning(
+                "BIZTRACE LOW STOCK: "
+                "no BranchStock found for product=%s branch=%s",
+                product.id,
+                branch_id,
+            )
+            return None
+
+        quantity = Decimal(
+            str(branch_stock.quantity or 0)
+        )
+
+        reserved_quantity = Decimal(
+            str(branch_stock.reserved_quantity or 0)
+        )
+
+        minimum_stock = Decimal(
+            str(branch_stock.minimum_stock or 0)
+        )
+
+        available_quantity = max(
+            quantity - reserved_quantity,
+            Decimal("0"),
+        )
+
+        stock_location = branch.name
+
+    else:
+
+        # Preserve the existing company-wide calculation.
+        quantity = Decimal(
+            str(product.quantity or 0)
+        )
+
+        reserved_quantity = Decimal("0")
+
+        minimum_stock = Decimal(
+            str(product.minimum_stock or 0)
+        )
+
+        available_quantity = quantity
+
+        stock_location = "Company-wide"
 
     # -----------------------------------------------------
     # LOW STOCK CHECK
@@ -1562,41 +1548,42 @@ def notify_low_stock(
     # COMPANY DAY
     # -----------------------------------------------------
 
-    company_today = (
-        company_now().date()
-    )
+    company_today = company_now().date()
 
     today_start, tomorrow_start = (
-        company_day_boundaries(
-            company_today
-        )
+        company_day_boundaries(company_today)
     )
 
     # -----------------------------------------------------
-    # DAILY DUPLICATE
+    # DAILY DUPLICATE CHECK
     # -----------------------------------------------------
 
-    existing = (
+    existing_query = (
         Notification.query
         .filter(
-            Notification.company_id
-            == company_id,
-
-            Notification.category
-            == "inventory",
-
-            Notification.reference_type
-            == "Product",
-
-            Notification.reference_id
-            == product.id,
-
-            Notification.created_at
-            >= today_start,
-
-            Notification.created_at
-            < tomorrow_start,
+            Notification.company_id == company_id,
+            Notification.category == "inventory",
+            Notification.reference_type == "Product",
+            Notification.reference_id == product.id,
+            Notification.created_at >= today_start,
+            Notification.created_at < tomorrow_start,
         )
+    )
+
+    if branch_id is None:
+
+        existing_query = existing_query.filter(
+            Notification.branch_id.is_(None)
+        )
+
+    else:
+
+        existing_query = existing_query.filter(
+            Notification.branch_id == branch_id
+        )
+
+    existing = (
+        existing_query
         .order_by(
             Notification.created_at.desc()
         )
@@ -1627,51 +1614,55 @@ def notify_low_stock(
         )
 
     # -----------------------------------------------------
-    # CREATE
+    # MESSAGE
+    # -----------------------------------------------------
+
+    if branch_id is not None:
+
+        message = (
+            f"{product.name} is low on stock at "
+            f"{stock_location}. "
+            f"Physical quantity: {quantity:g}. "
+            f"Reserved quantity: {reserved_quantity:g}. "
+            f"Available quantity: {available_quantity:g}. "
+            f"Minimum stock: {minimum_stock:g}."
+        )
+
+    else:
+
+        message = (
+            f"{product.name} is low on stock. "
+            f"Current quantity: {quantity:g}. "
+            f"Minimum stock: {minimum_stock:g}."
+        )
+
+    # -----------------------------------------------------
+    # CREATE NOTIFICATION
     # -----------------------------------------------------
 
     notification = create_notification(
         company_id=company_id,
-
+        branch_id=branch_id,
         user_id=user_id,
-
         title="Low Stock Warning",
-
-        message=(
-            f"{product.name} is low on stock. "
-            f"Current quantity: "
-            f"{quantity:g}. "
-            f"Minimum stock: "
-            f"{minimum_stock:g}."
-        ),
-
-        # DELIVERY CATEGORY
+        message=message,
         category="inventory",
-
         priority="high",
-
-        # SOUND ONLY
         sound="low-stock",
-
         reference_type="Product",
-
         reference_id=product.id,
-
         link=link,
-
         send_browser=True,
-
         send_email=True,
     )
 
     if notification:
-
         logger.warning(
             "BIZTRACE LOW STOCK: "
-            "created notification=%s "
-            "category=inventory "
-            "sound=low-stock",
+            "created notification=%s product=%s branch=%s",
             notification.id,
+            product.id,
+            branch_id,
         )
 
     return notification
@@ -1688,7 +1679,7 @@ def check_financial_alerts(
     user_id=None,
 ):
     """
-    Calculate:
+    Calculate company-wide:
 
         Sales
         COGS
@@ -1696,14 +1687,8 @@ def check_financial_alerts(
         Gross Profit
         Net Profit
 
-    Creates financial notifications when losses occur.
-
-    DELIVERY CATEGORY:
-        financial
-
-    SOUNDS:
-        gross-loss
-        net-loss
+    Financial notifications remain company-wide because
+    this calculation aggregates the entire company.
     """
 
     from sqlalchemy import func
@@ -1712,17 +1697,8 @@ def check_financial_alerts(
     # NORMALIZE
     # -----------------------------------------------------
 
-    start_datetime = (
-        normalize_utc_datetime(
-            start_datetime
-        )
-    )
-
-    end_datetime = (
-        normalize_utc_datetime(
-            end_datetime
-        )
-    )
+    start_datetime = normalize_utc_datetime(start_datetime)
+    end_datetime = normalize_utc_datetime(end_datetime)
 
     # -----------------------------------------------------
     # VALIDATE
@@ -1733,10 +1709,8 @@ def check_financial_alerts(
         or end_datetime is None
         or end_datetime <= start_datetime
     ):
-
         logger.error(
-            "BIZTRACE FINANCIAL ALERT: "
-            "invalid financial period."
+            "BIZTRACE FINANCIAL ALERT: invalid financial period."
         )
 
         return {
@@ -1753,22 +1727,12 @@ def check_financial_alerts(
 
     sales = (
         db.session.query(
-            func.coalesce(
-                func.sum(
-                    Sale.total
-                ),
-                0,
-            )
+            func.coalesce(func.sum(Sale.total), 0)
         )
         .filter(
-            Sale.company_id
-            == company_id,
-
-            Sale.sale_date
-            >= start_datetime,
-
-            Sale.sale_date
-            < end_datetime,
+            Sale.company_id == company_id,
+            Sale.sale_date >= start_datetime,
+            Sale.sale_date < end_datetime,
         )
         .scalar()
         or 0
@@ -1782,31 +1746,23 @@ def check_financial_alerts(
         db.session.query(
             func.coalesce(
                 func.sum(
-                    SaleItem.quantity
-                    * Product.purchase_price
+                    SaleItem.quantity * Product.purchase_price
                 ),
                 0,
             )
         )
         .join(
             Sale,
-            Sale.id
-            == SaleItem.sale_id,
+            Sale.id == SaleItem.sale_id,
         )
         .join(
             Product,
-            Product.id
-            == SaleItem.product_id,
+            Product.id == SaleItem.product_id,
         )
         .filter(
-            Sale.company_id
-            == company_id,
-
-            Sale.sale_date
-            >= start_datetime,
-
-            Sale.sale_date
-            < end_datetime,
+            Sale.company_id == company_id,
+            Sale.sale_date >= start_datetime,
+            Sale.sale_date < end_datetime,
         )
         .scalar()
         or 0
@@ -1818,22 +1774,12 @@ def check_financial_alerts(
 
     expenses = (
         db.session.query(
-            func.coalesce(
-                func.sum(
-                    Expense.amount
-                ),
-                0,
-            )
+            func.coalesce(func.sum(Expense.amount), 0)
         )
         .filter(
-            Expense.company_id
-            == company_id,
-
-            Expense.expense_date
-            >= start_datetime,
-
-            Expense.expense_date
-            < end_datetime,
+            Expense.company_id == company_id,
+            Expense.expense_date >= start_datetime,
+            Expense.expense_date < end_datetime,
         )
         .scalar()
         or 0
@@ -1843,77 +1789,56 @@ def check_financial_alerts(
     # DECIMAL
     # -----------------------------------------------------
 
-    sales = Decimal(
-        str(sales)
-    )
-
-    cogs = Decimal(
-        str(cogs)
-    )
-
-    expenses = Decimal(
-        str(expenses)
-    )
+    sales = Decimal(str(sales))
+    cogs = Decimal(str(cogs))
+    expenses = Decimal(str(expenses))
 
     # -----------------------------------------------------
     # CALCULATIONS
     # -----------------------------------------------------
 
-    gross_profit = (
-        sales - cogs
-    )
-
-    net_profit = (
-        gross_profit - expenses
-    )
+    gross_profit = sales - cogs
+    net_profit = gross_profit - expenses
 
     # -----------------------------------------------------
     # GROSS LOSS
     # -----------------------------------------------------
 
-    if gross_profit < 0:
+    gross_loss = (
+        abs(gross_profit)
+        if gross_profit < 0
+        else Decimal("0")
+    )
 
-        create_loss_notification(
-            company_id=company_id,
-
-            user_id=user_id,
-
-            loss_type="gross_loss",
-
-            title="Gross Loss Detected",
-
-            amount=abs(
-                gross_profit
-            ),
-
-            start_datetime=start_datetime,
-
-            end_datetime=end_datetime,
-        )
+    create_loss_notification(
+        company_id=company_id,
+        user_id=user_id,
+        loss_type="gross_loss",
+        title="Gross Loss",
+        amount=gross_loss,
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+    )
 
     # -----------------------------------------------------
     # NET LOSS
     # -----------------------------------------------------
 
-    if net_profit < 0:
+    net_loss = (
+        abs(net_profit)
+        if net_profit < 0
+        else Decimal("0")
+    )
 
-        create_loss_notification(
-            company_id=company_id,
-
-            user_id=user_id,
-
-            loss_type="net_loss",
-
-            title="Net Loss Detected",
-
-            amount=abs(
-                net_profit
-            ),
-
-            start_datetime=start_datetime,
-
-            end_datetime=end_datetime,
-        )
+    create_loss_notification(
+        company_id=company_id,
+        user_id=user_id,
+        loss_type="net_loss",
+        title="Net Loss",
+        amount=net_loss,
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+    )
 
     return {
         "sales": sales,
@@ -1938,76 +1863,42 @@ def create_loss_notification(
     end_datetime,
 ):
     """
-    Create a financial loss notification.
+    Create financial loss notifications only when the
+    loss amount changes.
 
-    DELIVERY CATEGORY:
-        financial
+    Supports:
+        - New loss
+        - Increased loss
+        - Reduced loss
+        - Loss recovery
 
-    SOUND:
-        gross-loss OR net-loss
-
-    IMPORTANT:
-
-    Notification.reference_id is an INTEGER.
-
-    Therefore the financial period is stored in dedupe_key
-    instead of incorrectly placing a string into reference_id.
+    Financial notifications are company-wide.
     """
 
     # -----------------------------------------------------
     # NORMALIZE DATES
     # -----------------------------------------------------
 
-    start_datetime = (
-        normalize_utc_datetime(
-            start_datetime
-        )
-    )
+    start_datetime = normalize_utc_datetime(start_datetime)
+    end_datetime = normalize_utc_datetime(end_datetime)
 
-    end_datetime = (
-        normalize_utc_datetime(
-            end_datetime
-        )
-    )
-
-    # -----------------------------------------------------
-    # COMPANY PERIOD
-    # -----------------------------------------------------
-
-    company_start = (
-        to_company_datetime(
-            start_datetime
-        )
-    )
-
-    company_end = (
-        to_company_datetime(
-            end_datetime
-        )
-    )
-
-    if (
-        company_start is None
-        or company_end is None
-    ):
+    if start_datetime is None or end_datetime is None:
         return None
 
-    start_date = (
-        company_start.date()
-    )
+    company_start = to_company_datetime(start_datetime)
+    company_end = to_company_datetime(end_datetime)
+
+    if company_start is None or company_end is None:
+        return None
+
+    start_date = company_start.date()
 
     end_date = (
-        company_end
-        - timedelta(
-            microseconds=1
-        )
+        company_end - timedelta(microseconds=1)
     ).date()
 
-    period_key = (
-        f"{start_date}"
-        f"_"
-        f"{end_date}"
-    )
+    period_key = f"{start_date}_{end_date}"
+    display_period = period_key.replace("_", " to ")
 
     # -----------------------------------------------------
     # LOSS TYPE
@@ -2020,130 +1911,219 @@ def create_loss_notification(
         .replace("-", "_")
     )
 
-    if loss_type not in {
-        "gross_loss",
-        "net_loss",
-    }:
-
+    if loss_type not in {"gross_loss", "net_loss"}:
         logger.error(
-            "BIZTRACE FINANCIAL ALERT: "
-            "invalid loss type=%s",
+            "BIZTRACE FINANCIAL ALERT: invalid loss type=%s",
             loss_type,
         )
+        return None
 
+    sound = (
+        "gross-loss"
+        if loss_type == "gross_loss"
+        else "net-loss"
+    )
+
+    # -----------------------------------------------------
+    # NORMALIZE AMOUNT
+    # -----------------------------------------------------
+
+    current_loss = Decimal(
+        str(amount or 0)
+    ).quantize(Decimal("0.01"))
+
+    if current_loss < 0:
+        current_loss = abs(current_loss)
+
+    # -----------------------------------------------------
+    # PERIOD TRACKING KEY
+    # -----------------------------------------------------
+
+    tracking_prefix = (
+        f"financial:v2:"
+        f"{company_id}:"
+        f"{loss_type}:"
+        f"{period_key}:"
+    )
+
+    previous_notification = (
+        Notification.query
+        .filter(
+            Notification.company_id == company_id,
+            Notification.dedupe_key.startswith(
+                tracking_prefix,
+                autoescape=True,
+            ),
+        )
+        .order_by(
+            Notification.created_at.desc(),
+            Notification.id.desc(),
+        )
+        .first()
+    )
+
+    previous_loss = None
+
+    if previous_notification:
+
+        try:
+
+            previous_amount_text = (
+                previous_notification.dedupe_key[
+                    len(tracking_prefix):
+                ]
+            )
+
+            previous_loss = Decimal(previous_amount_text)
+
+        except (ValueError, TypeError):
+            previous_loss = None
+
+    # -----------------------------------------------------
+    # NO PREVIOUS LOSS
+    # -----------------------------------------------------
+
+    if previous_loss is None:
+
+        if current_loss <= 0:
+            return None
+
+        notification_title = (
+            "Gross Loss Detected"
+            if loss_type == "gross_loss"
+            else "Net Loss Detected"
+        )
+
+        message = (
+            f"Your business recorded a "
+            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
+            f"loss of {format_currency(current_loss)} "
+            f"for {display_period}."
+        )
+
+        if loss_type == "gross_loss":
+
+            message += (
+                " Your cost of goods sold exceeded "
+                "your total sales during this reporting period."
+            )
+
+        else:
+
+            message += (
+                " Your total expenses exceeded your gross profit "
+                "during this reporting period."
+            )
+
+    # -----------------------------------------------------
+    # NO CHANGE
+    # -----------------------------------------------------
+
+    elif current_loss == previous_loss:
         return None
 
     # -----------------------------------------------------
-    # SOUND
+    # LOSS RECOVERED
     # -----------------------------------------------------
 
-    if loss_type == "gross_loss":
+    elif current_loss == 0 and previous_loss > 0:
 
-        sound = "gross-loss"
+        notification_title = (
+            "Gross Loss Recovered"
+            if loss_type == "gross_loss"
+            else "Net Loss Recovered"
+        )
+
+        message = (
+            f"Your business has recovered from its "
+            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
+            f"loss for {display_period}. "
+            f"The previous loss of "
+            f"{format_currency(previous_loss)} "
+            f"has been eliminated."
+        )
+
+    # -----------------------------------------------------
+    # LOSS INCREASED
+    # -----------------------------------------------------
+
+    elif current_loss > previous_loss:
+
+        notification_title = (
+            "Gross Loss Increased"
+            if loss_type == "gross_loss"
+            else "Net Loss Increased"
+        )
+
+        message = (
+            f"Your business's "
+            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
+            f"loss increased from "
+            f"{format_currency(previous_loss)} "
+            f"to {format_currency(current_loss)} "
+            f"for {display_period}."
+        )
+
+    # -----------------------------------------------------
+    # LOSS REDUCED
+    # -----------------------------------------------------
 
     else:
 
-        sound = "net-loss"
+        notification_title = (
+            "Gross Loss Reduced"
+            if loss_type == "gross_loss"
+            else "Net Loss Reduced"
+        )
+
+        message = (
+            f"Your business's "
+            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
+            f"loss reduced from "
+            f"{format_currency(previous_loss)} "
+            f"to {format_currency(current_loss)} "
+            f"for {display_period}."
+        )
 
     # -----------------------------------------------------
-    # DEDUPE KEY
-    # -----------------------------------------------------
-    #
-    # Notification.dedupe_key is String(255).
-    #
-    # This is the correct place to store the unique
-    # financial-period identifier.
+    # UNIQUE NOTIFICATION KEY
     # -----------------------------------------------------
 
     dedupe_key = (
-        f"financial:"
-        f"{company_id}:"
-        f"{loss_type}:"
-        f"{start_datetime.isoformat()}:"
-        f"{end_datetime.isoformat()}"
+        tracking_prefix
+        + format(current_loss, ".2f")
     )
 
     # -----------------------------------------------------
-    # MESSAGE
-    # -----------------------------------------------------
-
-    formatted_amount = (
-        format_currency(
-            amount
-        )
-    )
-
-    if loss_type == "gross_loss":
-
-        message = (
-            f"Gross loss of "
-            f"{formatted_amount} "
-            f"was detected for "
-            f"{period_key}."
-        )
-
-    else:
-
-        message = (
-            f"Net loss of "
-            f"{formatted_amount} "
-            f"was detected for "
-            f"{period_key}."
-        )
-
-    # -----------------------------------------------------
-    # CREATE
-    # -----------------------------------------------------
-    #
-    # DELIVERY:
-    #
-    #     financial
-    #
-    # SOUND:
-    #
-    #     gross-loss / net-loss
+    # CREATE NOTIFICATION
     # -----------------------------------------------------
 
     notification = create_notification(
         company_id=company_id,
-
+        branch_id=None,
         user_id=user_id,
-
-        title=title,
-
+        title=notification_title,
         message=message,
-
         category="financial",
-
         priority="critical",
-
         sound=sound,
-
         reference_type="FinancialPeriod",
-
-        # reference_id MUST remain an integer.
-        # No specific database object is being referenced.
         reference_id=None,
-
         link=None,
-
         dedupe_key=dedupe_key,
-
         send_browser=True,
-
         send_email=True,
     )
 
     if notification:
-
         logger.warning(
             "BIZTRACE FINANCIAL ALERT: "
-            "created notification=%s "
-            "category=financial "
-            "sound=%s "
-            "period=%s",
+            "notification=%s type=%s "
+            "previous_loss=%s current_loss=%s period=%s",
             notification.id,
-            sound,
+            loss_type,
+            previous_loss,
+            current_loss,
             period_key,
         )
 
