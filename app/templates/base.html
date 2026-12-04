@@ -1135,6 +1135,9 @@
                     or current_user.has_permission("view_suppliers")
                     or current_user.has_permission("view_products")
                     or current_user.has_permission("view_categories")
+                    or current_user.has_permission("view_production")
+                    or current_user.has_permission("view_storefront_orders")
+
                 %}
 
                 <div class="nav-section">
@@ -1159,6 +1162,16 @@
 
                     </a>
 
+                    {% endif %}
+
+                    {% if current_user.has_permission("view_storefront_orders") %}
+                    <a
+                        href="{{ url_for('storefront_admin.dashboard') }}"
+                        class="nav-item {% if request.endpoint and request.endpoint.startswith('storefront_admin.') %}active{% endif %}"
+                    >
+                        <i class="bi bi-shop"></i>
+                        <span>Storefront Orders</span>
+                    </a>
                     {% endif %}
 
 
@@ -1283,7 +1296,24 @@
 
                     </a>
 
-                    {% endif %}
+                    {% endif %}   
+
+                {% if current_user.has_permission("view_production")
+                    and g.current_company
+                    and g.current_company.production_enabled %}
+
+                    <a
+                        href="{{ url_for('production.production') }}"
+                        class="nav-item {% if request.endpoint and request.endpoint.startswith('production.') %}active{% endif %}"
+                    >
+
+                        <i class="bi bi-gear-wide-connected"></i>
+
+                        <span>Production</span>
+
+                    </a>
+
+                {% endif %}
 
                 </div>
 
@@ -1459,8 +1489,39 @@
 
                     {% endif %}
 
-                    
+                    {% if current_user.has_permission("view_attendance") %}
 
+                    <a
+                        href="{{ url_for('attendance.dashboard') }}"
+                        class="nav-item {% if request.endpoint and request.endpoint.startswith('attendance.') %}active{% endif %}"
+                    >
+
+                        <i class="bi bi-calendar-check"></i>
+
+                        <span>
+                            Attendance
+                        </span>
+
+                    </a>
+
+                    {% endif %}
+
+                    {% if current_user.has_permission("view_company", company=g.current_company) %}
+
+                    <a
+                        href="{{ url_for('company_admin.branches') }}"
+                        class="nav-item {% if request.endpoint and request.endpoint.startswith('company_admin.branches') %}active{% endif %}"
+                    >
+
+                        <i class="bi bi-diagram-3-fill"></i>
+
+                        <span>
+                            Branch Office
+                        </span>
+
+                    </a>
+
+                    {% endif %}
 
                     {% if current_user.has_permission("view_dashboard") %}
 
@@ -1632,7 +1693,7 @@
 
             <div class="topbar-actions">
 
-
+            {% if current_user.has_permission("manage_compan") %}
                 <!-- =================================================
                      SEARCH
                      ================================================== -->
@@ -1650,6 +1711,8 @@
                     <i class="bi bi-search"></i>
 
                 </button>
+
+                {% endif %}
 
 
                 <!-- =================================================
@@ -1745,7 +1808,33 @@
                             </a>
 
                         </li>
+                        
+                        {% if current_user.has_permission("manage_company") %}
+                        <li>
+            
+                            <a
+                                class="dropdown-item"
+                                href="{{ url_for('company_admin.company_modules') }}"
+                            >
 
+                                <i class="bi bi-grid-3x3-gap me-2"></i>
+
+                                Production Module
+
+                            </a>
+
+                        </li>
+
+                        {% endif %}
+                        <li>
+                            <a href="https://ezcalculator.net/"
+                                class="dropdown-item">
+
+                                    <i class="bi bi-calculator gap me-2"></i>
+                                    Calculator
+
+                            </a>
+                        </li>    
 
                         {% if current_user.has_permission("manage_company") %}
 
@@ -1763,6 +1852,112 @@
                             </a>
 
                         </li>
+
+                        {% endif %}
+
+                        
+                        {% if g.current_company and not current_user.is_system_admin %}
+
+                            
+                            {# COMPANY-WIDE VIEW #}
+                            {% if current_user.has_permission("view_company", company=g.current_company) %}
+                                <li>
+                                    <hr class="dropdown-divider">
+                                </li>
+
+                                <li class="dropdown-header">
+                                    <i class="bi bi-diagram-3 me-2"></i>
+                                        Operating View
+                                </li>
+
+                                <li>
+                                    <form method="POST" action="{{ url_for('auth.select_company_view') }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                        <button
+                                            type="submit"
+                                            class="dropdown-item {% if session.get('active_view') == 'company' %}active{% endif %}"
+                                            {% if session.get('active_view') == 'company' %}disabled{% endif %}
+                                        >
+                                            <i class="bi bi-buildings me-2"></i>
+                                            Company-Wide View
+                                            {% if session.get('active_view') == 'company' %}
+                                                <i class="bi bi-check2 ms-2"></i>
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                </li>
+                            {% endif %}
+
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+
+                            <li class="dropdown-header">
+                                <i class="bi bi-geo-alt me-2"></i>
+                                Switch Branch
+                            </li>
+
+                            {# GET AVAILABLE BRANCHES #}
+                            {% if current_user.has_permission("view_company", company=g.current_company) %}
+
+                                {% set branch_options = g.current_company.branches
+                                    | selectattr("is_active")
+                                    | list
+                                %}
+
+                            {% else %}
+
+                                {% set branch_options = current_user.branch_memberships
+                                    | selectattr("is_active")
+                                    | map(attribute="branch")
+                                    | selectattr("is_active")
+                                    | selectattr("company_id", "equalto", g.current_company.id)
+                                    | list
+                                %}
+
+                            {% endif %}
+
+                            {% for branch in branch_options %}
+                                <li>
+                                    <form method="POST" action="{{ url_for('auth.select_branch') }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="branch_id" value="{{ branch.id }}">
+
+                                        <button
+                                            type="submit"
+                                            class="dropdown-item
+                                            {% if session.get('active_view') == 'branch'
+                                                and g.current_branch
+                                                and g.current_branch.id == branch.id
+                                            %}active{% endif %}"
+
+                                            {% if session.get('active_view') == 'branch'
+                                                and g.current_branch
+                                                and g.current_branch.id == branch.id
+                                            %}disabled{% endif %}
+                                        >
+                                            <i class="bi bi-geo-alt me-2"></i>
+                                            {{ branch.name }}
+
+                                            {% if session.get('active_view') == 'branch'
+                                                and g.current_branch
+                                                and g.current_branch.id == branch.id
+                                            %}
+                                                <i class="bi bi-check2 ms-2"></i>
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                </li>
+                            {% endfor %}
+
+                            {% if not branch_options %}
+                                <li>
+                                    <span class="dropdown-item-text text-muted small">
+                                        No assigned branches available.
+                                    </span>
+                                </li>
+                            {% endif %}
 
                         {% endif %}
 
