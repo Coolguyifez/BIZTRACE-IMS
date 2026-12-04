@@ -149,28 +149,6 @@ Profile
 
                                 <label
                                     class="form-label fw-semibold"
-                                    for="username"
-                                >
-                                    Username
-                                </label>
-
-                                <input
-                                    type="text"
-                                    class="form-control"
-                                    id="username"
-                                    name="username"
-                                    value="{{ user.username }}"
-                                    maxlength="80"
-                                    required
-                                >
-
-                            </div>
-
-
-                            <div class="col-md-6">
-
-                                <label
-                                    class="form-label fw-semibold"
                                     for="email"
                                 >
                                     Email Address
@@ -533,6 +511,7 @@ Profile
             </div>
 
 
+            {% if current_user.has_permission("hdthryr") %}
             <!-- =============================================
                  SOUND PREFERENCES
             ============================================== -->
@@ -693,6 +672,8 @@ Profile
                 </div>
 
             </div>
+
+            {% endif %}
 
         </div>
 

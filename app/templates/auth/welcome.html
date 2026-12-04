@@ -1502,105 +1502,63 @@
 
 
     <!-- =====================================================
-         SLIDER
+        SLIDER
     ====================================================== -->
 
-    <main
-        class="slider"
-        id="welcomeSlider"
-    >
+    <main class="slider" id="welcomeSlider">
 
-        <div
-            class="slides"
-            id="slides"
-        >
-
+        <div class="slides" id="slides">
 
             <!-- =================================================
-                 SLIDE 1
+                SLIDE 1: WELCOME
             ================================================== -->
 
-            <section
-                class="slide"
-                data-slide="0"
-            >
+            <section class="slide" data-slide="0">
 
                 <div class="slide-inner">
 
                     <div class="slide-content">
 
                         <div class="slide-number">
-
                             <i class="bi bi-stars"></i>
-
                             WELCOME TO BIZTRACE
-
                         </div>
 
-
                         <h1 class="slide-title">
-
                             Your business,
-
-                            <span class="accent">
-                                one flow.
-                            </span>
-
+                            <span class="accent">one flow.</span>
                         </h1>
 
-
                         <p class="slide-description">
-
-                            BizTrace IMS brings your sales,
-                            purchases, inventory, customers,
-                            suppliers and reports together
-                            in one simple workspace.
-
+                            Manage multiple companies and branches, with sales, services,
+                            payables, recievables, customers, purchases, inventory, production and online orders
+                            connected in one workspace.
                         </p>
-
 
                         <div class="slide-actions">
 
-                            <a
-                                href="{{ url_for('auth.register') }}"
-                                class="btn-start"
-                            >
-
+                            <a href="{{ url_for('auth.register') }}" class="btn-start">
                                 Get started
-
                                 <i class="bi bi-arrow-right"></i>
-
                             </a>
 
-
-                            <button
-                                type="button"
-                                class="btn-skip"
-                                onclick="goToSlide(1)"
-                            >
-
+                            <button type="button" class="btn-skip" onclick="goToSlide(1)">
                                 Explore
-
                             </button>
 
                         </div>
 
                     </div>
 
-
                     <div class="slide-visual">
 
                         <div class="visual-glow"></div>
 
-
                         <div class="visual-card">
 
                             <div class="feature-icon">
-
                                 <i class="bi bi-grid-1x2"></i>
-
                             </div>
-
 
                             <img
                                 src="{{ url_for('static', filename='images/welcome/boy1.png') }}"
@@ -1610,44 +1568,22 @@
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             >
 
-
-                            <div
-                                class="image-placeholder"
-                                style="display: none;"
-                            >
-
+                            <div class="image-placeholder" style="display: none;">
                                 <div class="image-placeholder-icon">
-
                                     <i class="bi bi-grid-1x2"></i>
-
                                 </div>
-
-                                <strong>
-                                    BizTrace IMS
-                                </strong>
-
-                                <span>
-                                    Welcome illustration
-                                </span>
-
+                                <strong>BizTrace IMS</strong>
+                                <span>Your business management workspace</span>
                             </div>
-
 
                             <div class="floating-badge badge-one">
-
                                 <i class="bi bi-check-circle-fill"></i>
-
                                 Everything connected
-
                             </div>
 
-
                             <div class="floating-badge badge-two">
-
                                 <i class="bi bi-lightning-charge-fill"></i>
-
                                 Work smarter
-
                             </div>
 
                         </div>
@@ -1660,136 +1596,79 @@
 
 
             <!-- =================================================
-                 SLIDE 2
+                SLIDE 2: SALES AND STOREFRONT
             ================================================== -->
 
-            <section
-                class="slide"
-                data-slide="1"
-            >
+            <section class="slide" data-slide="1">
 
                 <div class="slide-inner">
 
                     <div class="slide-content">
 
                         <div class="slide-number">
-
                             <i class="bi bi-receipt"></i>
-
-                            SALES
-
+                            SALES & ONLINE STOREFRONT
                         </div>
 
-
                         <h1 class="slide-title">
-
-                            Turn every sale
-
-                            <span class="accent">
-                                into progress.
-                            </span>
-
+                            Sell smarter.
+                            <span class="accent">Grow faster.</span>
                         </h1>
 
-
                         <p class="slide-description">
-
-                            Create sales quickly, track payments,
-                            manage customers and keep your
-                            transaction history organized.
-
+                            Create sales, manage customers and track payments; launch your online storefront
+                            so customers can browse products, place orders and pay online.
                         </p>
-
 
                         <div class="slide-actions">
 
-                            <a
-                                href="{{ url_for('auth.register') }}"
-                                class="btn-start"
-                            >
-
+                            <a href="{{ url_for('auth.register') }}" class="btn-start">
                                 Get started
-
                                 <i class="bi bi-arrow-right"></i>
-
                             </a>
 
-
-                            <button
-                                type="button"
-                                class="btn-skip"
-                                onclick="nextSlide()"
-                            >
-
+                            <button type="button" class="btn-skip" onclick="nextSlide()">
                                 Next
-
                             </button>
 
                         </div>
 
                     </div>
 
-
                     <div class="slide-visual">
 
                         <div class="visual-glow"></div>
 
-
                         <div class="visual-card">
 
                             <div class="feature-icon">
-
                                 <i class="bi bi-receipt-cutoff"></i>
-
                             </div>
-
 
                             <img
                                 src="{{ url_for('static', filename='images/welcome/boy3.png') }}"
                                 class="visual-image"
-                                alt="Sales management"
+                                alt="Sales and online storefront"
                                 draggable="false"
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             >
 
-
-                            <div
-                                class="image-placeholder"
-                                style="display: none;"
-                            >
-
+                            <div class="image-placeholder" style="display: none;">
                                 <div class="image-placeholder-icon">
-
-                                    <i class="bi bi-receipt"></i>
-
+                                    <i class="bi bi-shop"></i>
                                 </div>
-
-                                <strong>
-                                    Sales Management
-                                </strong>
-
-                                <span>
-                                    Sales illustration
-                                </span>
-
+                                <strong>Sales & Storefront</strong>
+                                <span>Manage sales and online orders</span>
                             </div>
-
 
                             <div class="floating-badge badge-one">
-
-                                <i class="bi bi-graph-up-arrow"></i>
-
-                                Track sales
-
+                                <i class="bi bi-shop"></i>
+                                Online storefront
                             </div>
 
-
                             <div class="floating-badge badge-two">
-
-                                <i class="bi bi-person-check-fill"></i>
-
-                                Manage customers
-
+                                <i class="bi bi-credit-card-fill"></i>
+                                Track payments
                             </div>
 
                         </div>
@@ -1802,89 +1681,54 @@
 
 
             <!-- =================================================
-                 SLIDE 3
+                SLIDE 3: INVENTORY
             ================================================== -->
 
-            <section
-                class="slide"
-                data-slide="2"
-            >
+            <section class="slide" data-slide="2">
 
                 <div class="slide-inner">
 
                     <div class="slide-content">
 
                         <div class="slide-number">
-
                             <i class="bi bi-box-seam"></i>
-
-                            INVENTORY
-
+                            INVENTORY MANAGEMENT
                         </div>
 
-
                         <h1 class="slide-title">
-
                             Know your stock.
-
-                            <span class="accent">
-                                Always.
-                            </span>
-
+                            <span class="accent">Stay in control.</span>
                         </h1>
 
-
                         <p class="slide-description">
-
-                            Keep products organized, monitor
-                            stock levels and understand what is
-                            available before making your next move.
-
+                            Organize products, monitor branch stock, track stock movements
+                            and transfers, and keep an eye on available quantities and low-stock levels.
                         </p>
-
 
                         <div class="slide-actions">
 
-                            <a
-                                href="{{ url_for('auth.register') }}"
-                                class="btn-start"
-                            >
-
+                            <a href="{{ url_for('auth.register') }}" class="btn-start">
                                 Get started
-
                                 <i class="bi bi-arrow-right"></i>
-
                             </a>
 
-
-                            <button
-                                type="button"
-                                class="btn-skip"
-                                onclick="nextSlide()"
-                            >
-
+                            <button type="button" class="btn-skip" onclick="nextSlide()">
                                 Next
-
                             </button>
 
                         </div>
 
                     </div>
 
-
                     <div class="slide-visual">
 
                         <div class="visual-glow"></div>
 
-
                         <div class="visual-card">
 
                             <div class="feature-icon">
-
                                 <i class="bi bi-box-seam-fill"></i>
-
                             </div>
-
 
                             <img
                                 src="{{ url_for('static', filename='images/welcome/boy4.png') }}"
@@ -1894,44 +1738,22 @@
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             >
 
-
-                            <div
-                                class="image-placeholder"
-                                style="display: none;"
-                            >
-
+                            <div class="image-placeholder" style="display: none;">
                                 <div class="image-placeholder-icon">
-
                                     <i class="bi bi-box-seam"></i>
-
                                 </div>
-
-                                <strong>
-                                    Inventory Management
-                                </strong>
-
-                                <span>
-                                    Inventory illustration
-                                </span>
-
+                                <strong>Inventory Management</strong>
+                                <span>Keep your stock organized</span>
                             </div>
-
 
                             <div class="floating-badge badge-one">
-
                                 <i class="bi bi-bar-chart-fill"></i>
-
                                 Monitor stock
-
                             </div>
 
-
                             <div class="floating-badge badge-two">
-
-                                <i class="bi bi-check2-circle"></i>
-
-                                Stay organized
-
+                                <i class="bi bi-arrow-left-right"></i>
+                                Branch transfers
                             </div>
 
                         </div>
@@ -1944,89 +1766,54 @@
 
 
             <!-- =================================================
-                 SLIDE 4
+                SLIDE 4: PURCHASES
             ================================================== -->
 
-            <section
-                class="slide"
-                data-slide="3"
-            >
+            <section class="slide" data-slide="3">
 
                 <div class="slide-inner">
 
                     <div class="slide-content">
 
                         <div class="slide-number">
-
                             <i class="bi bi-bag-check"></i>
-
-                            PURCHASES
-
+                            PURCHASE MANAGEMENT
                         </div>
 
-
                         <h1 class="slide-title">
-
                             Simplify your
-
-                            <span class="accent">
-                                supply flow.
-                            </span>
-
+                            <span class="accent">supply flow.</span>
                         </h1>
 
-
                         <p class="slide-description">
-
-                            Manage suppliers, purchase records,
-                            outstanding payables and incoming
-                            stock from one connected workspace.
-
+                            Manage suppliers, record purchases, track incoming stock
+                            and monitor purchase payments and outstanding supplier balances.
                         </p>
-
 
                         <div class="slide-actions">
 
-                            <a
-                                href="{{ url_for('auth.register') }}"
-                                class="btn-start"
-                            >
-
+                            <a href="{{ url_for('auth.register') }}" class="btn-start">
                                 Get started
-
                                 <i class="bi bi-arrow-right"></i>
-
                             </a>
 
-
-                            <button
-                                type="button"
-                                class="btn-skip"
-                                onclick="nextSlide()"
-                            >
-
+                            <button type="button" class="btn-skip" onclick="nextSlide()">
                                 Next
-
                             </button>
 
                         </div>
 
                     </div>
 
-
                     <div class="slide-visual">
 
                         <div class="visual-glow"></div>
 
-
                         <div class="visual-card">
 
                             <div class="feature-icon">
-
                                 <i class="bi bi-bag-check-fill"></i>
-
                             </div>
-
 
                             <img
                                 src="{{ url_for('static', filename='images/welcome/boy5.png') }}"
@@ -2036,44 +1823,22 @@
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             >
 
-
-                            <div
-                                class="image-placeholder"
-                                style="display: none;"
-                            >
-
+                            <div class="image-placeholder" style="display: none;">
                                 <div class="image-placeholder-icon">
-
                                     <i class="bi bi-bag-check"></i>
-
                                 </div>
-
-                                <strong>
-                                    Purchase Management
-                                </strong>
-
-                                <span>
-                                    Purchase illustration
-                                </span>
-
+                                <strong>Purchase Management</strong>
+                                <span>Manage suppliers and purchases</span>
                             </div>
-
 
                             <div class="floating-badge badge-one">
-
                                 <i class="bi bi-truck"></i>
-
                                 Manage suppliers
-
                             </div>
 
-
                             <div class="floating-badge badge-two">
-
                                 <i class="bi bi-wallet2"></i>
-
                                 Track payables
-
                             </div>
 
                         </div>
@@ -2086,90 +1851,54 @@
 
 
             <!-- =================================================
-                 SLIDE 5
+                SLIDE 5: REPORTS
             ================================================== -->
 
-            <section
-                class="slide"
-                data-slide="4"
-            >
+            <section class="slide" data-slide="4">
 
                 <div class="slide-inner">
 
                     <div class="slide-content">
 
                         <div class="slide-number">
-
                             <i class="bi bi-bar-chart-line"></i>
-
-                            REPORTS
-
+                            BUSINESS REPORTS
                         </div>
 
-
                         <h1 class="slide-title">
-
                             See the bigger
-
-                            <span class="accent">
-                                picture.
-                            </span>
-
+                            <span class="accent">picture.</span>
                         </h1>
 
-
                         <p class="slide-description">
-
-                            Use sales, purchase, inventory,
-                            customer, staff and financial reports
-                            to understand what is happening across
-                            your business.
-
+                            Understand your business with sales, purchase, inventory,
+                            expense and financial reports across your accessible branches.
                         </p>
-
 
                         <div class="slide-actions">
 
-                            <a
-                                href="{{ url_for('auth.register') }}"
-                                class="btn-start"
-                            >
-
+                            <a href="{{ url_for('auth.register') }}" class="btn-start">
                                 Enter BizTrace
-
                                 <i class="bi bi-arrow-right"></i>
-
                             </a>
 
-
-                            <button
-                                type="button"
-                                class="btn-skip"
-                                onclick="goToSlide(0)"
-                            >
-
+                            <button type="button" class="btn-skip" onclick="goToSlide(0)">
                                 Start again
-
                             </button>
 
                         </div>
 
                     </div>
 
-
                     <div class="slide-visual">
 
                         <div class="visual-glow"></div>
 
-
                         <div class="visual-card">
 
                             <div class="feature-icon">
-
                                 <i class="bi bi-bar-chart-line-fill"></i>
-
                             </div>
-
 
                             <img
                                 src="{{ url_for('static', filename='images/welcome/boy 2.png') }}"
@@ -2179,44 +1908,22 @@
                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                             >
 
-
-                            <div
-                                class="image-placeholder"
-                                style="display: none;"
-                            >
-
+                            <div class="image-placeholder" style="display: none;">
                                 <div class="image-placeholder-icon">
-
                                     <i class="bi bi-bar-chart-line"></i>
-
                                 </div>
-
-                                <strong>
-                                    Business Reports
-                                </strong>
-
-                                <span>
-                                    Reports illustration
-                                </span>
-
+                                <strong>Business Reports</strong>
+                                <span>Make informed business decisions</span>
                             </div>
-
 
                             <div class="floating-badge badge-one">
-
                                 <i class="bi bi-graph-up"></i>
-
                                 Business insights
-
                             </div>
 
-
                             <div class="floating-badge badge-two">
-
                                 <i class="bi bi-pie-chart-fill"></i>
-
                                 Clear reporting
-
                             </div>
 
                         </div>

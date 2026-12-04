@@ -5,15 +5,21 @@
 
     <meta
         name="viewport"
-        content="width=device-width, initial-scale=1.0"
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     >
 
-    <meta
-        name="theme-color"
-        content="#0a84ff"
-    >
+    <meta name="theme-color" content="#0a84ff">
 
-    <title>Sign In</title>
+<meta name="mobile-web-app-capable" content="yes">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="default"
+>
+
+    <title>Sign In | BizTrace IMS</title>
 
     <link
         rel="icon"
@@ -33,25 +39,7 @@
         rel="stylesheet"
     >
 
-    <!-- Inter -->
-    <link
-        rel="preconnect"
-        href="https://fonts.googleapis.com"
-    >
-
-    <link
-        rel="preconnect"
-        href="https://fonts.gstatic.com"
-        crossorigin
-    >
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet"
-    >
-
     <style>
-
         /* =====================================================
            ROOT
         ===================================================== */
@@ -67,7 +55,6 @@
             --muted: #6e6e73;
 
             --border: rgba(0, 0, 0, .08);
-
             --input-background: rgba(127, 127, 127, .06);
 
             --danger: #ff3b30;
@@ -78,14 +65,12 @@
             --guide-soft: #f5f7fb;
         }
 
-
         /* =====================================================
            DARK MODE
         ===================================================== */
 
         html[data-theme="dark"],
         html.system-dark {
-
             --background: #0f1115;
             --surface: rgba(24, 26, 32, .94);
 
@@ -93,13 +78,11 @@
             --muted: #a1a1a6;
 
             --border: rgba(255, 255, 255, .10);
-
             --input-background: rgba(255, 255, 255, .06);
 
             --guide-surface: #181a20;
             --guide-soft: #20232b;
         }
-
 
         /* =====================================================
            GLOBAL
@@ -126,9 +109,9 @@
 
         body {
             min-height: 100vh;
-
-            font-family:
-                'Inter', sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont,
+                "SF Pro Display", "SF Pro Text",
+                "Segoe UI", sans-serif;
 
             color: var(--text);
             background: var(--background);
@@ -138,107 +121,76 @@
                 color .25s ease;
         }
 
-
         /* =====================================================
            AUTH PAGE
         ===================================================== */
 
         .auth-page {
-
             min-height: 100vh;
-
             display: flex;
             align-items: center;
             justify-content: center;
-
             padding: 24px;
-
             position: relative;
-
             overflow: hidden;
         }
-
 
         /* =====================================================
            BACKGROUND ORBS
         ===================================================== */
 
         .background-orb {
-
             position: absolute;
-
             width: 420px;
             height: 420px;
-
             border-radius: 50%;
-
             filter: blur(90px);
-
             opacity: .18;
-
             pointer-events: none;
         }
 
         .orb-one {
-
             background: #0a84ff;
-
             top: -180px;
             left: -120px;
         }
 
         .orb-two {
-
             background: #7c3aed;
-
             right: -180px;
             bottom: -180px;
         }
-
 
         /* =====================================================
            MAIN WRAPPER
         ===================================================== */
 
         .auth-wrapper {
-
             width: 100%;
             max-width: 1100px;
-
             display: grid;
-
-            grid-template-columns:
-                1fr
-                1fr;
+            grid-template-columns: 1fr 1fr;
 
             background: var(--surface);
-
             border: 1px solid var(--border);
-
             border-radius: 32px;
-
             overflow: hidden;
 
-            box-shadow:
-                0 30px 80px rgba(0, 0, 0, .12);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .12);
 
             backdrop-filter: blur(24px);
             -webkit-backdrop-filter: blur(24px);
 
             position: relative;
-
             z-index: 2;
         }
-
 
         /* =====================================================
            BRAND PANEL
         ===================================================== */
 
         .auth-brand-panel {
-
             min-height: 680px;
-
             padding: 56px;
 
             background:
@@ -249,29 +201,19 @@
                 );
 
             display: flex;
-
             flex-direction: column;
-
             justify-content: space-between;
         }
 
-
         .brand {
-
             display: inline-flex;
-
             align-items: center;
-
             gap: 12px;
 
             color: var(--text);
-
             text-decoration: none;
-
             font-weight: 700;
-
             font-size: 20px;
-
             width: fit-content;
         }
 
@@ -279,40 +221,30 @@
             color: var(--text);
         }
 
-
         .brand-icon {
-
             width: 42px;
             height: 42px;
-
             border-radius: 13px;
 
             display: flex;
-
             align-items: center;
             justify-content: center;
 
             background: var(--primary);
-
             color: white;
 
-            box-shadow:
-                0 10px 25px rgba(10, 132, 255, .28);
-
+            box-shadow: 0 10px 25px rgba(10, 132, 255, .28);
             flex-shrink: 0;
         }
-
 
         .brand-name {
             line-height: 1;
         }
 
-
         .brand-name small {
             font-size: 13px;
             font-weight: 700;
         }
-
 
         /* =====================================================
            HERO
@@ -322,319 +254,178 @@
             max-width: 440px;
         }
 
-
         .hero-badge {
-
             display: inline-flex;
-
             align-items: center;
-
             gap: 8px;
 
             padding: 8px 13px;
-
             border-radius: 999px;
 
             background: rgba(10, 132, 255, .10);
-
             color: var(--primary);
 
             font-size: 13px;
-
             font-weight: 700;
-
             margin-bottom: 22px;
         }
 
-
         .hero-content h1 {
-
             font-size: clamp(38px, 5vw, 60px);
-
             line-height: 1.03;
-
             letter-spacing: -2.5px;
-
             font-weight: 800;
-
             margin-bottom: 20px;
         }
 
-
         .hero-content p {
-
             color: var(--muted);
-
             font-size: 17px;
-
             line-height: 1.7;
         }
-
 
         /* =====================================================
            FEATURES
         ===================================================== */
 
         .feature-list {
-
             margin-top: 34px;
-
             display: grid;
-
             gap: 15px;
         }
 
-
         .feature-item {
-
             display: flex;
-
             align-items: center;
-
             gap: 12px;
-
             color: var(--muted);
-
             font-size: 14px;
         }
 
-
         .feature-item i {
-
             width: 30px;
             height: 30px;
-
             border-radius: 9px;
 
             display: flex;
-
             align-items: center;
             justify-content: center;
 
             color: var(--primary);
-
             background: rgba(10, 132, 255, .10);
-
             flex-shrink: 0;
         }
-
-
-        /* =====================================================
-           WELCOME GUIDE BUTTON
-        ===================================================== */
-
-        .guide-button {
-
-            margin-top: 28px;
-
-            width: 100%;
-
-            min-height: 50px;
-
-            border: 1px solid rgba(10, 132, 255, .20);
-
-            border-radius: 15px;
-
-            background:
-                rgba(10, 132, 255, .07);
-
-            color: var(--primary);
-
-            font-weight: 700;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: center;
-
-            gap: 9px;
-
-            transition: .2s ease;
-        }
-
-
-        .guide-button:hover {
-
-            background:
-                rgba(10, 132, 255, .13);
-
-            border-color:
-                rgba(10, 132, 255, .35);
-
-            transform: translateY(-1px);
-        }
-
 
         /* =====================================================
            FORM PANEL
         ===================================================== */
 
         .auth-form-panel {
-
             padding: 56px;
-
             display: flex;
-
             align-items: center;
         }
 
-
         .auth-form {
-
             width: 100%;
-
             max-width: 420px;
-
             margin: auto;
         }
 
-
         .mobile-brand {
-
             display: none;
         }
 
-
         .auth-form h2 {
-
             font-size: 32px;
-
             font-weight: 800;
-
             letter-spacing: -1px;
-
             margin-bottom: 8px;
         }
 
-
         .auth-subtitle {
-
             color: var(--muted);
-
             margin-bottom: 30px;
         }
-
 
         /* =====================================================
            FORM
         ===================================================== */
 
         .form-label {
-
             font-size: 13px;
-
             font-weight: 650;
-
             margin-bottom: 8px;
         }
 
-
         .input-group-modern {
-
             position: relative;
         }
 
-
         .input-group-modern > i {
-
             position: absolute;
-
             left: 16px;
-
             top: 50%;
-
             transform: translateY(-50%);
-
             color: var(--muted);
-
             z-index: 5;
         }
 
-
         .modern-input {
-
             width: 100%;
-
             min-height: 54px;
 
             border: 1px solid var(--border);
-
             border-radius: 15px;
 
             background: var(--input-background);
-
             color: var(--text);
 
             padding: 0 48px;
-
             outline: none;
 
             transition: .2s ease;
         }
 
-
         .modern-input::placeholder {
-
             color: var(--muted);
-
             opacity: .75;
         }
 
-
         .modern-input:focus {
-
             border-color: var(--primary);
-
-            box-shadow:
-                0 0 0 4px rgba(10, 132, 255, .12);
-
+            box-shadow: 0 0 0 4px rgba(10, 132, 255, .12);
             background: var(--input-background);
-
             color: var(--text);
         }
-
 
         /* =====================================================
            PASSWORD
         ===================================================== */
 
         .password-toggle {
-
             position: absolute;
-
             right: 10px;
-
             top: 50%;
-
             transform: translateY(-50%);
 
             border: 0;
-
             background: transparent;
-
             color: var(--muted);
 
             width: 38px;
-
             height: 38px;
-
             border-radius: 10px;
 
             display: flex;
-
             align-items: center;
             justify-content: center;
         }
 
-
         .password-toggle:hover {
-
-            background:
-                rgba(127, 127, 127, .10);
-
+            background: rgba(127, 127, 127, .10);
             color: var(--text);
         }
-
 
         /* =====================================================
            REMEMBER / FORGOT
@@ -644,1026 +435,354 @@
             cursor: pointer;
         }
 
-
         .form-check-label {
-
             color: var(--muted);
-
             font-size: 13px;
-
             cursor: pointer;
         }
 
-
         .forgot-link {
-
             color: var(--primary);
-
             text-decoration: none;
-
             font-size: 13px;
-
             font-weight: 650;
         }
-
 
         .forgot-link:hover {
             text-decoration: underline;
         }
-
 
         /* =====================================================
            TERMS
         ===================================================== */
 
         .terms-container {
-
             margin-top: 20px;
-
             margin-bottom: 20px;
         }
 
-
         .terms-check {
-
             display: flex;
-
             align-items: flex-start;
-
             gap: 10px;
 
             padding: 13px 14px;
-
             border-radius: 14px;
 
             border: 1px solid var(--border);
-
-            background:
-                rgba(127, 127, 127, .035);
+            background: rgba(127, 127, 127, .035);
 
             transition: .2s ease;
         }
 
-
         .terms-check:hover {
-
-            border-color:
-                rgba(10, 132, 255, .30);
-
-            background:
-                rgba(10, 132, 255, .035);
+            border-color: rgba(10, 132, 255, .30);
+            background: rgba(10, 132, 255, .035);
         }
-
 
         .terms-check.is-invalid {
-
-            border-color:
-                rgba(255, 59, 48, .45);
-
-            background:
-                rgba(255, 59, 48, .045);
+            border-color: rgba(255, 59, 48, .45);
+            background: rgba(255, 59, 48, .045);
         }
 
-
         .terms-check .form-check-input {
-
             margin-top: 3px;
-
             flex-shrink: 0;
         }
 
-
         .terms-text {
-
             color: var(--muted);
-
             font-size: 12.5px;
-
             line-height: 1.6;
         }
 
-
         .terms-text a {
-
             color: var(--primary);
-
             text-decoration: none;
-
             font-weight: 650;
         }
-
 
         .terms-text a:hover {
             text-decoration: underline;
         }
 
-
         .terms-error {
-
             display: none;
-
             color: var(--danger);
-
             font-size: 12px;
-
             margin-top: 7px;
-
             padding-left: 3px;
         }
-
 
         .terms-error.show {
             display: block;
         }
-
 
         /* =====================================================
            PRIMARY BUTTON
         ===================================================== */
 
         .btn-primary-modern {
-
             width: 100%;
-
             min-height: 54px;
 
             border: 0;
-
             border-radius: 15px;
 
             background: var(--primary);
-
             color: white;
-
             font-weight: 700;
 
             transition: .2s ease;
-
-            box-shadow:
-                0 10px 24px rgba(10, 132, 255, .22);
+            box-shadow: 0 10px 24px rgba(10, 132, 255, .22);
         }
 
-
         .btn-primary-modern:hover:not(:disabled) {
-
             background: var(--primary-dark);
-
             transform: translateY(-1px);
         }
 
-
         .btn-primary-modern:active:not(:disabled) {
-
             transform: translateY(0);
         }
 
-
         .btn-primary-modern:disabled {
-
             opacity: .55;
-
             cursor: not-allowed;
-
             box-shadow: none;
         }
-
 
         /* =====================================================
            FOOTER
         ===================================================== */
 
         .auth-footer {
-
             margin-top: 24px;
-
             text-align: center;
-
             color: var(--muted);
-
             font-size: 14px;
         }
 
-
         .auth-footer a {
-
             color: var(--primary);
-
             text-decoration: none;
-
             font-weight: 700;
         }
-
 
         .auth-footer a:hover {
             text-decoration: underline;
         }
-
 
         /* =====================================================
            ALERTS
         ===================================================== */
 
         .alert {
-
             border: 0;
-
             border-radius: 14px;
-
             font-size: 13px;
         }
-
 
         /* =====================================================
            DEACTIVATED PANEL
         ===================================================== */
 
         .deactivated-panel {
-
-            border:
-                1px solid rgba(255, 59, 48, .18);
-
-            background:
-                rgba(255, 59, 48, .055);
-
+            border: 1px solid rgba(255, 59, 48, .18);
+            background: rgba(255, 59, 48, .055);
             border-radius: 22px;
-
             padding: 24px;
-
             margin-bottom: 24px;
         }
 
-
         .deactivated-icon {
-
             width: 56px;
             height: 56px;
-
             border-radius: 17px;
 
             display: flex;
-
             align-items: center;
             justify-content: center;
 
-            background:
-                rgba(255, 59, 48, .10);
-
+            background: rgba(255, 59, 48, .10);
             color: var(--danger);
-
             font-size: 25px;
-
             margin-bottom: 17px;
         }
 
-
         .deactivated-panel h3 {
-
             font-size: 19px;
-
             font-weight: 800;
-
             margin-bottom: 8px;
         }
 
-
         .deactivated-panel p {
-
             color: var(--muted);
-
             font-size: 13px;
-
             line-height: 1.65;
-
             margin-bottom: 18px;
         }
 
-
         .payment-box {
-
             border-radius: 16px;
-
-            background:
-                rgba(127, 127, 127, .07);
-
+            background: rgba(127, 127, 127, .07);
             border: 1px solid var(--border);
-
             padding: 16px;
-
             margin-bottom: 16px;
         }
 
-
         .payment-box-title {
-
             font-size: 12px;
-
             text-transform: uppercase;
-
             letter-spacing: .7px;
-
             font-weight: 800;
-
             color: var(--muted);
-
             margin-bottom: 12px;
         }
 
-
-        .payment-row {
-
-            display: flex;
-
-            justify-content: space-between;
-
-            align-items: center;
-
-            gap: 12px;
-
-            padding: 7px 0;
-
-            font-size: 13px;
+        .payment-plan {
+            padding: 5px 0;
         }
 
-
-        .payment-row span:first-child {
-            color: var(--muted);
-        }
-
-
-        .payment-row strong {
-
+        .payment-plan-name {
+            font-size: 15px;
+            font-weight: 800;
             color: var(--text);
-
-            text-align: right;
         }
 
-
-        .deactivated-note {
-
-            display: flex;
-
-            align-items: flex-start;
-
-            gap: 9px;
-
+        .payment-plan-description {
             color: var(--muted);
-
             font-size: 12px;
-
-            line-height: 1.6;
-        }
-
-
-        .deactivated-note i {
-
-            color: var(--primary);
-
-            margin-top: 2px;
-        }
-
-
-        .btn-back-login {
-
-            width: 100%;
-
-            min-height: 50px;
-
-            border-radius: 14px;
-
-            border: 1px solid var(--border);
-
-            background: transparent;
-
-            color: var(--text);
-
-            font-weight: 650;
-
-            transition: .2s ease;
-        }
-
-
-        .btn-back-login:hover {
-
-            background:
-                rgba(127, 127, 127, .08);
-
-            color: var(--text);
-        }
-
-
-        /* =====================================================
-           WELCOME GUIDE MODAL
-        ===================================================== */
-
-        .guide-modal .modal-dialog {
-
-            max-width: 1100px;
-
-            margin: 20px auto;
-        }
-
-
-        .guide-modal .modal-content {
-
-            border: 1px solid var(--border);
-
-            border-radius: 28px;
-
-            overflow: hidden;
-
-            background: var(--guide-surface);
-
-            color: var(--text);
-
-            box-shadow:
-                0 30px 100px rgba(0, 0, 0, .25);
-        }
-
-
-        .guide-header {
-
-            padding: 24px 30px;
-
-            border-bottom: 1px solid var(--border);
-
-            background:
-                linear-gradient(
-                    135deg,
-                    rgba(10, 132, 255, .12),
-                    transparent
-                );
-
-            position: sticky;
-
-            top: 0;
-
-            z-index: 10;
-        }
-
-
-        .guide-brand {
-
-            display: flex;
-
-            align-items: center;
-
-            gap: 13px;
-        }
-
-
-        .guide-brand-icon {
-
-            width: 46px;
-            height: 46px;
-
-            border-radius: 14px;
-
-            background: var(--primary);
-
-            color: white;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: center;
-
-            font-size: 20px;
-        }
-
-
-        .guide-brand h2 {
-
-            font-size: 21px;
-
-            font-weight: 800;
-
-            margin: 0;
-
-            letter-spacing: -.5px;
-        }
-
-
-        .guide-brand p {
-
-            margin: 3px 0 0;
-
-            color: var(--muted);
-
-            font-size: 12px;
-        }
-
-
-        .guide-body {
-
-            padding: 35px;
-
-            max-height: calc(100vh - 150px);
-
-            overflow-y: auto;
-
-            scrollbar-width: thin;
-        }
-
-
-        .guide-hero {
-
-            padding: 30px;
-
-            border-radius: 22px;
-
-            background:
-                linear-gradient(
-                    135deg,
-                    rgba(10, 132, 255, .12),
-                    rgba(124, 58, 237, .08)
-                );
-
-            border: 1px solid var(--border);
-
-            margin-bottom: 28px;
-        }
-
-
-        .guide-hero h1 {
-
-            font-size: clamp(28px, 4vw, 42px);
-
-            letter-spacing: -1.5px;
-
-            font-weight: 800;
-
-            margin-bottom: 12px;
-        }
-
-
-        .guide-hero p {
-
-            color: var(--muted);
-
-            max-width: 800px;
-
-            line-height: 1.7;
-
-            margin: 0;
-        }
-
-
-        .guide-section {
-
-            padding: 26px;
-
-            border-radius: 20px;
-
-            border: 1px solid var(--border);
-
-            background: var(--guide-surface);
-
-            margin-bottom: 18px;
-
-            transition: .2s ease;
-        }
-
-
-        .guide-section:hover {
-
-            border-color:
-                rgba(10, 132, 255, .20);
-        }
-
-
-        .guide-section-header {
-
-            display: flex;
-
-            align-items: flex-start;
-
-            gap: 15px;
-
-            margin-bottom: 17px;
-        }
-
-
-        .guide-number {
-
-            width: 42px;
-            height: 42px;
-
-            min-width: 42px;
-
-            border-radius: 13px;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: center;
-
-            background:
-                rgba(10, 132, 255, .10);
-
-            color: var(--primary);
-
-            font-weight: 800;
-
-            font-size: 14px;
-        }
-
-
-        .guide-section h3 {
-
-            margin: 0;
-
-            font-size: 18px;
-
-            font-weight: 800;
-
-            letter-spacing: -.3px;
-        }
-
-
-        .guide-section p {
-
-            color: var(--muted);
-
-            line-height: 1.7;
-
-            font-size: 14px;
-        }
-
-
-        .guide-section ul {
-
-            margin: 0;
-
-            padding-left: 20px;
-
-            color: var(--muted);
-        }
-
-
-        .guide-section li {
-
-            margin-bottom: 8px;
-
-            font-size: 14px;
-
-            line-height: 1.6;
-        }
-
-
-        .guide-section li:last-child {
-            margin-bottom: 0;
-        }
-
-
-        .guide-highlight {
-
-            padding: 18px;
-
-            border-radius: 15px;
-
-            background:
-                rgba(10, 132, 255, .07);
-
-            border:
-                1px solid rgba(10, 132, 255, .14);
-
-            margin-top: 16px;
-        }
-
-
-        .guide-highlight strong {
-
-            color: var(--text);
-        }
-
-
-        .guide-warning {
-
-            padding: 18px;
-
-            border-radius: 15px;
-
-            background:
-                rgba(255, 149, 0, .08);
-
-            border:
-                1px solid rgba(255, 149, 0, .16);
-
-            color: var(--muted);
-
-            font-size: 13px;
-
-            line-height: 1.7;
-
-            margin-top: 16px;
-        }
-
-
-        .guide-success {
-
-            padding: 18px;
-
-            border-radius: 15px;
-
-            background:
-                rgba(52, 199, 89, .08);
-
-            border:
-                1px solid rgba(52, 199, 89, .16);
-
-            color: var(--muted);
-
-            font-size: 13px;
-
-            line-height: 1.7;
-
-            margin-top: 16px;
-        }
-
-
-        /* =====================================================
-           PRICING
-        ===================================================== */
-
-        .pricing-grid {
-
-            display: grid;
-
-            grid-template-columns:
-                repeat(2, 1fr);
-
-            gap: 15px;
-
-            margin-top: 16px;
-        }
-
-
-        .pricing-card {
-
-            padding: 20px;
-
-            border-radius: 17px;
-
-            background: var(--guide-soft);
-
-            border: 1px solid var(--border);
-        }
-
-
-        .pricing-card-title {
-
-            color: var(--muted);
-
-            font-size: 12px;
-
-            text-transform: uppercase;
-
-            letter-spacing: .6px;
-
-            font-weight: 800;
-
-            margin-bottom: 8px;
-        }
-
-
-        .pricing-card-price {
-
-            font-size: 25px;
-
-            font-weight: 800;
-
-            color: var(--text);
-        }
-
-
-        .pricing-card-sub {
-
-            color: var(--muted);
-
-            font-size: 12px;
-
             margin-top: 3px;
         }
 
-
-        /* =====================================================
-           PAYMENT GUIDE
-        ===================================================== */
-
-        .bank-details {
-
-            display: grid;
-
-            grid-template-columns:
-                repeat(3, 1fr);
-
-            gap: 12px;
-
-            margin-top: 18px;
+        .payment-plan-price {
+            margin-top: 12px;
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
         }
 
-
-        .bank-detail {
-
-            padding: 17px;
-
-            border-radius: 15px;
-
-            background: var(--guide-soft);
-
-            border: 1px solid var(--border);
-        }
-
-
-        .bank-detail span {
-
-            display: block;
-
-            color: var(--muted);
-
-            font-size: 11px;
-
-            text-transform: uppercase;
-
-            letter-spacing: .5px;
-
-            font-weight: 700;
-
-            margin-bottom: 7px;
-        }
-
-
-        .bank-detail strong {
-
+        .payment-plan-price strong {
             color: var(--text);
-
-            font-size: 14px;
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: -.7px;
         }
 
-
-        /* =====================================================
-           GUIDE FOOTER
-        ===================================================== */
-
-        .guide-footer {
-
-            text-align: center;
-
-            padding: 28px 10px 10px;
-
+        .payment-plan-price span {
             color: var(--muted);
-
             font-size: 13px;
         }
 
+        .annual-saving {
+            color: var(--success);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .branch-pricing-info {
+            padding: 12px 13px;
+            border-radius: 13px;
+            background: rgba(10, 132, 255, .07);
+            border: 1px solid rgba(10, 132, 255, .13);
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+            margin-bottom: 16px;
+        }
+
+        .branch-pricing-info i {
+            color: var(--primary);
+        }
+
+        .branch-pricing-info strong {
+            color: var(--text);
+        }
+
+        .deactivated-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+            margin-top: 13px;
+        }
+
+        .deactivated-note i {
+            color: var(--primary);
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .btn-back-login {
+            width: 100%;
+            min-height: 50px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            font-weight: 650;
+            transition: .2s ease;
+        }
+
+        .btn-back-login:hover {
+            background: rgba(127, 127, 127, .08);
+            color: var(--text);
+        }
 
         /* =====================================================
            RESPONSIVE
         ===================================================== */
 
         @media (max-width: 850px) {
-
             .auth-wrapper {
-
                 max-width: 520px;
-
                 grid-template-columns: 1fr;
             }
 
-
             .auth-brand-panel {
-
                 display: none;
             }
 
-
             .auth-form-panel {
-
                 padding: 36px 28px;
             }
 
-
             .mobile-brand {
-
                 display: flex;
-
                 margin-bottom: 34px;
             }
-
-
-            .guide-modal .modal-dialog {
-
-                margin: 8px;
-
-                max-width: none;
-            }
-
-
-            .guide-body {
-
-                padding: 20px;
-
-                max-height: calc(100vh - 110px);
-            }
-
-
-            .bank-details {
-
-                grid-template-columns: 1fr;
-            }
         }
-
-
-        @media (max-width: 600px) {
-
-            .pricing-grid {
-
-                grid-template-columns: 1fr;
-            }
-
-
-            .guide-header {
-
-                padding: 18px;
-            }
-
-
-            .guide-body {
-
-                padding: 14px;
-            }
-
-
-            .guide-hero {
-
-                padding: 22px;
-            }
-
-
-            .guide-section {
-
-                padding: 20px;
-            }
-        }
-
 
         @media (max-width: 480px) {
-
             .auth-page {
-
                 padding: 12px;
             }
 
-
             .auth-wrapper {
-
                 border-radius: 24px;
             }
 
-
             .auth-form-panel {
-
                 padding: 28px 20px;
             }
 
-
             .auth-form h2 {
-
                 font-size: 28px;
             }
 
-
             .deactivated-panel {
-
                 padding: 20px;
             }
 
-
-            .payment-row {
-
-                align-items: flex-start;
-
-                flex-direction: column;
-
-                gap: 2px;
-            }
-
-
-            .payment-row strong {
-
-                text-align: left;
-            }
-
-
             .terms-text {
-
                 font-size: 12px;
             }
         }
-
     </style>
 </head>
-
 
 <body>
 
@@ -1672,7 +791,6 @@
     <!-- Background -->
     <div class="background-orb orb-one"></div>
     <div class="background-orb orb-two"></div>
-
 
     <div class="auth-wrapper">
 
@@ -1686,36 +804,26 @@
                 href="{{ url_for('auth.welcome') }}"
                 class="brand"
             >
-
                 <span class="brand-icon">
                     <i class="bi bi-bar-chart-fill"></i>
                 </span>
 
                 <span class="brand-name">
                     BizTrace
-                    <small class="text-primary">
-                        IMS
-                    </small>
+                    <small class="text-primary">IMS</small>
                 </span>
-
             </a>
-
 
             <div class="hero-content">
 
                 <span class="hero-badge">
-
                     <i class="bi bi-stars"></i>
-
                     Business management, simplified
-
                 </span>
-
 
                 <h1>
                     Everything your business needs.
                 </h1>
-
 
                 <p>
                     Manage sales, purchases, inventory,
@@ -1723,62 +831,40 @@
                     performance from one connected workspace.
                 </p>
 
-
                 <div class="feature-list">
 
                     <div class="feature-item">
-
                         <i class="bi bi-check2"></i>
-
                         Sales and customer management
-
                     </div>
 
-
                     <div class="feature-item">
-
                         <i class="bi bi-check2"></i>
-
                         Real-time inventory visibility
-
                     </div>
 
-
                     <div class="feature-item">
-
                         <i class="bi bi-check2"></i>
-
                         Purchase and supplier tracking
-
                     </div>
 
-
                     <div class="feature-item">
-
                         <i class="bi bi-check2"></i>
-
                         Reports and financial insights
-
                     </div>
 
                 </div>
 
-
-                
             </div>
 
-            <br>
             <small style="color: var(--muted);">
-
                 ©
                 {{ now().year if now is defined else 2026 }}
-                BizTrace IMS <small><small>v1.1.0</small></small>
-
+                BizTrace IMS
+                <small>v1.2.0</small>
             </small>
 
         </section>
-
-
 
         <!-- =================================================
              RIGHT FORM PANEL
@@ -1788,39 +874,28 @@
 
             <div class="auth-form">
 
-
                 <!-- Mobile brand -->
 
                 <a
                     href="{{ url_for('auth.welcome') }}"
                     class="brand mobile-brand"
                 >
-
                     <span class="brand-icon">
                         <i class="bi bi-bar-chart-fill"></i>
                     </span>
 
                     <span class="brand-name">
-
                         BizTrace
-
-                        <small class="text-primary">
-                            IMS
-                        </small>
-
+                        <small class="text-primary">IMS</small>
                     </span>
-
                 </a>
-
 
                 <!-- =================================================
                      FLASH MESSAGES
                 ================================================== -->
 
                 {% set messages = get_flashed_messages(with_categories=true) %}
-
                 {% set ns = namespace(deactivated=false) %}
-
 
                 {% for category, message in messages %}
 
@@ -1828,61 +903,72 @@
 
                         {% set ns.deactivated = true %}
 
-
                         <!-- =================================================
-                            COMPANY DEACTIVATED
+                             COMPANY DEACTIVATED
                         ================================================== -->
 
                         <div class="deactivated-panel">
 
-                            <!-- =================================================
-                                LOCK ICON
-                            ================================================== -->
-
                             <div class="deactivated-icon">
-
                                 <i class="bi bi-lock-fill"></i>
-
                             </div>
-
-
-                            <!-- =================================================
-                                TITLE
-                            ================================================== -->
 
                             <h3>
                                 Company Account Deactivated
                             </h3>
 
-
-                            <!-- =================================================
-                                DESCRIPTION
-                            ================================================== -->
-
                             <p>
                                 Your company account is currently
                                 inactive, and you cannot access
                                 BizTrace IMS.
+
+                                {% if company is defined and company %}
+                                    <br>
+                                    <strong>{{ company.name }}</strong>
+                                {% endif %}
                             </p>
 
-
                             <!-- =================================================
-                                SUBSCRIPTION & PAYMENT
+                                 SUBSCRIPTION & PAYMENT
                             ================================================== -->
 
                             <div class="payment-box">
 
                                 <div class="payment-box-title">
-
                                     <i class="bi bi-credit-card me-2"></i>
-
                                     Subscription & Payment
+                                </div>
+
+                                <!-- BRANCH PRICING EXPLANATION -->
+
+                                <div class="branch-pricing-info">
+
+                                    <i class="bi bi-diagram-3 me-1"></i>
+
+                                    Your company has
+
+                                    <strong>
+                                        {{ branch_count }}
+                                        {{ "branch" if branch_count == 1 else "branches" }}
+                                    </strong>.
+
+                                    {% if branch_count > 2 %}
+
+                                        Subscription pricing is doubled
+                                        because your company operates
+                                        more than two branches.
+
+                                    {% else %}
+
+                                        Your company qualifies for the
+                                        standard subscription price.
+
+                                    {% endif %}
 
                                 </div>
 
-
                                 <!-- =================================================
-                                    MONTHLY PLAN
+                                     MONTHLY PLAN
                                 ================================================== -->
 
                                 <div class="payment-plan">
@@ -1890,50 +976,27 @@
                                     <div class="payment-plan-info">
 
                                         <div class="payment-plan-name">
-
                                             Monthly
-
                                         </div>
 
                                         <div class="payment-plan-description">
-
                                             Full access to BizTrace IMS
                                             for one month.
-
                                         </div>
 
                                     </div>
-
 
                                     <div class="payment-plan-price">
 
                                         <strong>
-                                            ₦8,000
+                                            ₦{{ "{:,.0f}".format(monthly_amount) }}
                                         </strong>
 
-                                        <span>
-                                            / month
-                                        </span>
+                                        <span>/ month</span>
 
                                     </div>
 
-                                    <!-- =================================================
-                                        Monthly SAVING
-                                    
-
-                                    <div class="annual-saving mt-2">
-
-                                        <i class="bi bi-check-circle-fill me-1"></i>
-
-                                        Save ₦5,000 (25%)
-
-                                    </div>
-
-                                     ================================================== -->
-
-                                    <!-- =================================================
-                                        MONTHLY PAYMENT FORM
-                                    ================================================== -->
+                                    <!-- MONTHLY PAYMENT FORM -->
 
                                     <form
                                         method="POST"
@@ -1941,31 +1004,17 @@
                                         class="mt-3"
                                     >
 
-                                        <!-- =================================================
-                                            CSRF TOKEN
-                                        ================================================== -->
-
                                         <input
                                             type="hidden"
                                             name="csrf_token"
                                             value="{{ csrf_token() }}"
                                         >
 
-
-                                        <!-- =================================================
-                                            PLAN
-                                        ================================================== -->
-
                                         <input
                                             type="hidden"
                                             name="plan"
                                             value="monthly"
                                         >
-
-
-                                        <!-- =================================================
-                                            PAY BUTTON
-                                        ================================================== -->
 
                                         <button
                                             type="submit"
@@ -1974,18 +1023,14 @@
 
                                             <i class="bi bi-lock-fill me-2"></i>
 
-                                            Pay ₦8,000 Monthly
+                                            Pay ₦{{ "{:,.0f}".format(monthly_amount) }}
+                                            Monthly
 
                                         </button>
 
                                     </form>
 
                                 </div>
-
-
-                                <!-- =================================================
-                                    DIVIDER
-                                ================================================== -->
 
                                 <hr
                                     style="
@@ -1994,9 +1039,8 @@
                                     "
                                 >
 
-
                                 <!-- =================================================
-                                    ANNUAL PLAN
+                                     ANNUAL PLAN
                                 ================================================== -->
 
                                 <div class="payment-plan">
@@ -2004,51 +1048,27 @@
                                     <div class="payment-plan-info">
 
                                         <div class="payment-plan-name">
-
                                             Annual
-
                                         </div>
 
                                         <div class="payment-plan-description">
-
                                             Full access to BizTrace IMS
                                             for one year.
-
                                         </div>
 
                                     </div>
-
 
                                     <div class="payment-plan-price">
 
                                         <strong>
-                                            ₦86,400
+                                            ₦{{ "{:,.0f}".format(annual_amount) }}
                                         </strong>
 
-                                        <span>
-                                            / year
-                                        </span>
+                                        <span>/ year</span>
 
                                     </div>
 
-
-                                    <!-- =================================================
-                                        ANNUAL SAVING
-                                     ================================================== -->
-                                    
-                                    <div class="annual-saving mt-2">
-
-                                        <i class="bi bi-check-circle-fill me-1"></i>
-
-                                        Save ₦9,600 (10%)
-
-                                    </div>
-
-                                    
-
-                                    <!-- =================================================
-                                        ANNUAL PAYMENT FORM
-                                    ================================================== -->
+                                    <!-- ANNUAL PAYMENT FORM -->
 
                                     <form
                                         method="POST"
@@ -2056,31 +1076,17 @@
                                         class="mt-3"
                                     >
 
-                                        <!-- =================================================
-                                            CSRF TOKEN
-                                        ================================================== -->
-
                                         <input
                                             type="hidden"
                                             name="csrf_token"
                                             value="{{ csrf_token() }}"
                                         >
 
-
-                                        <!-- =================================================
-                                            PLAN
-                                        ================================================== -->
-
                                         <input
                                             type="hidden"
                                             name="plan"
                                             value="annual"
                                         >
-
-
-                                        <!-- =================================================
-                                            PAY BUTTON
-                                        ================================================== -->
 
                                         <button
                                             type="submit"
@@ -2089,7 +1095,8 @@
 
                                             <i class="bi bi-lock-fill me-2"></i>
 
-                                            Pay ₦86,400 Annually 
+                                            Pay ₦{{ "{:,.0f}".format(annual_amount) }}
+                                            Annually
 
                                         </button>
 
@@ -2099,9 +1106,8 @@
 
                             </div>
 
-
                             <!-- =================================================
-                                PAYMENT INFORMATION
+                                 PAYMENT INFORMATION
                             ================================================== -->
 
                             <div class="deactivated-note">
@@ -2109,19 +1115,17 @@
                                 <i class="bi bi-info-circle-fill"></i>
 
                                 <span>
-
-                                    Your subscription payment is processed securely
-                                    through Paystack. After successful payment,
-                                    BizTrace IMS will verify the transaction and
-                                    automatically reactivate your company account.
-
+                                    Your subscription payment is processed
+                                    securely through Paystack. After successful
+                                    payment, BizTrace IMS will verify the
+                                    transaction and automatically reactivate
+                                    your company account.
                                 </span>
 
                             </div>
 
-
                             <!-- =================================================
-                                MAINTENANCE / ACCOUNT RETENTION NOTICE
+                                 MAINTENANCE / ACCOUNT RETENTION NOTICE
                             ================================================== -->
 
                             <div class="deactivated-note">
@@ -2129,20 +1133,17 @@
                                 <i class="bi bi-exclamation-triangle-fill"></i>
 
                                 <span>
-
-                                   Paystack may charge you an approximately 1.5% fee on any of the subscription plans.
-                                    A maintenance fee may apply after one month of your expired subscription. note
-
+                                    Paystack may charge an additional
+                                    transaction fee. A maintenance fee may
+                                    apply after one month of your expired
+                                    subscription.
                                 </span>
 
                             </div>
 
                         </div>
 
-
-                        <!-- =================================================
-                            BACK TO LOGIN
-                        ================================================== -->
+                        <!-- BACK TO LOGIN -->
 
                         <a
                             href="{{ url_for('auth.login') }}"
@@ -2154,34 +1155,20 @@
                                 text-decoration-none
                             "
                         >
-
                             <i class="bi bi-arrow-left me-2"></i>
-
                             Back to Sign In
-
                         </a>
-
 
                     {% else %}
 
-
-                        <!-- =================================================
-                            NORMAL FLASH MESSAGE
-                        ================================================== -->
+                        <!-- NORMAL FLASH MESSAGE -->
 
                         <div
-                            class="
-                                alert
-                                alert-{{ category }}
-                                mb-3
-                            "
+                            class="alert alert-{{ category }} mb-3"
                             role="alert"
                         >
-
                             {{ message }}
-
                         </div>
-
 
                     {% endif %}
 
@@ -2193,16 +1180,13 @@
 
                 {% if not ns.deactivated %}
 
-
                     <h2>
                         Welcome back
                     </h2>
 
-
                     <p class="auth-subtitle">
                         Sign in to continue to your workspace.
                     </p>
-
 
                     <form
                         method="POST"
@@ -2218,10 +1202,7 @@
                             value="{{ csrf_token() }}"
                         >
 
-
-                        <!-- =================================================
-                             EMAIL
-                        ================================================== -->
+                        <!-- EMAIL -->
 
                         <div class="mb-3">
 
@@ -2231,7 +1212,6 @@
                             >
                                 Email address
                             </label>
-
 
                             <div class="input-group-modern">
 
@@ -2245,22 +1225,15 @@
 
                             </div>
 
-
                             {% for error in form.email.errors %}
-
                                 <div class="text-danger small mt-1">
                                     {{ error }}
                                 </div>
-
                             {% endfor %}
 
                         </div>
 
-
-
-                        <!-- =================================================
-                             PASSWORD
-                        ================================================== -->
+                        <!-- PASSWORD -->
 
                         <div class="mb-3">
 
@@ -2271,11 +1244,9 @@
                                 Password
                             </label>
 
-
                             <div class="input-group-modern">
 
                                 <i class="bi bi-lock"></i>
-
 
                                 {{ form.password(
                                     class="modern-input",
@@ -2283,7 +1254,6 @@
                                     autocomplete="current-password",
                                     id="loginPassword"
                                 ) }}
-
 
                                 <button
                                     type="button"
@@ -2294,29 +1264,20 @@
                                     )"
                                     aria-label="Show password"
                                 >
-
                                     <i class="bi bi-eye"></i>
-
                                 </button>
 
                             </div>
 
-
                             {% for error in form.password.errors %}
-
                                 <div class="text-danger small mt-1">
                                     {{ error }}
                                 </div>
-
                             {% endfor %}
 
                         </div>
 
-
-
-                        <!-- =================================================
-                             REMEMBER / FORGOT
-                        ================================================== -->
+                        <!-- REMEMBER / FORGOT -->
 
                         <div
                             class="
@@ -2333,7 +1294,6 @@
                                     class="form-check-input"
                                 ) }}
 
-
                                 <label
                                     class="form-check-label"
                                     for="{{ form.remember.id }}"
@@ -2342,7 +1302,6 @@
                                 </label>
 
                             </div>
-
 
                             <a
                                 href="{{ url_for('auth.forgot_password') }}"
@@ -2353,11 +1312,7 @@
 
                         </div>
 
-
-
-                        <!-- =================================================
-                             TERMS & PRIVACY
-                        ================================================== -->
+                        <!-- TERMS & PRIVACY -->
 
                         <div class="terms-container">
 
@@ -2374,7 +1329,6 @@
                                     value="1"
                                     required
                                 >
-
 
                                 <label
                                     for="termsAgreement"
@@ -2406,28 +1360,19 @@
 
                             </div>
 
-
                             <div
                                 class="terms-error"
                                 id="termsError"
                             >
-
-                                <i
-                                    class="bi bi-exclamation-circle me-1"
-                                ></i>
+                                <i class="bi bi-exclamation-circle me-1"></i>
 
                                 You must agree to the Terms & Conditions
                                 and Privacy Policy before signing in.
-
                             </div>
 
                         </div>
 
-
-
-                        <!-- =================================================
-                             SIGN IN BUTTON
-                        ================================================== -->
+                        <!-- SIGN IN BUTTON -->
 
                         <button
                             type="submit"
@@ -2435,39 +1380,23 @@
                             id="signInButton"
                             disabled
                         >
-
-                            <i
-                                class="
-                                    bi
-                                    bi-box-arrow-in-right
-                                    me-2
-                                "
-                            ></i>
-
+                            <i class="bi bi-box-arrow-in-right me-2"></i>
                             Sign in
-
                         </button>
 
                     </form>
 
-
-
-                    <!-- =================================================
-                         REGISTER
-                    ================================================== -->
+                    <!-- REGISTER -->
 
                     <div class="auth-footer">
 
                         Don't have an account?
 
-                        <a
-                            href="{{ url_for('auth.register') }}"
-                        >
+                        <a href="{{ url_for('auth.register') }}">
                             Create one
                         </a>
 
                     </div>
-
 
                 {% endif %}
 
@@ -2479,31 +1408,9 @@
 
 </div>
 
-
-
-
-
-
-                
-
-
-           
-
-        
-
-    
-
-</div>
-
-
-
 <!-- Bootstrap JS -->
 
-<script
-    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-></script>
-
-
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 
@@ -2513,24 +1420,18 @@
 
 function togglePassword(inputId, button) {
 
-    const input =
-        document.getElementById(inputId);
+    const input = document.getElementById(inputId);
 
     if (!input) {
         return;
     }
 
-
-    const icon =
-        button.querySelector("i");
-
+    const icon = button.querySelector("i");
 
     if (input.type === "password") {
 
         input.type = "text";
-
-        icon.className =
-            "bi bi-eye-slash";
+        icon.className = "bi bi-eye-slash";
 
         button.setAttribute(
             "aria-label",
@@ -2540,9 +1441,7 @@ function togglePassword(inputId, button) {
     } else {
 
         input.type = "password";
-
-        icon.className =
-            "bi bi-eye";
+        icon.className = "bi bi-eye";
 
         button.setAttribute(
             "aria-label",
@@ -2552,28 +1451,17 @@ function togglePassword(inputId, button) {
 }
 
 
-
 /* =========================================================
    TERMS & CONDITIONS
 ========================================================= */
 
 (function () {
 
-    const form =
-        document.getElementById("loginForm");
-
-    const checkbox =
-        document.getElementById("termsAgreement");
-
-    const button =
-        document.getElementById("signInButton");
-
-    const container =
-        document.getElementById("termsContainer");
-
-    const error =
-        document.getElementById("termsError");
-
+    const form = document.getElementById("loginForm");
+    const checkbox = document.getElementById("termsAgreement");
+    const button = document.getElementById("signInButton");
+    const container = document.getElementById("termsContainer");
+    const error = document.getElementById("termsError");
 
     if (
         !form ||
@@ -2585,20 +1473,14 @@ function togglePassword(inputId, button) {
         return;
     }
 
-
     function updateButton() {
 
         if (checkbox.checked) {
 
             button.disabled = false;
 
-            container.classList.remove(
-                "is-invalid"
-            );
-
-            error.classList.remove(
-                "show"
-            );
+            container.classList.remove("is-invalid");
+            error.classList.remove("show");
 
         } else {
 
@@ -2606,12 +1488,10 @@ function togglePassword(inputId, button) {
         }
     }
 
-
     checkbox.addEventListener(
         "change",
         updateButton
     );
-
 
     form.addEventListener(
         "submit",
@@ -2621,25 +1501,17 @@ function togglePassword(inputId, button) {
 
                 event.preventDefault();
 
-                container.classList.add(
-                    "is-invalid"
-                );
-
-                error.classList.add(
-                    "show"
-                );
+                container.classList.add("is-invalid");
+                error.classList.add("show");
 
                 checkbox.focus();
             }
-
         }
     );
-
 
     updateButton();
 
 })();
-
 
 
 /* =========================================================
@@ -2648,70 +1520,42 @@ function togglePassword(inputId, button) {
 
 (function () {
 
-    const root =
-        document.documentElement;
+    const root = document.documentElement;
 
-
-    const mediaQuery =
-        window.matchMedia(
-            "(prefers-color-scheme: dark)"
-        );
-
+    const mediaQuery = window.matchMedia(
+        "(prefers-color-scheme: dark)"
+    );
 
     function applyTheme() {
 
         const savedTheme =
-            localStorage.getItem("theme")
-            || "system";
+            localStorage.getItem("theme") || "system";
 
-
-        root.removeAttribute(
-            "data-theme"
-        );
-
-
-        root.classList.remove(
-            "system-dark"
-        );
-
+        root.removeAttribute("data-theme");
+        root.classList.remove("system-dark");
 
         if (savedTheme === "dark") {
 
-            root.setAttribute(
-                "data-theme",
-                "dark"
-            );
-
+            root.setAttribute("data-theme", "dark");
             return;
         }
-
 
         if (savedTheme === "light") {
 
-            root.setAttribute(
-                "data-theme",
-                "light"
-            );
-
+            root.setAttribute("data-theme", "light");
             return;
         }
-
 
         if (
             savedTheme === "system" &&
             mediaQuery.matches
         ) {
 
-            root.classList.add(
-                "system-dark"
-            );
+            root.classList.add("system-dark");
         }
-
     }
 
-
     applyTheme();
-
 
     if (mediaQuery.addEventListener) {
 
@@ -2720,22 +1564,14 @@ function togglePassword(inputId, button) {
             function () {
 
                 const savedTheme =
-                    localStorage.getItem("theme")
-                    || "system";
+                    localStorage.getItem("theme") || "system";
 
-
-                if (
-                    savedTheme === "system"
-                ) {
-
+                if (savedTheme === "system") {
                     applyTheme();
                 }
-
             }
         );
-
     }
-
 
     window.addEventListener(
         "themechange",
@@ -2743,8 +1579,6 @@ function togglePassword(inputId, button) {
     );
 
 })();
-
-
 
 </script>
 
