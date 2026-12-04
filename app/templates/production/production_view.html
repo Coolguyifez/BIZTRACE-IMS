@@ -1,0 +1,330 @@
+
+{% extends "base.html" %}
+
+{% block title %}Production & Recipes{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+            <div class="page-eyebrow">
+                INVENTORY MANAGEMENT
+            </div>
+
+            <h1 class="page-title">Production & Recipes</h1>
+
+            <p class="page-subtitle">
+                Manage recipes, produce finished goods and track material consumption.
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a href="{{ url_for('production.recipes') }}"
+               class="btn btn-light border rounded-pill px-3">
+                <i class="bi bi-journal-text me-2"></i>
+                Recipes
+            </a>
+
+            <a href="{{ url_for('production.batches') }}"
+               class="btn btn-light border rounded-pill px-3">
+                <i class="bi bi-collection me-2"></i>
+                Production History
+            </a>
+
+            {% if current_user.has_permission("manage_production", company=company)
+                  and branch
+                  and session.get("active_view") != "company" %}
+
+            <a href="{{ url_for('production.create_batch') }}"
+               class="btn btn-primary rounded-pill px-4">
+                <i class="bi bi-plus-lg me-2"></i>
+                New Production
+            </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    {% if not company.production_enabled %}
+
+    <div class="alert alert-warning border-0 shadow-sm">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        Production & Recipes is currently disabled for this company.
+    </div>
+
+    {% endif %}
+
+
+    {% if not branch %}
+
+    <div class="alert alert-info border-0 shadow-sm">
+        <i class="bi bi-info-circle me-2"></i>
+        Select a specific branch to manage recipes and production.
+        Production operations are branch-specific.
+    </div>
+
+    {% endif %}
+
+
+    <!-- OVERVIEW -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6 col-xl-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex justify-content-between align-items-start">
+
+                        <div>
+                            <div class="text-muted small mb-2">
+                                Recipe Management
+                            </div>
+
+                            <h5 class="fw-semibold mb-2">
+                                Production Recipes
+                            </h5>
+
+                            <p class="text-muted small mb-0">
+                                Define materials and quantities required to produce finished goods.
+                            </p>
+                        </div>
+
+                        <div class="icon-box bg-primary-subtle text-primary">
+                            <i class="bi bi-journal-text"></i>
+                        </div>
+
+                    </div>
+
+                    <a href="{{ url_for('production.recipes') }}"
+                       class="btn btn-light border rounded-pill mt-4 w-100">
+                        Manage Recipes
+                        <i class="bi bi-arrow-right ms-2"></i>
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6 col-xl-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex justify-content-between align-items-start">
+
+                        <div>
+                            <div class="text-muted small mb-2">
+                                Production Operations
+                            </div>
+
+                            <h5 class="fw-semibold mb-2">
+                                Production Batches
+                            </h5>
+
+                            <p class="text-muted small mb-0">
+                                Prepare production batches, adjust material usage and confirm output.
+                            </p>
+                        </div>
+
+                        <div class="icon-box bg-success-subtle text-success">
+                            <i class="bi bi-gear-wide-connected"></i>
+                        </div>
+
+                    </div>
+
+                    <a href="{{ url_for('production.batches') }}"
+                       class="btn btn-light border rounded-pill mt-4 w-100">
+                        View Production
+                        <i class="bi bi-arrow-right ms-2"></i>
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6 col-xl-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="d-flex justify-content-between align-items-start">
+
+                        <div>
+                            <div class="text-muted small mb-2">
+                                Inventory Integration
+                            </div>
+
+                            <h5 class="fw-semibold mb-2">
+                                Material Consumption
+                            </h5>
+
+                            <p class="text-muted small mb-0">
+                                Track raw materials consumed and finished goods added to branch inventory.
+                            </p>
+                        </div>
+
+                        <div class="icon-box bg-warning-subtle text-warning">
+                            <i class="bi bi-box-seam"></i>
+                        </div>
+
+                    </div>
+
+                    <a href="{{ url_for('production.batches') }}"
+                       class="btn btn-light border rounded-pill mt-4 w-100">
+                        View Batch Records
+                        <i class="bi bi-arrow-right ms-2"></i>
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- WORKFLOW -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-transparent border-0 p-4">
+
+            <h5 class="fw-semibold mb-1">
+                Production Workflow
+            </h5>
+
+            <small class="text-muted">
+                How production works in BizTrace IMS.
+            </small>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="row g-4">
+
+                <div class="col-md-3">
+
+                    <div class="icon-box bg-primary-subtle text-primary mb-3">
+                        <i class="bi bi-cart-check"></i>
+                    </div>
+
+                    <h6 class="fw-semibold">1. Purchase Materials</h6>
+
+                    <p class="text-muted small mb-0">
+                        Receive raw materials into the selected branch inventory.
+                    </p>
+
+                </div>
+
+
+                <div class="col-md-3">
+
+                    <div class="icon-box bg-info-subtle text-info mb-3">
+                        <i class="bi bi-journal-check"></i>
+                    </div>
+
+                    <h6 class="fw-semibold">2. Create Recipes</h6>
+
+                    <p class="text-muted small mb-0">
+                        Define the ingredients and quantities required for each finished product.
+                    </p>
+
+                </div>
+
+
+                <div class="col-md-3">
+
+                    <div class="icon-box bg-warning-subtle text-warning mb-3">
+                        <i class="bi bi-gear"></i>
+                    </div>
+
+                    <h6 class="fw-semibold">3. Produce Goods</h6>
+
+                    <p class="text-muted small mb-0">
+                        Create a batch and adjust actual material consumption before confirmation.
+                    </p>
+
+                </div>
+
+
+                <div class="col-md-3">
+
+                    <div class="icon-box bg-success-subtle text-success mb-3">
+                        <i class="bi bi-box-seam"></i>
+                    </div>
+
+                    <h6 class="fw-semibold">4. Update Inventory</h6>
+
+                    <p class="text-muted small mb-0">
+                        Confirm production to deduct raw materials and add finished goods.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- INFORMATION -->
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex gap-3">
+
+                <div class="icon-box bg-light text-primary">
+                    <i class="bi bi-info-circle"></i>
+                </div>
+
+                <div>
+
+                    <h6 class="fw-semibold mb-2">
+                        Important Information
+                    </h6>
+
+                    <p class="text-muted small mb-2">
+                        Production is managed independently for each branch.
+                        Raw material consumption and finished goods output are recorded
+                        in the branch inventory transaction history.
+                    </p>
+
+                    <p class="text-muted small mb-0">
+                        Only users with the appropriate production permissions can
+                        create recipes, manage batches and confirm production.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

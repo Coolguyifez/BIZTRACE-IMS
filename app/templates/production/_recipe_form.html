@@ -1,0 +1,574 @@
+
+<div class="row g-4">
+
+    <!-- LEFT COLUMN -->
+
+    <div class="col-xl-8">
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-transparent border-0 p-4">
+
+                <h5 class="fw-semibold mb-1">
+                    Recipe Information
+                </h5>
+
+                <small class="text-muted">
+                    Define the finished product and expected production output.
+                </small>
+
+            </div>
+
+
+            <div class="card-body p-4">
+
+                <div class="row g-4">
+
+                    <div class="col-md-7">
+
+                        <label class="form-label fw-semibold">
+                            Recipe Name
+                        </label>
+
+                        <input
+                            type="text"
+                            name="name"
+                            class="form-control"
+                            placeholder="e.g. Standard Chicken Rice Recipe"
+                            value="{{ recipe.name if recipe else '' }}"
+                            required
+                        >
+
+                    </div>
+
+
+                    <div class="col-md-5">
+
+                        <label class="form-label fw-semibold">
+                            Finished Product
+                        </label>
+
+                        <select
+                            name="finished_product_id"
+                            class="form-select"
+                            required
+                        >
+
+                            <option value="">
+                                Select finished product
+                            </option>
+
+                            {% for product in finished_products %}
+
+                            <option
+                                value="{{ product.id }}"
+                                {% if recipe and recipe.finished_product_id == product.id %}selected{% endif %}
+                            >
+                                {{ product.name }}
+                            </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+
+                    <div class="col-md-6">
+
+                        <label class="form-label fw-semibold">
+                            Recipe Output Quantity
+                        </label>
+
+                        <input
+                            type="number"
+                            name="output_quantity"
+                            class="form-control"
+                            min="0.001"
+                            step="0.001"
+                            value="{{ recipe.output_quantity if recipe else '1.000' }}"
+                            required
+                        >
+
+                        <div class="form-text text-muted">
+                            The quantity of finished product produced by this recipe.
+                        </div>
+
+                    </div>
+
+
+                    <div class="col-md-6">
+
+                        <label class="form-label fw-semibold">
+                            Production Branch
+                        </label>
+
+                        <input
+                            type="text"
+                            class="form-control"
+                            value="{{ branch.name }}"
+                            readonly
+                        >
+
+                        <div class="form-text text-muted">
+                            Recipes are managed separately for each branch.
+                        </div>
+
+                    </div>
+
+
+                    <div class="col-12">
+
+                        <label class="form-label fw-semibold">
+                            Instructions
+                        </label>
+
+                        <textarea
+                            name="instructions"
+                            class="form-control"
+                            rows="4"
+                            placeholder="Optional production instructions..."
+                        >{{ recipe.instructions if recipe and recipe.instructions else '' }}</textarea>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- INGREDIENTS -->
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-header bg-transparent border-0 p-4">
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+                    <div>
+
+                        <h5 class="fw-semibold mb-1">
+                            Raw Materials
+                        </h5>
+
+                        <small class="text-muted">
+                            Add the materials and quantities required for this recipe.
+                        </small>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="btn btn-outline-primary rounded-pill px-3"
+                        id="addMaterialBtn"
+                    >
+                        <i class="bi bi-plus-lg me-2"></i>
+                        Add Material
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <div class="card-body p-4">
+
+                <div id="materialsContainer">
+
+                    {% if recipe and recipe.items %}
+
+                        {% for item in recipe.items %}
+
+                        <div class="row g-2 align-items-end material-row mb-3">
+
+                            <div class="col-md-7">
+
+                                <label class="form-label fw-semibold">
+                                    Raw Material
+                                </label>
+
+                                <select
+                                    name="material_product_id[]"
+                                    class="form-select"
+                                    required
+                                >
+
+                                    <option value="">
+                                        Select material
+                                    </option>
+
+                                    {% for material in raw_materials %}
+
+                                    <option
+                                        value="{{ material.id }}"
+                                        {% if item.material_product_id == material.id %}selected{% endif %}
+                                    >
+                                        {{ material.name }} ({{ material.unit }})
+                                    </option>
+
+                                    {% endfor %}
+
+                                </select>
+
+                            </div>
+
+
+                            <div class="col-md-3">
+
+                                <label class="form-label fw-semibold">
+                                    Quantity
+                                </label>
+
+                                <input
+                                    type="number"
+                                    name="material_quantity[]"
+                                    class="form-control"
+                                    min="0.001"
+                                    step="0.001"
+                                    value="{{ item.quantity }}"
+                                    required
+                                >
+
+                            </div>
+
+
+                            <div class="col-md-2">
+
+                                <button
+                                    type="button"
+                                    class="btn btn-light border w-100 remove-material"
+                                    title="Remove material"
+                                >
+                                    <i class="bi bi-trash text-danger"></i>
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                    <div class="row g-2 align-items-end material-row mb-3">
+
+                        <div class="col-md-7">
+
+                            <label class="form-label fw-semibold">
+                                Raw Material
+                            </label>
+
+                            <select
+                                name="material_product_id[]"
+                                class="form-select"
+                                required
+                            >
+
+                                <option value="">
+                                    Select material
+                                </option>
+
+                                {% for material in raw_materials %}
+
+                                <option value="{{ material.id }}">
+                                    {{ material.name }} ({{ material.unit }})
+                                </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                        </div>
+
+
+                        <div class="col-md-3">
+
+                            <label class="form-label fw-semibold">
+                                Quantity
+                            </label>
+
+                            <input
+                                type="number"
+                                name="material_quantity[]"
+                                class="form-control"
+                                min="0.001"
+                                step="0.001"
+                                placeholder="0.000"
+                                required
+                            >
+
+                        </div>
+
+
+                        <div class="col-md-2">
+
+                            <button
+                                type="button"
+                                class="btn btn-light border w-100 remove-material"
+                                title="Remove material"
+                            >
+                                <i class="bi bi-trash text-danger"></i>
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    {% endif %}
+
+                </div>
+
+
+                {% if not raw_materials %}
+
+                <div class="alert alert-warning mt-3 mb-0">
+
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+
+                    No raw materials are assigned to this branch.
+                    Add raw material products to the branch inventory before creating this recipe.
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- RIGHT COLUMN -->
+
+    <div class="col-xl-4">
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-header bg-transparent border-0 p-4">
+
+                <h5 class="fw-semibold mb-1">
+                    Recipe Guide
+                </h5>
+
+                <small class="text-muted">
+                    Important information.
+                </small>
+
+            </div>
+
+            <div class="card-body p-4">
+
+                <div class="d-flex gap-3 mb-4">
+
+                    <div class="icon-box bg-primary-subtle text-primary">
+                        <i class="bi bi-box-seam"></i>
+                    </div>
+
+                    <div>
+
+                        <div class="fw-semibold">
+                            Raw Materials
+                        </div>
+
+                        <small class="text-muted">
+                            Only products classified as raw materials can be used as ingredients.
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+                <div class="d-flex gap-3 mb-4">
+
+                    <div class="icon-box bg-success-subtle text-success">
+                        <i class="bi bi-box"></i>
+                    </div>
+
+                    <div>
+
+                        <div class="fw-semibold">
+                            Finished Goods
+                        </div>
+
+                        <small class="text-muted">
+                            The selected finished product receives stock when production is confirmed.
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+                <div class="d-flex gap-3">
+
+                    <div class="icon-box bg-warning-subtle text-warning">
+                        <i class="bi bi-calculator"></i>
+                    </div>
+
+                    <div>
+
+                        <div class="fw-semibold">
+                            Cost Calculation
+                        </div>
+
+                        <small class="text-muted">
+                            Estimated material costs use the selected branch's purchase costs.
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-body p-4">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary w-100 rounded-pill py-2 mb-2"
+                    {% if not raw_materials or not finished_products %}disabled{% endif %}
+                >
+
+                    <i class="bi bi-check2-circle me-2"></i>
+
+                    {{ "Update Recipe" if recipe else "Save Recipe" }}
+
+                </button>
+
+
+                <a href="{{ url_for('production.recipes') }}"
+                   class="btn btn-light border w-100 rounded-pill">
+
+                    Cancel
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const container = document.getElementById("materialsContainer");
+    const addButton = document.getElementById("addMaterialBtn");
+
+    if (!container || !addButton) {
+        return;
+    }
+
+    const materialOptions = `
+        <option value="">Select material</option>
+
+        {% for material in raw_materials %}
+        <option value="{{ material.id }}">
+            {{ material.name }} ({{ material.unit }})
+        </option>
+        {% endfor %}
+    `;
+
+    addButton.addEventListener("click", function () {
+
+        const row = document.createElement("div");
+
+        row.className = "row g-2 align-items-end material-row mb-3";
+
+        row.innerHTML = `
+
+            <div class="col-md-7">
+
+                <label class="form-label fw-semibold">
+                    Raw Material
+                </label>
+
+                <select
+                    name="material_product_id[]"
+                    class="form-select"
+                    required
+                >
+                    ${materialOptions}
+                </select>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <label class="form-label fw-semibold">
+                    Quantity
+                </label>
+
+                <input
+                    type="number"
+                    name="material_quantity[]"
+                    class="form-control"
+                    min="0.001"
+                    step="0.001"
+                    placeholder="0.000"
+                    required
+                >
+
+            </div>
+
+
+            <div class="col-md-2">
+
+                <button
+                    type="button"
+                    class="btn btn-light border w-100 remove-material"
+                    title="Remove material"
+                >
+                    <i class="bi bi-trash text-danger"></i>
+                </button>
+
+            </div>
+
+        `;
+
+        container.appendChild(row);
+
+    });
+
+
+    container.addEventListener("click", function (event) {
+
+        const removeButton = event.target.closest(".remove-material");
+
+        if (!removeButton) {
+            return;
+        }
+
+        const rows = container.querySelectorAll(".material-row");
+
+        if (rows.length <= 1) {
+
+            const row = removeButton.closest(".material-row");
+
+            row.querySelector("select").selectedIndex = 0;
+            row.querySelector("input").value = "";
+
+            return;
+        }
+
+        removeButton.closest(".material-row").remove();
+
+    });
+
+});
+
+</script>

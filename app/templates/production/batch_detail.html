@@ -1,0 +1,685 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+Production Batch {{ batch.batch_number }}
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <!-- HEADER -->
+
+    <div class="page-header mb-4">
+
+        <div>
+
+            <div class="page-eyebrow">
+                PRODUCTION MANAGEMENT
+            </div>
+
+            <h1 class="page-title">
+                {{ batch.batch_number }}
+            </h1>
+
+            <p class="page-subtitle">
+                Production details, material consumption and batch costing.
+            </p>
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a href="{{ url_for('production.batches') }}"
+               class="btn btn-light border rounded-pill px-3">
+
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Batches
+
+            </a>
+
+            {% if batch.status == "draft"
+                  and current_user.has_permission("manage_production", company=company) %}
+
+            <a href="{{ url_for('production.edit_batch', batch_id=batch.id) }}"
+               class="btn btn-outline-primary rounded-pill px-3">
+
+                <i class="bi bi-pencil me-2"></i>
+                Edit Draft
+
+            </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- STATUS -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+
+                <div>
+
+                    <div class="text-muted small mb-1">
+                        Production Status
+                    </div>
+
+                    {% if batch.status == "confirmed" %}
+
+                    <span class="badge rounded-pill text-bg-success px-3 py-2">
+                        <i class="bi bi-check-circle me-1"></i>
+                        Confirmed
+                    </span>
+
+                    {% elif batch.status == "draft" %}
+
+                    <span class="badge rounded-pill text-bg-warning px-3 py-2">
+                        <i class="bi bi-clock me-1"></i>
+                        Draft
+                    </span>
+
+                    {% else %}
+
+                    <span class="badge rounded-pill text-bg-secondary px-3 py-2">
+                        {{ batch.status|title }}
+                    </span>
+
+                    {% endif %}
+
+                </div>
+
+                {% if batch.status == "draft"
+                      and current_user.has_permission("manage_production", company=company) %}
+
+                <form
+                    method="POST"
+                    action="{{ url_for('production.confirm_batch', batch_id=batch.id) }}"
+                    onsubmit="return confirm('Confirm this production batch? This will deduct raw materials and add finished goods to branch inventory.');"
+                >
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <button type="submit"
+                            class="btn btn-success rounded-pill px-4">
+
+                        <i class="bi bi-check-circle me-2"></i>
+                        Confirm Production
+
+                    </button>
+
+                </form>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- SUMMARY -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6 col-xl-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Finished Product
+                    </div>
+
+                    <h5 class="fw-semibold mb-1">
+                        {{ batch.finished_product.name }}
+                    </h5>
+
+                    <small class="text-muted">
+                        {{ batch.finished_product.unit }}
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6 col-xl-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Planned Output
+                    </div>
+
+                    <h4 class="fw-semibold mb-1">
+                        {{ "{:,.1f}".format(batch.planned_output_quantity|float) }}
+                    </h4>
+
+                    <small class="text-muted">
+                        {{ batch.finished_product.unit }}
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6 col-xl-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Actual Output
+                    </div>
+
+                    <h4 class="fw-semibold mb-1">
+                        {{ "{:,.1f}".format(batch.output_quantity|float) }}
+                    </h4>
+
+                    <small class="text-muted">
+                        {{ batch.finished_product.unit }}
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6 col-xl-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Output Variance
+                    </div>
+
+                    {% set output_variance = batch.output_quantity - batch.planned_output_quantity %}
+
+                    <h4 class="fw-semibold mb-1
+                        {% if output_variance < 0 %}
+                        text-danger
+                        {% elif output_variance > 0 %}
+                        text-success
+                        {% endif %}">
+
+                        {{ "{:+,.1f}".format(output_variance|float) }}
+
+                    </h4>
+
+                    <small class="text-muted">
+                        {{ batch.finished_product.unit }}
+                        {% if output_variance < 0 %}
+                        Below plan
+                        {% elif output_variance > 0 %}
+                        Above plan
+                        {% else %}
+                        As planned
+                        {% endif %}
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- COST SUMMARY -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Total Material Cost
+                    </div>
+
+                    <h4 class="fw-semibold mb-1">
+
+                        {% if batch.status == "confirmed" %}
+
+                        {{ format_currency(batch.total_material_cost) }}
+
+                        {% else %}
+
+                        {{ format_currency(estimated_cost) }}
+
+                        {% endif %}
+
+                    </h4>
+
+                    <small class="text-muted">
+
+                        {% if batch.status == "confirmed" %}
+                        Saved actual production cost
+                        {% else %}
+                        Estimated material cost
+                        {% endif %}
+
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="text-muted small mb-2">
+                        Production Cost Per Unit
+                    </div>
+
+                    <h4 class="fw-semibold mb-1">
+
+                        {% if batch.status == "confirmed" %}
+
+                        {{ format_currency(batch.unit_production_cost) }}
+
+                        {% else %}
+
+                        —
+
+                        {% endif %}
+
+                    </h4>
+
+                    <small class="text-muted">
+
+                        {% if batch.status == "confirmed" %}
+                        Actual cost per finished unit
+                        {% else %}
+                        Calculated when production is confirmed
+                        {% endif %}
+
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- BATCH INFORMATION -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-transparent border-0 p-4">
+
+            <h5 class="fw-semibold mb-1">
+                Batch Information
+            </h5>
+
+            <small class="text-muted">
+                Production reference and audit information.
+            </small>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="row g-4">
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Batch Number
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ batch.batch_number }}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                <div class="text-muted small mb-1">
+                    Production Date
+                </div>
+
+                <div class="fw-semibold">
+                    {{ format_company_date(batch.production_date)
+                    if batch.production_date else "—" }}
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="text-muted small mb-1">
+                    Branch
+                </div>
+
+                <div class="fw-semibold">
+                    {{ branch.name if branch else "—" }}
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="text-muted small mb-1">
+                    Recipe
+                </div>
+
+                <div class="fw-semibold">
+                    {{ batch.recipe.name if batch.recipe else "Recipe unavailable" }}
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="text-muted small mb-1">
+                    Created By
+                </div>
+
+                <div class="fw-semibold">
+                    {{ batch.creator.username if batch.creator else "—" }}
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="text-muted small mb-1">
+                    Created At
+                </div>
+
+                <div class="fw-semibold">
+                    {{ format_company_datetime(batch.created_at)
+                    if batch.created_at else "—" }}
+                </div>
+
+            </div>
+                {% if batch.status == "confirmed" %}
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Confirmed By
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ batch.confirmer.username if batch.confirmer else "—" }}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <div class="text-muted small mb-1">
+                        Confirmed At
+                    </div>
+
+                    <div class="fw-semibold">
+                        {{ format_company_datetime(batch.confirmed_at)
+                                if batch.confirmed_at else "—" }}
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+
+            {% if batch.notes %}
+
+            <hr class="my-4">
+
+            <div class="text-muted small mb-2">
+                Production Notes
+            </div>
+
+            <p class="mb-0">
+                {{ batch.notes }}
+            </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- MATERIAL CONSUMPTION -->
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-transparent border-0 p-4">
+
+            <h5 class="fw-semibold mb-1">
+                Material Consumption
+            </h5>
+
+            <small class="text-muted">
+                Planned requirements compared with actual material usage.
+            </small>
+
+        </div>
+
+
+        {% if batch.items %}
+
+        <div class="table-responsive">
+
+            <table class="table align-middle mb-0">
+
+                <thead>
+
+                    <tr>
+
+                        <th class="ps-4">Raw Material</th>
+
+                        <th>Planned Quantity</th>
+
+                        <th>Actual Quantity</th>
+
+                        <th>Variance</th>
+
+                        {% if batch.status == "confirmed" %}
+
+                        <th>Unit Cost</th>
+
+                        <th>Total Cost</th>
+
+                        {% endif %}
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for item in batch.items %}
+
+                    {% set material_variance = item.quantity_consumed - item.planned_quantity %}
+
+                    <tr>
+
+                        <td class="ps-4">
+
+                            <div class="fw-semibold text-dark">
+                                {{ item.material_name }}
+                            </div>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-dark">
+                                {{ "{:,.2f}".format(item.planned_quantity|float) }}
+                            </span>
+
+                            <small class="text-muted">
+                                {{ item.material_unit }}
+                            </small>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-primary">
+                                {{ "{:,.2f}".format(item.quantity_consumed|float) }}
+                            </span>
+
+                            <small class="text-muted">
+                                {{ item.material_unit }}
+                            </small>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-info
+                                {% if material_variance > 0 %}
+                                text-danger
+                                {% elif material_variance < 0 %}
+                                text-success
+                                {% endif %}">
+
+                                {{ "{:+,.2f}".format(material_variance|float) }}
+
+                            </span>
+
+                            <small class="text-muted">
+                                {{ item.material_unit }}
+                            </small>
+
+                        </td>
+
+
+                        {% if batch.status == "confirmed" %}
+
+                        <td class="fw-semibold text-dark">
+                            {{ format_currency(item.unit_cost) }}
+                        </td>
+
+                        <td class="fw-semibold text-success">
+                            {{ format_currency(item.total_cost) }}
+                        </td>
+
+                        {% endif %}
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+
+                {% if batch.status == "confirmed" %}
+
+                <tfoot>
+
+                    <tr>
+
+                        <th colspan="5" class="text-end text-dark">
+                            Total Material Cost
+                        </th>
+
+                        <th class="text-info">
+                            {{ format_currency(batch.total_material_cost) }}
+                        </th>
+
+                    </tr>
+
+                </tfoot>
+
+                {% endif %}
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <div class="empty-state text-center">
+
+            <div class="empty-state-icon mb-3">
+                <i class="bi bi-box-seam"></i>
+            </div>
+
+            <h5>No materials recorded</h5>
+
+            <p class="text-muted mb-0">
+                No material consumption items are attached to this batch.
+            </p>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- DRAFT WARNING -->
+
+    {% if batch.status == "draft" %}
+
+    <div class="alert alert-warning border-0 shadow-sm mt-4">
+
+        <i class="bi bi-exclamation-triangle me-2"></i>
+
+        This batch is still a draft. No raw material stock has been deducted
+        and no finished goods have been added to inventory.
+
+        Confirm production only after verifying actual material consumption
+        and finished output.
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

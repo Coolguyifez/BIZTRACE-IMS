@@ -1,0 +1,324 @@
+
+{% extends "base.html" %}
+
+{% block title %}Production Recipes{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+
+        <div>
+
+            <div class="page-eyebrow">
+                PRODUCTION MANAGEMENT
+            </div>
+
+            <h1 class="page-title">Production Recipes</h1>
+
+            <p class="page-subtitle">
+                Manage ingredients, production quantities and estimated material costs.
+            </p>
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a href="{{ url_for('production.production') }}"
+               class="btn btn-light border rounded-pill px-3">
+                <i class="bi bi-arrow-left me-2"></i>
+                Production
+            </a>
+
+            <a href="{{ url_for('production.batches') }}"
+               class="btn btn-light border rounded-pill px-3">
+                <i class="bi bi-collection me-2"></i>
+                Batches
+            </a>
+
+            {% if current_user.has_permission("manage_production", company=company) %}
+
+            <a href="{{ url_for('production.create_recipe') }}"
+               class="btn btn-primary rounded-pill px-4">
+                <i class="bi bi-plus-lg me-2"></i>
+                New Recipe
+            </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    {% if not branch %}
+
+    <div class="alert alert-info border-0 shadow-sm">
+        Select a specific branch to manage production recipes.
+    </div>
+
+    {% else %}
+
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-transparent border-0 p-4">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <div>
+
+                    <h5 class="mb-1 fw-semibold">
+                        Recipe Catalog
+                    </h5>
+
+                    <small class="text-muted">
+                        {{ recipes|length }}
+                        recipe{{ '' if recipes|length == 1 else 's' }}
+                        · {{ branch.name }}
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        {% if recipes %}
+
+        <div class="table-responsive">
+
+            <table class="table align-middle mb-0">
+
+                <thead>
+
+                    <tr>
+
+                        <th class="ps-4">Recipe</th>
+
+                        <th>Finished Product</th>
+
+                        <th>Output Quantity</th>
+
+                        <th>Ingredients</th>
+
+                        <th>Estimated Cost</th>
+
+                        <th>Status</th>
+
+                        <th class="text-end pe-4">Actions</th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for recipe in recipes %}
+
+                    <tr>
+
+                        <td class="ps-4">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <div class="icon-box bg-primary-subtle text-primary">
+                                    <i class="bi bi-journal-text"></i>
+                                </div>
+
+                                <div>
+
+                                    <div class="fw-semibold text-dark">
+                                        {{ recipe.name }}
+                                    </div>
+
+                                    <small class="text-muted">
+                                        Recipe #{{ recipe.id }}
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-dark">
+                                {{ recipe.finished_product.name }}
+                            </span>
+
+                            <div class="small text-muted">
+                                {{ recipe.finished_product.unit }}
+                            </div>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-dark">
+                                {{ "{:,.1f}".format(recipe.output_quantity|float) }}
+                            </span>
+
+                            <small class="text-muted">
+                                {{ recipe.finished_product.unit }}
+                            </small>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="badge text-bg-secondary rounded-pill">
+                                {{ recipe.items|length }}
+                                ingredient{{ '' if recipe.items|length == 1 else 's' }}
+                            </span>
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="fw-semibold text-info">
+                                {{ format_currency(recipe_costs.get(recipe.id, 0)) }}
+                            </span>
+
+                            <div class="small text-muted">
+                                Estimated material cost
+                            </div>
+
+                        </td>
+
+
+                        <td>
+
+                            {% if recipe.is_active %}
+
+                            <span class="badge rounded-pill text-bg-success">
+                                Active
+                            </span>
+
+                            {% else %}
+
+                            <span class="badge rounded-pill text-bg-secondary">
+                                Inactive
+                            </span>
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <td class="text-end pe-4">
+
+                            {% if current_user.has_permission("manage_production", company=company) %}
+
+                            <div class="dropdown">
+
+                                <button
+                                    class="btn btn-sm btn-light rounded-circle"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false"
+                                    title="Recipe actions"
+                                >
+                                    <i class="bi bi-three-dots"></i>
+                                </button>
+
+                                <ul class="dropdown-menu dropdown-menu-end">
+
+                                    <li>
+
+                                        <a class="dropdown-item"
+                                           href="{{ url_for('production.edit_recipe', recipe_id=recipe.id) }}">
+
+                                            <i class="bi bi-pencil me-2"></i>
+                                            Edit Recipe
+
+                                        </a>
+
+                                    </li>
+
+                                    {% if recipe.is_active %}
+
+                                    <li>
+
+                                        <a class="dropdown-item"
+                                           href="{{ url_for('production.create_batch') }}">
+
+                                            <i class="bi bi-gear me-2"></i>
+                                            Start Production
+
+                                        </a>
+
+                                    </li>
+
+                                    {% endif %}
+
+                                </ul>
+
+                            </div>
+
+                            {% else %}
+
+                            <span class="text-muted small">
+                                View only
+                            </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        {% else %}
+
+        <div class="empty-state text-center">
+
+            <div class="empty-state-icon mb-3">
+                <i class="bi bi-journal-text"></i>
+            </div>
+
+            <h5>No recipes created</h5>
+
+            <p class="text-muted mb-4">
+                Create your first recipe to define how finished products are produced.
+            </p>
+
+            {% if current_user.has_permission("manage_production", company=company) %}
+
+            <a href="{{ url_for('production.create_recipe') }}"
+               class="btn btn-primary rounded-pill px-4">
+
+                <i class="bi bi-plus-lg me-2"></i>
+                Create Recipe
+
+            </a>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

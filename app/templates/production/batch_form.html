@@ -1,0 +1,451 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+{{ "Edit Production Batch" if batch else "New Production Batch" }}
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid px-0">
+
+    <div class="page-header mb-4">
+        <div>
+            <div class="page-eyebrow">PRODUCTION MANAGEMENT</div>
+
+            <h1 class="page-title">
+                {{ "Edit Production Batch" if batch else "New Production Batch" }}
+            </h1>
+
+            <p class="page-subtitle">
+                {{ "Record actual production output and material consumption." if batch else "Prepare a production batch using an existing recipe." }}
+            </p>
+        </div>
+
+        <div>
+            <a href="{{ url_for('production.batches') }}"
+               class="btn btn-light border rounded-pill px-4">
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Batches
+            </a>
+        </div>
+    </div>
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="row g-4">
+
+            <!-- MAIN COLUMN -->
+
+            <div class="col-xl-8">
+
+                <!-- PRODUCTION INFORMATION -->
+
+                <div class="card border-0 shadow-sm mb-4">
+
+                    <div class="card-header bg-transparent border-0 p-4">
+                        <h5 class="fw-semibold mb-1">
+                            Production Information
+                        </h5>
+
+                        <small class="text-muted">
+                            Configure production output and batch details.
+                        </small>
+                    </div>
+
+                    <div class="card-body p-4">
+
+                        <div class="row g-4">
+
+                            {% if not batch %}
+
+                            <div class="col-md-7">
+
+                                <label class="form-label fw-semibold">
+                                    Production Recipe
+                                </label>
+
+                                <select name="recipe_id"
+                                        id="recipeSelect"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">Select recipe</option>
+
+                                    {% for recipe in recipes %}
+
+                                    <option
+                                        value="{{ recipe.id }}"
+                                        data-output="{{ recipe.output_quantity }}"
+                                        data-unit="{{ recipe.finished_product.unit }}">
+
+                                        {{ recipe.name }} — {{ recipe.finished_product.name }}
+
+                                    </option>
+
+                                    {% endfor %}
+
+                                </select>
+
+                            </div>
+
+                            {% else %}
+
+                            <div class="col-md-7">
+
+                                <label class="form-label fw-semibold">
+                                    Production Batch
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       value="{{ batch.batch_number }}"
+                                       readonly>
+
+                            </div>
+
+                            {% endif %}
+
+                            <div class="col-md-5">
+
+                                <label class="form-label fw-semibold">
+                                    Production Date
+                                </label>
+
+                                <input type="date"
+                                       name="production_date"
+                                       class="form-control"
+                                       value="{{ batch.production_date.strftime('%Y-%m-%d') if batch and batch.production_date else '' }}"
+                                       {% if batch %}disabled{% endif %}>
+
+                            </div>
+
+                            {% if batch %}
+
+                            <div class="col-md-6">
+
+                                <label class="form-label fw-semibold">
+                                    Planned Output Quantity
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       value="{{ batch.planned_output_quantity }} {{ batch.finished_product.unit }}"
+                                       readonly>
+
+                                <div class="form-text text-muted">
+                                    Original quantity planned when the draft was created.
+                                </div>
+
+                            </div>
+
+                            <div class="col-md-6">
+
+                                <label class="form-label fw-semibold">
+                                    Actual Output Quantity
+                                </label>
+
+                                <input type="number"
+                                       name="output_quantity"
+                                       class="form-control"
+                                       min="0.001"
+                                       step="0.001"
+                                       value="{{ batch.output_quantity }}"
+                                       required>
+
+                                <div class="form-text text-muted">
+                                    Enter the actual quantity produced.
+                                </div>
+
+                            </div>
+
+                            {% else %}
+
+                            <div class="col-md-6">
+
+                                <label class="form-label fw-semibold">
+                                    Planned Output Quantity
+                                </label>
+
+                                <input type="number"
+                                       name="output_quantity"
+                                       id="outputQuantity"
+                                       class="form-control"
+                                       min="0.001"
+                                       step="0.001"
+                                       placeholder="0.000"
+                                       required>
+
+                                <div class="form-text text-muted">
+                                    Quantity of finished goods you intend to produce.
+                                </div>
+
+                            </div>
+
+                            {% endif %}
+
+                            <div class="col-md-6">
+
+                                <label class="form-label fw-semibold">
+                                    Production Branch
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       value="{{ branch.name }}"
+                                       readonly>
+
+                            </div>
+
+                            <div class="col-12">
+
+                                <label class="form-label fw-semibold">
+                                    Production Notes
+                                </label>
+
+                                <textarea name="notes"
+                                          class="form-control"
+                                          rows="3"
+                                          placeholder="Optional production notes...">{{ batch.notes if batch and batch.notes else '' }}</textarea>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% if batch %}
+
+                <!-- ACTUAL MATERIAL CONSUMPTION -->
+
+                <div class="card border-0 shadow-sm">
+
+                    <div class="card-header bg-transparent border-0 p-4">
+
+                        <h5 class="fw-semibold mb-1">
+                            Material Consumption
+                        </h5>
+
+                        <small class="text-muted">
+                            Compare planned material requirements with actual usage.
+                        </small>
+
+                    </div>
+
+                    <div class="card-body p-4">
+
+                        {% for item in batch.items %}
+
+                        <div class="border rounded-3 p-3 mb-3">
+
+                            <div class="fw-semibold mb-3">
+                                {{ item.material_name }}
+                            </div>
+
+                            <div class="row g-3">
+
+                                <div class="col-md-6">
+
+                                    <label class="form-label fw-semibold">
+                                        Planned Quantity
+                                    </label>
+
+                                    <input type="text"
+                                           class="form-control"
+                                           value="{{ item.planned_quantity }} {{ item.material_unit }}"
+                                           readonly>
+
+                                </div>
+
+                                <div class="col-md-6">
+
+                                    <label class="form-label fw-semibold">
+                                        Actual Quantity Consumed
+                                    </label>
+
+                                    <input type="number"
+                                           name="material_quantity[]"
+                                           class="form-control"
+                                           min="0.001"
+                                           step="0.001"
+                                           value="{{ item.quantity_consumed }}"
+                                           required>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        {% endfor %}
+
+                        <div class="alert alert-info mt-4 mb-0">
+
+                            <i class="bi bi-info-circle me-2"></i>
+
+                            Stock will not be deducted until this production batch is confirmed.
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% else %}
+
+                <div class="card border-0 shadow-sm">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex gap-3">
+
+                            <div class="icon-box bg-info-subtle text-info">
+                                <i class="bi bi-info-circle"></i>
+                            </div>
+
+                            <div>
+
+                                <h6 class="fw-semibold">
+                                    Material Requirements
+                                </h6>
+
+                                <p class="text-muted small mb-0">
+                                    After selecting a recipe and planned output quantity,
+                                    BizTrace IMS will calculate the required materials
+                                    and create a draft batch. You can then adjust actual
+                                    consumption before confirming production.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+            <!-- SIDE COLUMN -->
+
+            <div class="col-xl-4">
+
+                <div class="card border-0 shadow-sm mb-4">
+
+                    <div class="card-header bg-transparent border-0 p-4">
+
+                        <h5 class="fw-semibold mb-1">
+                            Batch Guide
+                        </h5>
+
+                        <small class="text-muted">
+                            Before confirming production.
+                        </small>
+
+                    </div>
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex gap-3 mb-4">
+
+                            <div class="icon-box bg-primary-subtle text-primary">
+                                <i class="bi bi-journal-text"></i>
+                            </div>
+
+                            <div>
+
+                                <div class="fw-semibold">
+                                    Recipe Requirements
+                                </div>
+
+                                <small class="text-muted">
+                                    Ingredient requirements are calculated from the selected recipe.
+                                </small>
+
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex gap-3 mb-4">
+
+                            <div class="icon-box bg-warning-subtle text-warning">
+                                <i class="bi bi-sliders"></i>
+                            </div>
+
+                            <div>
+
+                                <div class="fw-semibold">
+                                    Actual Consumption
+                                </div>
+
+                                <small class="text-muted">
+                                    Record the actual materials consumed during production.
+                                </small>
+
+                            </div>
+
+                        </div>
+
+                        <div class="d-flex gap-3">
+
+                            <div class="icon-box bg-success-subtle text-success">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+
+                            <div>
+
+                                <div class="fw-semibold">
+                                    Confirm Production
+                                </div>
+
+                                <small class="text-muted">
+                                    Confirmation deducts raw materials and increases finished goods stock.
+                                </small>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="card border-0 shadow-sm">
+
+                    <div class="card-body p-4">
+
+                        <button type="submit"
+                                class="btn btn-primary w-100 rounded-pill py-2 mb-2">
+
+                            <i class="bi bi-check2-circle me-2"></i>
+
+                            {{ "Save Draft Changes" if batch else "Create Production Draft" }}
+
+                        </button>
+
+                        <a href="{{ url_for('production.batches') }}"
+                           class="btn btn-light border w-100 rounded-pill">
+
+                            Cancel
+
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}
