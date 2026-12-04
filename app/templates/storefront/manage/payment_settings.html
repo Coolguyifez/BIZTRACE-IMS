@@ -1,0 +1,747 @@
+
+{% extends "base.html" %}
+
+{% block title %}Payment Settings | BizTrace IMS{% endblock %}
+{% block page_title %}Payment Settings{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <div class="page-eyebrow">STOREFRONT MANAGEMENT</div>
+            <h3 class="fw-bold mb-1">Payment Settings</h3>
+            <p class="text-muted mb-0">
+                Configure how customers pay your company through your online storefront.
+            </p>
+        </div>
+
+        <a href="{{ url_for('storefront_admin.dashboard') }}"
+           class="btn btn-light border rounded-pill px-3">
+            <i class="bi bi-arrow-left me-2"></i>
+            Back to Dashboard
+        </a>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('storefront_admin.payment_settings') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="row g-4">
+
+            <!-- ================================================= -->
+            <!-- PAYMENT METHODS -->
+            <!-- ================================================= -->
+
+            <div class="col-lg-8">
+
+                <!-- ============================================= -->
+                <!-- PAYSTACK -->
+                <!-- =============================================
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center"
+                                     style="width:52px;height:52px;">
+                                    <i class="bi bi-credit-card fs-3"></i>
+                                </div>
+
+                                <div>
+                                    <h5 class="fw-bold mb-1">Paystack</h5>
+                                    <small class="text-muted">
+                                        Automatic card, bank and other supported online payments
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            {% if config and config.is_enabled %}
+                                <span class="badge bg-success-subtle text-success px-3 py-2">
+                                    Enabled
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
+                                    Disabled
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <div class="alert alert-info border-0 rounded-3">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Connect your company's Paystack account. Your credentials are
+                            stored securely and used for your company's storefront payments.
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                Paystack Public Key
+                            </label>
+
+                            <input type="text"
+                                   name="public_key"
+                                   class="form-control"
+                                   value="{{ config.public_key if config and config.public_key else '' }}"
+                                   placeholder="pk_test_..."
+                                   autocomplete="off">
+
+                            <div class="form-text">
+                                Your Paystack public key.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                Paystack Secret Key
+                            </label>
+
+                            <input type="password"
+                                   name="secret_key"
+                                   class="form-control"
+                                   placeholder="{% if has_secret %}Saved securely — enter a new key only to replace it{% else %}sk_test_...{% endif %}"
+                                   autocomplete="new-password">
+
+                            {% if has_secret %}
+                                <div class="form-text text-success">
+                                    <i class="bi bi-shield-lock-fill me-1"></i>
+                                    Secret key already saved securely. Leave blank to retain it.
+                                </div>
+                            {% else %}
+                                <div class="form-text">
+                                    Your secret key will be encrypted before storage.
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-4">
+
+                            <label class="form-label fw-semibold">
+                                Payment Currency
+                            </label>
+
+                            <select name="currency" class="form-select">
+
+                                {% for code, label in [
+                                    ('NGN', 'NGN — Nigerian Naira'),
+                                    ('GHS', 'GHS — Ghanaian Cedi'),
+                                    ('USD', 'USD — US Dollar'),
+                                    ('ZAR', 'ZAR — South African Rand'),
+                                    ('KES', 'KES — Kenyan Shilling')
+                                ] %}
+
+                                    <option value="{{ code }}"
+                                        {% if config and config.currency == code %}
+                                            selected
+                                        {% elif not config and code == 'NGN' %}
+                                            selected
+                                        {% endif %}>
+                                        {{ label }}
+                                    </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                            <div class="form-text">
+                                Select the currency configured for your Paystack account.
+                            </div>
+
+                        </div>
+
+                        <div class="rounded-3 border p-3">
+
+                            <div class="form-check form-switch mb-3">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="is_test_mode"
+                                       name="is_test_mode"
+                                       {% if not config or config.is_test_mode %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="is_test_mode">
+                                    Paystack Test Mode
+                                </label>
+
+                                <div class="form-text">
+                                    Use test credentials while testing. Disable this when
+                                    switching to live credentials.
+                                </div>
+
+                            </div>
+
+                            <div class="form-check form-switch">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="is_enabled"
+                                       name="is_enabled"
+                                       {% if config and config.is_enabled %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="is_enabled">
+                                    Enable Paystack
+                                </label>
+
+                                <div class="form-text">
+                                    Customers can use Paystack when valid credentials are configured.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>-->
+
+
+                <!-- ============================================= -->
+                <!-- BANK TRANSFER -->
+                <!-- ============================================= -->
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <div class="rounded-3 bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center"
+                                     style="width:52px;height:52px;">
+                                    <i class="bi bi-bank fs-3"></i>
+                                </div>
+
+                                <div>
+                                    <h5 class="fw-bold mb-1">Bank Transfer</h5>
+                                    <small class="text-muted">
+                                        Receive direct bank transfers from customers
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            {% if config and config.bank_transfer_enabled %}
+                                <span class="badge bg-success-subtle text-success px-3 py-2">
+                                    Enabled
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
+                                    Disabled
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <div class="alert alert-info border-0 rounded-3">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Customers will see your bank account details when selecting
+                            bank transfer. Transfers must be verified before being recorded
+                            as successful payments.
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                Bank Name
+                            </label>
+
+                            <input type="text"
+                                   name="bank_name"
+                                   class="form-control"
+                                   maxlength="150"
+                                   value="{{ config.bank_name if config and config.bank_name else '' }}"
+                                   placeholder="e.g. Access Bank">
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                Account Name
+                            </label>
+
+                            <input type="text"
+                                   name="bank_account_name"
+                                   class="form-control"
+                                   maxlength="150"
+                                   value="{{ config.bank_account_name if config and config.bank_account_name else '' }}"
+                                   placeholder="Business account name">
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                Account Number
+                            </label>
+
+                            <input type="text"
+                                   name="bank_account_number"
+                                   class="form-control"
+                                   maxlength="50"
+                                   value="{{ config.bank_account_number if config and config.bank_account_number else '' }}"
+                                   placeholder="Enter account number"
+                                   inputmode="numeric">
+
+                        </div>
+
+                        <div class="mb-4">
+
+                            <label class="form-label fw-semibold">
+                                Transfer Instructions
+                            </label>
+
+                            <textarea name="bank_transfer_instructions"
+                                      class="form-control"
+                                      rows="3"
+                                      placeholder="Explain how customers should make payments and submit their transfer details.">{{ config.bank_transfer_instructions if config and config.bank_transfer_instructions else '' }}</textarea>
+
+                        </div>
+
+                        <div class="rounded-3 border p-3">
+
+                            <div class="form-check form-switch">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="bank_transfer_enabled"
+                                       name="bank_transfer_enabled"
+                                       {% if config and config.bank_transfer_enabled %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="bank_transfer_enabled">
+                                    Enable Bank Transfer
+                                </label>
+
+                                <div class="form-text text-muted">
+                                    Allow customers to select direct bank transfer at checkout.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- ============================================= -->
+                <!-- MANUAL PAYPAL -->
+                <!-- ============================================= -->
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <div class="rounded-3 bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center"
+                                     style="width:52px;height:52px;">
+                                    <i class="bi bi-paypal fs-3"></i>
+                                </div>
+
+                                <div>
+                                    <h5 class="fw-bold mb-1">Manual PayPal</h5>
+                                    <small class="text-muted">
+                                        Receive payments through your PayPal account
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            {% if config and config.paypal_manual_enabled %}
+                                <span class="badge bg-success-subtle text-success px-3 py-2">
+                                    Enabled
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
+                                    Disabled
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <div class="alert alert-info border-0 rounded-3">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Customers will receive your PayPal payment instructions.
+                            Staff must verify submitted payments before recording them.
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                PayPal Receiving Email
+                            </label>
+
+                            <input type="email"
+                                   name="paypal_email"
+                                   class="form-control"
+                                   maxlength="255"
+                                   value="{{ config.paypal_email if config and config.paypal_email else '' }}"
+                                   placeholder="payments@example.com">
+
+                        </div>
+
+                        <div class="mb-4">
+
+                            <label class="form-label fw-semibold">
+                                PayPal Payment Instructions
+                            </label>
+
+                            <textarea name="paypal_manual_instructions"
+                                      class="form-control"
+                                      rows="3"
+                                      placeholder="Explain how customers should send payments and submit their transaction reference.">{{ config.paypal_manual_instructions if config and config.paypal_manual_instructions else '' }}</textarea>
+
+                        </div>
+
+                        <div class="rounded-3 border p-3">
+
+                            <div class="form-check form-switch">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="paypal_manual_enabled"
+                                       name="paypal_manual_enabled"
+                                       {% if config and config.paypal_manual_enabled %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="paypal_manual_enabled">
+                                    Enable Manual PayPal
+                                </label>
+
+                                <div class="form-text text-muted">
+                                    Allow customers to select manual PayPal payment.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- ============================================= -->
+                <!-- AUTOMATIC PAYPAL -->
+                <!-- =============================================
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center"
+                                     style="width:52px;height:52px;">
+                                    <i class="bi bi-globe2 fs-3"></i>
+                                </div>
+
+                                <div>
+                                    <h5 class="fw-bold mb-1">Automatic PayPal Checkout</h5>
+                                    <small class="text-muted">
+                                        PayPal API integration for eligible merchant accounts
+                                    </small>
+                                </div>
+
+                            </div>
+
+                            {% if config and config.paypal_api_enabled %}
+                                <span class="badge bg-success-subtle text-success px-3 py-2">
+                                    Enabled
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
+                                    Disabled
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <div class="alert alert-warning border-0 rounded-3">
+
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+
+                            Automatic PayPal Checkout requires an eligible PayPal
+                            merchant account and a currency supported by PayPal.
+                            Confirm your account's API access before enabling this option.
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                PayPal Client ID
+                            </label>
+
+                            <input type="text"
+                                   name="paypal_client_id"
+                                   class="form-control"
+                                   maxlength="255"
+                                   value="{{ config.paypal_client_id if config and config.paypal_client_id else '' }}"
+                                   placeholder="Enter PayPal Client ID"
+                                   autocomplete="off">
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-semibold">
+                                PayPal Client Secret
+                            </label>
+
+                            <input type="password"
+                                   name="paypal_client_secret"
+                                   class="form-control"
+                                   autocomplete="new-password"
+                                   placeholder="{% if has_paypal_api_secret %}Saved securely — enter a new secret only to replace it{% else %}Enter PayPal Client Secret{% endif %}">
+
+                            {% if has_paypal_api_secret %}
+
+                                <div class="form-text text-success">
+                                    <i class="bi bi-shield-lock-fill me-1"></i>
+                                    Client secret already saved securely. Leave blank to retain it.
+                                </div>
+
+                            {% else %}
+
+                                <div class="form-text">
+                                    The client secret will be encrypted before storage.
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                        <div class="rounded-3 border p-3">
+
+                            <div class="form-check form-switch mb-3">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="paypal_is_test_mode"
+                                       name="paypal_is_test_mode"
+                                       {% if not config or config.paypal_is_test_mode %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="paypal_is_test_mode">
+                                    PayPal Sandbox Mode
+                                </label>
+
+                                <div class="form-text">
+                                    Use PayPal sandbox credentials while testing.
+                                    Disable this when switching to live credentials.
+                                </div>
+
+                            </div>
+
+                            <div class="form-check form-switch">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       id="paypal_api_enabled"
+                                       name="paypal_api_enabled"
+                                       {% if config and config.paypal_api_enabled %}checked{% endif %}>
+
+                                <label class="form-check-label fw-semibold"
+                                       for="paypal_api_enabled">
+                                    Enable Automatic PayPal Checkout
+                                </label>
+
+                                <div class="form-text">
+                                    Enable automatic PayPal payment processing for eligible accounts.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>-->
+
+
+                <!-- ============================================= -->
+                <!-- SAVE BUTTONS -->
+                <!-- ============================================= -->
+
+                <div class="d-flex flex-wrap gap-2 mb-4">
+
+                    <button type="submit"
+                            class="btn btn-primary px-4">
+                        <i class="bi bi-shield-check me-2"></i>
+                        Save All Payment Settings
+                    </button>
+
+                    <a href="{{ url_for('storefront_admin.dashboard') }}"
+                       class="btn btn-light border px-4">
+                        Cancel
+                    </a>
+
+                </div>
+
+            </div>
+
+
+            <!-- ================================================= -->
+            <!-- RIGHT SIDEBAR -->
+            <!-- ================================================= -->
+
+            <div class="col-lg-4">
+
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-clipboard-check text-primary me-2"></i>
+                            Payment Methods Status
+                        </h6>
+
+                        <!--<div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted">Paystack</span>
+
+                            {% if config and config.is_enabled %}
+                                <span class="badge bg-success-subtle text-success">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary">Disabled</span>
+                            {% endif %}
+                        </div>-->
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted">Bank Transfer</span>
+
+                            {% if config and config.bank_transfer_enabled %}
+                                <span class="badge bg-success-subtle text-success">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary">Disabled</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted">Manual PayPal</span>
+
+                            {% if config and config.paypal_manual_enabled %}
+                                <span class="badge bg-success-subtle text-success">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary">Disabled</span>
+                            {% endif %}
+                        </div>
+
+                        <!--<div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted">PayPal Checkout</span>
+
+                            {% if config and config.paypal_api_enabled %}
+                                <span class="badge bg-success-subtle text-success">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary">Disabled</span>
+                            {% endif %}
+                        </div>-->
+
+                        <hr>
+
+                        <div class="small text-muted">
+                            Each payment method can be enabled or disabled independently.
+                            <!--You do not need a Paystack account to accept bank transfers
+                            or manual PayPal payments.-->
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!--<div class="card border-0 shadow-sm rounded-4 mb-4">
+
+                    <div class="card-body p-4">
+
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-shield-lock text-success me-2"></i>
+                            Security
+                        </h6>
+
+                        <ul class="small text-muted ps-3 mb-0">
+
+                            <li class="mb-2">
+                                Secret credentials are encrypted before storage.
+                            </li>
+
+                            <li class="mb-2">
+                                Never share your Paystack or PayPal API secrets.
+                            </li>
+
+                            <li class="mb-2">
+                                Bank and manual PayPal payments require verification.
+                            </li>
+
+                            <li>
+                                Automatic payment notifications must be verified
+                                server-side before an order is marked as paid.
+                            </li>
+
+                        </ul>
+
+                    </div>
+                </div>-->
+
+
+                <div class="card border-0 shadow-sm rounded-4">
+
+                    <div class="card-body p-4">
+
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-lightbulb text-warning me-2"></i>
+                            Important Information
+                        </h6>
+
+                        <!--<p class="small text-muted mb-2">
+                            <strong>Paystack:</strong>
+                            Connect your own Paystack merchant account.
+                        </p>-->
+
+                        <p class="small text-muted mb-2">
+                            <strong>Bank Transfer:</strong>
+                            Customers transfer directly to your company's bank account.
+                        </p>
+
+                        <p class="small text-muted mb-2">
+                            <strong>Manual PayPal:</strong>
+                            Customers send money to your PayPal receiving account.
+                        </p>
+
+                        <!--<p class="small text-muted mb-0">
+                            <strong>Automatic PayPal:</strong>
+                            Requires supported merchant API access and currency compatibility.
+                        </p>-->
+
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}
