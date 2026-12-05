@@ -223,8 +223,10 @@
                             <th>Clock Out</th>
                             <th>Working Time</th>
                             <th>Verification</th>
+                            <th>Attended By</th>
                             <th>Status</th>
                             <th>Absence Reason / Notes</th>
+                            <th>Absence Marked By</th>
                         </tr>
 
                     </thead>
@@ -280,6 +282,29 @@
 
                                 <td class="text-secondary">
                                     {{ (record.verification_method or "—")|replace('_', ' ')|title }}
+                                </td>
+
+                                <td>
+                                    {% set clock_in_event = (
+                                        record.events
+                                        |selectattr('event_type', 'equalto', 'clock_in')
+                                        |list
+                                        |first
+                                    ) %}
+
+                                    {% if clock_in_event and clock_in_event.initiator %}
+                                        <div class="fw-semibold text-dark">
+                                            {{ clock_in_event.initiator.username
+                                            or clock_in_event.initiator.email }}
+                                        </div>
+                                        <div class="small text-muted">
+                                            Attendance Officer
+                                        </div>
+                                    {% elif clock_in_event %}
+                                        <span class="text-muted">System</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
                                 </td>
 
                                 <td>
@@ -340,6 +365,24 @@
                                     {% endif %}
 
                                 </td>
+                                <td>
+                                {% if record.absence_marker %}
+                                    <div class="fw-semibold text-dark">
+                                        {{ record.absence_marker.username
+                                        or record.absence_marker.email }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        {% if record.absence_marked_at %}
+                                            {{ record.absence_marked_at.strftime('%d/%m/%Y %I:%M %p') }}
+                                        {% else %}
+                                            Absence officer
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
 
                             </tr>
 

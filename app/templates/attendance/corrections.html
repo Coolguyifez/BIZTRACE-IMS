@@ -253,7 +253,7 @@
 
                                         <span class="text-muted small">
                                             {% if correction.approver %}
-                                                Reviewed by {{ correction.approver.full_name or correction.approver.email }}
+                                                Reviewed by {{ correction.approver.username or correction.approver.email }}
                                             {% else %}
                                                 Reviewed
                                             {% endif %}
