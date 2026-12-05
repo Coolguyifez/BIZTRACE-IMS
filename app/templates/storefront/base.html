@@ -25,6 +25,24 @@
         href="{{ url_for('static', filename='manifest.json') }}"
     >
 
+    <!-- =========================================================
+         FONT
+    ========================================================== -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin
+    >
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+
     <title>
         {% block title %}
             {{ storefront.name if storefront else 'Online Store' }}
@@ -143,13 +161,7 @@
             color: var(--store-text);
 
             font-family:
-                -apple-system,
-                BlinkMacSystemFont,
-                "Segoe UI",
-                Roboto,
-                Helvetica,
-                Arial,
-                sans-serif;
+                'Inter', sans-serif;
 
             -webkit-font-smoothing: antialiased;
 
