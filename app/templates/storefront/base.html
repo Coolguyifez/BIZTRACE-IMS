@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en" data-theme="system">
 
@@ -15,33 +16,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
-    <meta
-        name="apple-mobile-web-app-title"
-        content="{{ storefront.name if storefront else 'Online Store' }}"
-    >
+    <meta name="apple-mobile-web-app-title"
+          content="{{ storefront.name if storefront else 'Online Store' }}">
 
-    <link
-        rel="manifest"
-        href="{{ url_for('static', filename='manifest.json') }}"
-    >
-
-    <!-- =========================================================
-         FONT
-    ========================================================== -->
-
+    <!-- Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+   
 
-    <link
-        rel="preconnect"
-        href="https://fonts.gstatic.com"
-        crossorigin
-    >
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-        rel="stylesheet"
-    >
-
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 
     <title>
         {% block title %}
@@ -51,10 +35,8 @@
 
     <meta name="theme-color" content="#ffffff">
 
-    <meta
-        name="description"
-        content="{% block meta_description %}Shop online with {{ storefront.name if storefront else 'our store' }}.{% endblock %}"
-    >
+    <meta name="description"
+          content="{% block meta_description %}Shop online with {{ storefront.name if storefront else 'our store' }}.{% endblock %}">
 
     <meta name="color-scheme" content="light dark">
 
@@ -76,7 +58,6 @@
                 document.documentElement.dataset.theme = actual;
                 document.documentElement.dataset.themePreference = preference;
                 document.documentElement.dataset.bsTheme = actual;
-
             } catch (error) {
                 document.documentElement.dataset.theme = "light";
                 document.documentElement.dataset.bsTheme = "light";
@@ -85,41 +66,37 @@
     </script>
 
     <!-- Bootstrap -->
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
 
     <!-- Bootstrap Icons -->
-    <link
-        rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    >
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     <style>
         :root {
             color-scheme: light;
 
-            --store-bg: #f5f7fb;
+            --store-bg: #f6f8fb;
             --store-surface: #ffffff;
             --store-surface-alt: #f8fafc;
             --store-text: #172033;
             --store-muted: #718096;
-            --store-border: #e7ebf2;
+            --store-border: #e8edf3;
 
             --store-primary: #0a84ff;
             --store-primary-hover: #006bd6;
-            --store-primary-soft: rgba(10,132,255,.09);
+            --store-primary-soft: rgba(10,132,255,.08);
 
             --store-success: #16a36a;
             --store-danger: #dc3545;
 
-            --store-navbar: rgba(255,255,255,.88);
+            --store-navbar: rgba(255,255,255,.94);
 
-            --store-shadow: 0 8px 30px rgba(20,35,60,.055);
-            --store-shadow-hover: 0 15px 40px rgba(20,35,60,.10);
+            --store-shadow: 0 3px 14px rgba(20,35,60,.035);
+            --store-shadow-hover: 0 8px 24px rgba(20,35,60,.075);
 
-            --store-radius: 18px;
+            --store-radius: 14px;
         }
 
         html[data-theme="dark"] {
@@ -136,10 +113,10 @@
             --store-primary-hover: #64b0ff;
             --store-primary-soft: rgba(54,152,255,.13);
 
-            --store-navbar: rgba(25,30,40,.90);
+            --store-navbar: rgba(25,30,40,.94);
 
-            --store-shadow: 0 8px 30px rgba(0,0,0,.18);
-            --store-shadow-hover: 0 15px 40px rgba(0,0,0,.28);
+            --store-shadow: 0 3px 14px rgba(0,0,0,.15);
+            --store-shadow-hover: 0 8px 24px rgba(0,0,0,.24);
         }
 
         * {
@@ -163,11 +140,12 @@
             font-family:
                 'Inter', sans-serif;
 
+
             -webkit-font-smoothing: antialiased;
 
             transition:
-                background-color .25s ease,
-                color .25s ease;
+                background-color .2s ease,
+                color .2s ease;
         }
 
         a {
@@ -199,7 +177,7 @@
         @keyframes storeFadeIn {
             from {
                 opacity: 0;
-                transform: translateY(14px);
+                transform: translateY(10px);
             }
 
             to {
@@ -211,7 +189,7 @@
         @keyframes storeSlideDown {
             from {
                 opacity: 0;
-                transform: translateY(-12px);
+                transform: translateY(-8px);
             }
 
             to {
@@ -220,16 +198,44 @@
             }
         }
 
+        @keyframes festiveFloat {
+            0%, 100% {
+                transform: translateY(0) rotate(-5deg);
+            }
+
+            50% {
+                transform: translateY(-5px) rotate(8deg);
+            }
+        }
+
+        @keyframes festiveSparkle {
+            0%, 100% {
+                opacity: .7;
+                transform: scale(.85);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.15);
+            }
+        }
+
+        @keyframes festiveGradient {
+            0%, 100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
         .store-main {
             flex: 1;
             width: 100%;
-            padding-top: 34px;
+            padding-top: 30px;
             padding-bottom: 45px;
-            animation: storeFadeIn .45s ease both;
-        }
-
-        .store-navbar {
-            animation: storeSlideDown .4s ease both;
+            animation: storeFadeIn .4s ease both;
         }
 
         /* =========================================
@@ -244,16 +250,18 @@
             background: var(--store-navbar);
             border-bottom: 1px solid var(--store-border);
 
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+
+            animation: storeSlideDown .35s ease both;
 
             transition:
-                background-color .25s ease,
-                border-color .25s ease;
+                background-color .2s ease,
+                border-color .2s ease;
         }
 
         .store-navbar .container {
-            min-height: 72px;
+            min-height: 70px;
         }
 
         .store-brand {
@@ -261,26 +269,24 @@
             align-items: center;
             gap: 10px;
 
-            color: var(--store-text) !important;
-            font-size: 1.12rem;
-            font-weight: 750;
-            letter-spacing: -.5px;
-
             min-width: 0;
             max-width: 75%;
             margin: 0;
+
+            color: var(--store-text) !important;
+            font-size: 1.1rem;
+            font-weight: 750;
+            letter-spacing: -.4px;
+
             text-decoration: none;
         }
 
         .store-brand-logo {
             display: block;
-
-            width: 44px;
-            height: 44px;
-
+            width: 42px;
+            height: 42px;
             object-fit: contain;
             object-position: center;
-
             border-radius: 9px;
             flex-shrink: 0;
         }
@@ -288,13 +294,9 @@
         .store-brand-name {
             display: block;
             min-width: 0;
-
             color: var(--store-text);
-
-            font-size: inherit;
             font-weight: 750;
             line-height: 1.25;
-
             overflow-wrap: anywhere;
         }
 
@@ -309,39 +311,58 @@
             flex-shrink: 0;
         }
 
+        /* Cleaner cart button */
         .store-cart-btn {
+            position: relative;
+
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 7px;
+            gap: 8px;
 
-            border: 1px solid var(--store-primary);
-            border-radius: 11px;
-
+            min-height: 40px;
             padding: 9px 15px;
 
-            background: var(--store-primary-soft);
-            color: var(--store-primary);
+            border: 1px solid var(--store-border);
+            border-radius: 10px;
+
+            background: var(--store-surface);
+            color: var(--store-text);
 
             font-size: .88rem;
             font-weight: 650;
 
-            transition: all .2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,.035);
+
+            transition:
+                background-color .2s ease,
+                border-color .2s ease,
+                color .2s ease,
+                transform .2s ease,
+                box-shadow .2s ease;
+        }
+
+        .store-cart-btn i {
+            font-size: 1.05rem;
+            color: var(--store-primary);
         }
 
         .store-cart-btn:hover {
-            background: var(--store-primary);
-            color: #fff;
-            transform: translateY(-2px);
+            background: var(--store-primary-soft);
+            border-color: var(--store-primary);
+            color: var(--store-primary);
+            transform: translateY(-1px);
+            box-shadow: var(--store-shadow);
         }
 
         .theme-select {
             min-width: 105px;
+            min-height: 40px;
 
             padding: 8px 30px 8px 11px;
 
             border: 1px solid var(--store-border);
-            border-radius: 11px;
+            border-radius: 10px;
 
             background-color: var(--store-surface);
             color: var(--store-text);
@@ -353,12 +374,132 @@
             outline: none;
         }
 
-        .theme-select:focus {
-            border-color: var(--store-primary);
+        
+        /* =========================================
+           FESTIVE BRAND DECORATIONS
+        ========================================= */
+
+        .store-festive-decorations {
+            display: none;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .store-festive-decorations.active {
+            display: inline-flex;
+        }
+
+        .store-festive-icon {
+            display: inline-block;
+            font-size: 1.2rem;
+            line-height: 1;
+            animation: festiveFloat 2.5s ease-in-out infinite;
+        }
+
+        .store-festive-icon:nth-child(2) {
+            animation-delay: .35s;
+        }
+
+        .store-festive-icon:nth-child(3) {
+            animation-delay: .7s;
         }
 
         /* =========================================
-           GENERAL CONTENT
+           FESTIVE BANNER
+        ========================================= */
+
+        .store-festive-banner {
+            display: none;
+            position: relative;
+            overflow: hidden;
+
+            padding: 12px 18px;
+
+            text-align: center;
+            color: #fff;
+
+            font-size: .92rem;
+            font-weight: 650;
+            letter-spacing: .1px;
+        }
+
+        .store-festive-banner.active {
+            display: block;
+            animation: storeFadeIn .4s ease both;
+        }
+
+        .store-festive-banner-content {
+            position: relative;
+            z-index: 2;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .store-festive-sparkle {
+            display: inline-block;
+            animation: festiveSparkle 1.8s ease-in-out infinite;
+        }
+
+        .store-festive-sparkle:nth-child(2) {
+            animation-delay: .5s;
+        }
+
+        .store-festive-banner.christmas {
+            background: linear-gradient(
+                110deg,
+                #087a42,
+                #119b55,
+                #d7193f,
+                #087a42
+            );
+            background-size: 250% 250%;
+            animation: festiveGradient 8s ease infinite;
+        }
+
+        .store-festive-banner.new-year {
+            background: linear-gradient(
+                110deg,
+                #172554,
+                #4338ca,
+                #a855f7,
+                #172554
+            );
+            background-size: 250% 250%;
+            animation: festiveGradient 8s ease infinite;
+        }
+
+        .store-festive-banner.valentines {
+            background: linear-gradient(110deg, #be123c, #ec4899, #f43f5e);
+        }
+
+        .store-festive-banner.easter {
+            background: linear-gradient(110deg, #7c3aed, #db2777, #0891b2);
+        }
+
+        .store-festive-banner.independence,
+        .store-festive-banner.workers {
+            background: linear-gradient(110deg, #087a42, #119b55, #087a42);
+        }
+
+        .store-festive-banner.mothers {
+            background: linear-gradient(110deg, #be185d, #ec4899, #f9a8d4);
+        }
+
+        .store-festive-banner.fathers {
+            background: linear-gradient(110deg, #1d4ed8, #2563eb, #38bdf8);
+        }
+
+        .store-festive-banner.environment {
+            background: linear-gradient(110deg, #14532d, #16a34a, #65a30d);
+        }
+
+        /* =========================================
+           GENERAL CONTENT AND CARDS
         ========================================= */
 
         .store-muted {
@@ -377,13 +518,11 @@
             box-shadow: var(--store-shadow);
 
             transition:
-                transform .25s ease,
-                box-shadow .25s ease,
-                border-color .25s ease;
+                box-shadow .2s ease,
+                border-color .2s ease;
         }
 
         .store-card:hover {
-            transform: translateY(-3px);
             box-shadow: var(--store-shadow-hover);
         }
 
@@ -396,7 +535,27 @@
         .store-section-title {
             color: var(--store-text);
             font-weight: 750;
-            letter-spacing: -.6px;
+            letter-spacing: -.5px;
+        }
+
+        /* Make ordinary Bootstrap cards consistent */
+        .card {
+            background: var(--store-surface);
+            color: var(--store-text);
+            border-color: var(--store-border);
+            border-radius: var(--store-radius);
+            box-shadow: var(--store-shadow);
+        }
+
+        .card-header {
+            background: var(--store-surface-alt);
+            color: var(--store-text);
+            border-bottom-color: var(--store-border);
+        }
+
+        .card-footer {
+            background: var(--store-surface);
+            border-top-color: var(--store-border);
         }
 
         /* =========================================
@@ -404,13 +563,13 @@
         ========================================= */
 
         .btn {
-            border-radius: 11px;
+            border-radius: 10px;
             font-weight: 600;
 
             transition:
-                transform .2s ease,
-                box-shadow .2s ease,
-                background-color .2s ease;
+                transform .18s ease,
+                box-shadow .18s ease,
+                background-color .18s ease;
         }
 
         .btn:hover {
@@ -428,7 +587,7 @@
             background: var(--store-primary-hover);
             border-color: var(--store-primary-hover);
             color: #fff;
-            box-shadow: 0 5px 15px rgba(10,132,255,.20);
+            box-shadow: 0 4px 12px rgba(10,132,255,.17);
         }
 
         .btn-outline-primary {
@@ -460,7 +619,7 @@
             color: var(--store-text);
 
             border: 1px solid var(--store-border);
-            border-radius: 11px;
+            border-radius: 10px;
 
             transition:
                 border-color .2s ease,
@@ -481,9 +640,8 @@
         .form-select:focus {
             background-color: var(--store-surface);
             color: var(--store-text);
-
             border-color: var(--store-primary);
-            box-shadow: 0 0 0 .2rem var(--store-primary-soft);
+            box-shadow: 0 0 0 .18rem var(--store-primary-soft);
         }
 
         .form-check-input {
@@ -517,7 +675,7 @@
             font-size: .78rem;
             font-weight: 750;
             text-transform: uppercase;
-            letter-spacing: .5px;
+            letter-spacing: .4px;
 
             white-space: nowrap;
         }
@@ -525,7 +683,7 @@
         .table td,
         .table th {
             vertical-align: middle;
-            padding: 13px 14px;
+            padding: 12px 14px;
         }
 
         /* =========================================
@@ -533,13 +691,9 @@
         ========================================= */
 
         .alert {
-            border-radius: 13px;
+            border-radius: 11px;
             border-width: 1px;
-            animation: storeFadeIn .35s ease both;
-        }
-
-        .alert-dismissible .btn-close {
-            filter: none;
+            animation: storeFadeIn .3s ease both;
         }
 
         html[data-theme="dark"] .alert {
@@ -569,7 +723,7 @@
         }
 
         .badge {
-            border-radius: 8px;
+            border-radius: 7px;
             font-weight: 650;
             padding: 6px 9px;
         }
@@ -582,7 +736,7 @@
             background: var(--store-surface);
             color: var(--store-text);
             border: 1px solid var(--store-border);
-            border-radius: 12px;
+            border-radius: 10px;
             box-shadow: var(--store-shadow-hover);
         }
 
@@ -597,6 +751,53 @@
         }
 
         /* =========================================
+           MODALS, LIGHTBOXES AND OFFCANVAS
+        ========================================= */
+
+        .modal-content,
+        .offcanvas {
+            background: var(--store-surface);
+            color: var(--store-text);
+            border: 1px solid var(--store-border);
+            border-radius: 14px;
+            box-shadow: var(--store-shadow-hover);
+        }
+
+        .modal-header,
+        .offcanvas-header {
+            background: var(--store-surface);
+            color: var(--store-text);
+            border-bottom: 1px solid var(--store-border);
+        }
+
+        .modal-body,
+        .offcanvas-body {
+            background: var(--store-surface);
+            color: var(--store-text);
+        }
+
+        .modal-footer {
+            background: var(--store-surface);
+            border-top: 1px solid var(--store-border);
+        }
+
+        .btn-close {
+            filter: none;
+        }
+
+        html[data-theme="dark"] .btn-close {
+            filter: invert(1) grayscale(100%) brightness(200%);
+        }
+
+        .modal-backdrop.show {
+            opacity: .45;
+        }
+
+        html[data-theme="dark"] .modal-backdrop.show {
+            opacity: .7;
+        }
+
+        /* =========================================
            IMAGES
         ========================================= */
 
@@ -605,11 +806,11 @@
             aspect-ratio: 1 / 1;
             object-fit: cover;
             background: var(--store-surface-alt);
-            transition: transform .35s ease;
+            transition: transform .3s ease;
         }
 
         .store-card:hover .store-product-image {
-            transform: scale(1.025);
+            transform: scale(1.015);
         }
 
         /* =========================================
@@ -618,16 +819,14 @@
 
         .store-footer {
             margin-top: auto;
-
             background: var(--store-surface);
             border-top: 1px solid var(--store-border);
-
             color: var(--store-muted);
         }
 
         .store-footer small {
             font-size: .82rem;
-            letter-spacing: .15px;
+            letter-spacing: .1px;
         }
 
         .store-footer strong {
@@ -646,7 +845,7 @@
 
         @media (max-width: 576px) {
             .store-navbar .container {
-                min-height: 64px;
+                min-height: 62px;
             }
 
             .store-brand {
@@ -660,28 +859,76 @@
                 height: 35px;
             }
 
+            .store-festive-icon {
+                font-size: .95rem;
+            }
+
+            .store-festive-decorations {
+                gap: 1px;
+            }
+
             .store-nav-actions {
-                gap: 7px;
+                gap: 6px;
             }
 
             .store-cart-btn {
-                padding: 8px 10px;
+                min-height: 37px;
+                padding: 7px 10px;
                 font-size: .8rem;
+                gap: 5px;
+            }
+
+            .store-cart-btn i {
+                font-size: .95rem;
             }
 
             .theme-select {
-                min-width: 85px;
-                padding: 7px 23px 7px 8px;
-                font-size: .8rem;
+                min-width: 82px;
+                min-height: 37px;
+                padding: 6px 22px 6px 8px;
+                font-size: .78rem;
             }
 
             .store-main {
-                padding-top: 22px;
+                padding-top: 21px;
                 padding-bottom: 30px;
             }
 
-            .store-card {
-                border-radius: 14px;
+            .store-card,
+            .card {
+                border-radius: 12px;
+            }
+
+            .store-festive-banner {
+                padding: 10px 12px;
+                font-size: .82rem;
+            }
+
+            .modal-content,
+            .offcanvas {
+                border-radius: 12px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .store-brand {
+                max-width: 57%;
+            }
+
+            .store-festive-icon {
+                font-size: .82rem;
+            }
+
+            .store-nav-actions {
+                gap: 4px;
+            }
+
+            .theme-select {
+                min-width: 73px;
+            }
+
+            .store-cart-btn {
+                padding: 7px 8px;
             }
         }
 
@@ -706,45 +953,40 @@
     <nav class="navbar store-navbar">
         <div class="container py-2 d-flex align-items-center justify-content-between">
 
-            <!-- Storefront brand: shared by every page -->
-            <a
-                href="{% if storefront %}{{ url_for('storefront.home', slug=storefront.slug) }}{% else %}/{% endif %}"
-                class="navbar-brand store-brand"
-                aria-label="{{ storefront.name if storefront else 'Online Store' }} homepage"
-            >
+            <!-- Storefront brand -->
+            <a href="{% if storefront %}{{ url_for('storefront.home', slug=storefront.slug) }}{% else %}/{% endif %}"
+               class="navbar-brand store-brand"
+               aria-label="{{ storefront.name if storefront else 'Online Store' }} homepage">
 
                 {% if logo_url %}
-                    <img
-                        src="{{ logo_url }}"
-                        alt="{{ storefront.name if storefront else 'Store' }} logo"
-                        class="store-brand-logo"
-                    >
+                    <img src="{{ logo_url }}"
+                         alt="{{ storefront.name if storefront else 'Store' }} logo"
+                         class="store-brand-logo">
                 {% endif %}
 
                 <span class="store-brand-name">
                     {{ storefront.name if storefront else 'Online Store' }}
                 </span>
 
+                <span class="store-festive-decorations"
+                      id="storeFestiveDecorations"
+                      aria-hidden="true"></span>
             </a>
 
             <div class="store-nav-actions">
 
                 {% if storefront %}
-                    <a
-                        href="{{ url_for('storefront.view_cart', slug=storefront.slug) }}"
-                        class="store-cart-btn"
-                        aria-label="View shopping cart"
-                    >
+                    <a href="{{ url_for('storefront.view_cart', slug=storefront.slug) }}"
+                       class="store-cart-btn"
+                       aria-label="View shopping cart">
                         <i class="bi bi-bag"></i>
                         <span>Cart</span>
                     </a>
                 {% endif %}
 
-                <select
-                    id="storeTheme"
-                    class="theme-select"
-                    aria-label="Choose appearance"
-                >
+                <select id="storeTheme"
+                        class="theme-select"
+                        aria-label="Choose appearance">
                     <option value="system">System</option>
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
@@ -753,6 +995,20 @@
             </div>
         </div>
     </nav>
+
+    <!-- FESTIVE ANNOUNCEMENT -->
+    <div class="store-festive-banner"
+         id="storeFestiveBanner"
+         role="status"
+         aria-live="polite"
+         aria-atomic="true">
+
+        <div class="store-festive-banner-content">
+            <span class="store-festive-sparkle" aria-hidden="true">✨</span>
+            <span class="festive-message" id="storeFestiveMessage"></span>
+            <span class="store-festive-sparkle" aria-hidden="true">✨</span>
+        </div>
+    </div>
 
     <!-- PAGE CONTENT -->
     <main class="container store-main">
@@ -767,10 +1023,9 @@
                             ("success", "danger", "warning", "info", "primary", "secondary")
                             else "info" %}
 
-                        <div
-                            class="alert alert-{{ alert_category }} alert-dismissible fade show"
-                            role="alert"
-                        >
+                        <div class="alert alert-{{ alert_category }} alert-dismissible fade show"
+                             role="alert">
+
                             <div class="d-flex align-items-start gap-2">
 
                                 {% if alert_category == "success" %}
@@ -786,16 +1041,13 @@
                                 <div>{{ message }}</div>
                             </div>
 
-                            <button
-                                type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Close"
-                            ></button>
+                            <button type="button"
+                                    class="btn-close"
+                                    data-bs-dismiss="alert"
+                                    aria-label="Close"></button>
                         </div>
 
                     {% endfor %}
-
                 </div>
             {% endif %}
         {% endwith %}
@@ -812,6 +1064,235 @@
             </small>
         </div>
     </footer>
+
+    <!-- FESTIVE PERIOD DETECTION -->
+    <script>
+        (function () {
+            const banner = document.getElementById("storeFestiveBanner");
+            const message = document.getElementById("storeFestiveMessage");
+            const decorations = document.getElementById("storeFestiveDecorations");
+
+            if (!banner || !message || !decorations) {
+                return;
+            }
+
+            function getEasterDate(year) {
+                const a = year % 19;
+                const b = Math.floor(year / 100);
+                const c = year % 100;
+                const d = Math.floor(b / 4);
+                const e = b % 4;
+                const f = Math.floor((b + 8) / 25);
+                const g = Math.floor((b - f + 1) / 3);
+                const h = (19 * a + b - d - g + 15) % 30;
+                const i = Math.floor(c / 4);
+                const k = c % 4;
+                const l = (32 + 2 * e + 2 * i - h - k) % 7;
+                const m = Math.floor((a + 11 * h + 22 * l) / 451);
+
+                const month = Math.floor((h + l - 7 * m + 114) / 31);
+                const day = ((h + l - 7 * m + 114) % 31) + 1;
+
+                return new Date(year, month - 1, day);
+            }
+
+            function addDays(date, days) {
+                const result = new Date(date);
+                result.setDate(result.getDate() + days);
+                return result;
+            }
+
+            function sameDay(first, second) {
+                return first.getFullYear() === second.getFullYear()
+                    && first.getMonth() === second.getMonth()
+                    && first.getDate() === second.getDate();
+            }
+
+            function isBetween(date, start, end) {
+                return date >= start && date <= end;
+            }
+
+            function getNthWeekday(year, month, weekday, occurrence) {
+                const firstDay = new Date(year, month, 1).getDay();
+                const firstOccurrence = 1 + ((weekday - firstDay + 7) % 7);
+
+                return new Date(
+                    year,
+                    month,
+                    firstOccurrence + ((occurrence - 1) * 7)
+                );
+            }
+
+            function showFestiveTheme(theme) {
+                banner.className =
+                    "store-festive-banner active " + theme.className;
+
+                message.textContent = theme.message;
+                decorations.innerHTML = "";
+
+                theme.icons.forEach(function (icon) {
+                    const span = document.createElement("span");
+
+                    span.className = "store-festive-icon";
+                    span.textContent = icon;
+
+                    decorations.appendChild(span);
+                });
+
+                decorations.classList.add("active");
+            }
+
+            function clearFestiveTheme() {
+                banner.className = "store-festive-banner";
+                message.textContent = "";
+                decorations.innerHTML = "";
+                decorations.classList.remove("active");
+            }
+
+            function detectFestivePeriod() {
+                const now = new Date();
+
+                const year = now.getFullYear();
+                const month = now.getMonth();
+                const day = now.getDate();
+
+                const today = new Date(year, month, day);
+
+                const easter = getEasterDate(year);
+                const goodFriday = addDays(easter, -2);
+                const easterMonday = addDays(easter, 1);
+
+                /*
+                 * CHRISTMAS
+                 * December 1 - December 26
+                 */
+                if (month === 11 && day >= 1 && day <= 26) {
+                    showFestiveTheme({
+                        className: "christmas",
+                        message: "🎄 Merry Christmas! Wishing you joy, love and wonderful shopping! 🎅",
+                        icons: ["🎄", "🎅", "🎁"]
+                    });
+                    return;
+                }
+
+                /*
+                 * NEW YEAR
+                 * December 27 - January 5
+                 */
+                if (
+                    (month === 11 && day >= 27) ||
+                    (month === 0 && day <= 5)
+                ) {
+                    showFestiveTheme({
+                        className: "new-year",
+                        message: "🎆 Happy New Year! Wishing you a prosperous and wonderful year ahead! 🥳",
+                        icons: ["🎆", "✨", "🥂"]
+                    });
+                    return;
+                }
+
+                /*
+                 * VALENTINE'S DAY
+                 * February 7 - February 14
+                 */
+                if (month === 1 && day >= 7 && day <= 14) {
+                    showFestiveTheme({
+                        className: "valentines",
+                        message: "❤️ Happy Valentine's Day! Celebrate love and share something special! 💕",
+                        icons: ["❤️", "💝", "🌹"]
+                    });
+                    return;
+                }
+
+                /*
+                 * MOTHER'S DAY / MOTHERING SUNDAY
+                 * Nigeria's Mothering Sunday:
+                 * Three weeks before Easter Sunday.
+                 */
+                const mothersDay = addDays(easter, -21);
+
+                if (sameDay(today, mothersDay)) {
+                    showFestiveTheme({
+                        className: "mothers",
+                        message: "💐 Happy Mother's Day! Celebrating all mothers and the love, care and strength they bring! ❤️",
+                        icons: ["💐", "❤️", "🌷"]
+                    });
+                    return;
+                }
+
+                /*
+                 * EASTER
+                 * Good Friday through Easter Monday.
+                 */
+                if (isBetween(today, goodFriday, easterMonday)) {
+                    showFestiveTheme({
+                        className: "easter",
+                        message: "🐣 Happy Easter! Wishing you peace, hope and happiness! 🌷",
+                        icons: ["🐣", "🐰", "🌷"]
+                    });
+                    return;
+                }
+
+                /*
+                 * WORKERS' DAY
+                 * May 1
+                 */
+                if (month === 4 && day === 1) {
+                    showFestiveTheme({
+                        className: "workers",
+                        message: "👷 Happy Workers' Day! Celebrating the dedication, effort and achievements of every hardworking person! 💪",
+                        icons: ["👷", "💪", "⭐"]
+                    });
+                    return;
+                }
+
+                /*
+                 * FATHER'S DAY
+                 * Third Sunday in June.
+                 */
+                const fathersDay = getNthWeekday(year, 5, 0, 3);
+
+                if (sameDay(today, fathersDay)) {
+                    showFestiveTheme({
+                        className: "fathers",
+                        message: "💙 Happy Father's Day! Celebrating fathers and father figures everywhere! 👔",
+                        icons: ["💙", "👔", "🎁"]
+                    });
+                    return;
+                }
+
+                /*
+                 * WORLD ENVIRONMENT DAY
+                 * June 5
+                 */
+                if (month === 5 && day === 5) {
+                    showFestiveTheme({
+                        className: "environment",
+                        message: "🌍 Happy World Environment Day! Let's protect our planet and build a greener future! 🌱",
+                        icons: ["🌍", "🌱", "🌳"]
+                    });
+                    return;
+                }
+
+                /*
+                 * NIGERIAN INDEPENDENCE DAY
+                 * October 1
+                 */
+                if (month === 9 && day === 1) {
+                    showFestiveTheme({
+                        className: "independence",
+                        message: "🇳🇬 Happy Independence Day, Nigeria! Celebrating unity, peace and progress! 💚",
+                        icons: ["🇳🇬", "💚", "⭐"]
+                    });
+                    return;
+                }
+
+                clearFestiveTheme();
+            }
+
+            detectFestivePeriod();
+        })();
+    </script>
 
     <!-- THEME MANAGEMENT -->
     <script>
@@ -893,9 +1374,7 @@
     </script>
 
     <!-- BOOTSTRAP JAVASCRIPT -->
-    <script
-        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     {% block scripts %}{% endblock %}
 
