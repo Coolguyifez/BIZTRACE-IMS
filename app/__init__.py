@@ -78,14 +78,14 @@ def create_app(config_class=Config):
     # The subscription lifecycle is checked at most once every
     # hour by the running web application.
     #
-    # 60 seconds = 1 min.
+    # 600 seconds = 10 min.
     #
     # The timestamp is kept in application memory so that the
     # lifecycle checker does not run on every request.
     #
     # ============================================================
 
-    app.config["SUBSCRIPTION_LIFECYCLE_INTERVAL"] = 60
+    app.config["SUBSCRIPTION_LIFECYCLE_INTERVAL"] = 600
 
     app.config[
         "SUBSCRIPTION_LIFECYCLE_LAST_RUN"
@@ -712,7 +712,7 @@ def create_app(config_class=Config):
 
         lifecycle_interval = app.config.get(
             "SUBSCRIPTION_LIFECYCLE_INTERVAL",
-            60,
+            600,
         )
 
         if (
