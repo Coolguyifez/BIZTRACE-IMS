@@ -168,7 +168,10 @@ def ensure_utc(value):
 
 
 def company_date_to_utc(value):
-    """Convert a company-local date into the beginning of that date in UTC."""
+    """
+    Convert a company-local date into the beginning
+    of that date in UTC.
+    """
 
     if value is None:
         return None
@@ -187,6 +190,8 @@ def company_day_boundaries(value=None):
     """
     Return the beginning and end of a company-local calendar
     day, converted to UTC.
+
+    The end is exclusive.
     """
 
     company_tz = get_company_timezone()
@@ -305,15 +310,50 @@ def company_week_boundaries():
 
 
 # =========================================================
-# FINANCIAL NOTIFICATION HELPER
+# EXPENSE DATE HELPER
+# =========================================================
+
+def get_expense_company_date(expense_date):
+    """
+    Get the company-local calendar date of an expense.
+
+    Expense dates are stored as UTC datetimes.
+    """
+
+    if not expense_date:
+        return None
+
+    if isinstance(expense_date, datetime):
+        return (
+            ensure_utc(expense_date)
+            .astimezone(get_company_timezone())
+            .date()
+        )
+
+    if hasattr(expense_date, "date"):
+        return expense_date.date()
+
+    return expense_date
+
+
+# =========================================================
+# BRANCH-SPECIFIC FINANCIAL NOTIFICATION HELPER
 # =========================================================
 
 def run_expense_financial_alerts(expense, user_id=None):
     """
-    Run financial checks for the company-local date
-    associated with an expense.
+    Recalculate financial performance for the branch
+    associated with the expense.
 
-    These financial alerts remain company-wide.
+    Calculates the financial position for the company-local
+    calendar day associated with the expense.
+
+    IMPORTANT:
+        branch_id is passed explicitly.
+
+    This prevents the financial checker from accidentally
+    calculating company-wide figures when an expense belongs
+    to a specific branch.
     """
 
     company = get_expense_company()
@@ -323,29 +363,82 @@ def run_expense_financial_alerts(expense, user_id=None):
             "No active company is selected."
         )
 
-    expense_date = expense.expense_date
-
-    if hasattr(expense_date, "astimezone"):
-        expense_date = ensure_utc(
-            expense_date
-        ).astimezone(
-            get_company_timezone()
+    if expense.company_id != company.id:
+        raise ValueError(
+            "The expense does not belong to the active company."
         )
 
-        financial_date = expense_date.date()
+    if not expense.branch_id:
+        raise ValueError(
+            "The expense has no associated branch."
+        )
 
-    elif hasattr(expense_date, "date"):
-        financial_date = expense_date.date()
+    financial_date = get_expense_company_date(
+        expense.expense_date
+    )
 
-    else:
-        financial_date = expense_date
+    if not financial_date:
+        raise ValueError(
+            "The expense has no valid expense date."
+        )
 
     start_datetime, end_datetime = company_day_boundaries(
         financial_date
     )
 
+    current_app.logger.info(
+        "BIZTRACE EXPENSE FINANCIAL ALERT: "
+        "company=%s branch=%s expense=%s date=%s",
+        company.id,
+        expense.branch_id,
+        expense.id,
+        financial_date,
+    )
+
     return check_financial_alerts(
         company_id=company.id,
+        branch_id=expense.branch_id,
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+        user_id=user_id,
+    )
+
+
+# =========================================================
+# BRANCH-SPECIFIC FINANCIAL ALERT FOR A DATE
+# =========================================================
+
+def run_branch_financial_alerts_for_date(
+    company_id,
+    branch_id,
+    financial_date,
+    user_id=None,
+):
+    """
+    Recalculate financial performance for a particular
+    company-local date and branch.
+
+    Used when an expense is edited or deleted.
+    """
+
+    if not company_id or not branch_id or not financial_date:
+        return None
+
+    start_datetime, end_datetime = company_day_boundaries(
+        financial_date
+    )
+
+    current_app.logger.info(
+        "BIZTRACE BRANCH FINANCIAL ALERT: "
+        "company=%s branch=%s date=%s",
+        company_id,
+        branch_id,
+        financial_date,
+    )
+
+    return check_financial_alerts(
+        company_id=company_id,
+        branch_id=branch_id,
         start_datetime=start_datetime,
         end_datetime=end_datetime,
         user_id=user_id,
@@ -666,7 +759,7 @@ def new_expense():
             )
 
         # -------------------------------------------------
-        # BRANCH-SPECIFIC NOTIFICATION
+        # BRANCH-SPECIFIC EXPENSE NOTIFICATION
         # -------------------------------------------------
 
         try:
@@ -689,18 +782,29 @@ def new_expense():
                 reference_id=expense.id,
             )
 
-            # Financial alerts remain company-wide.
+        except Exception as notification_error:
+            current_app.logger.exception(
+                "Expense notification failed for %s: %s",
+                expense.expense_number,
+                notification_error,
+            )
+
+        # -------------------------------------------------
+        # BRANCH-SPECIFIC FINANCIAL ALERT
+        # -------------------------------------------------
+
+        try:
             run_expense_financial_alerts(
                 expense=expense,
                 user_id=current_user.id,
             )
 
-        except Exception as notification_error:
+        except Exception as financial_error:
             current_app.logger.exception(
-                "Notification processing failed after "
+                "Financial alert failed after creating "
                 "expense %s: %s",
                 expense.expense_number,
-                notification_error,
+                financial_error,
             )
 
         flash(
@@ -841,7 +945,19 @@ def edit_expense(expense_id):
 
     if form.validate_on_submit():
 
+        # -------------------------------------------------
+        # SAVE ORIGINAL VALUES
+        # -------------------------------------------------
+
         original_expense_date = expense.expense_date
+
+        original_financial_date = (
+            get_expense_company_date(
+                original_expense_date
+            )
+        )
+
+        original_branch_id = expense.branch_id
 
         # -------------------------------------------------
         # UPDATE EXPENSE
@@ -902,7 +1018,7 @@ def edit_expense(expense_id):
             )
 
         # -------------------------------------------------
-        # BRANCH-SPECIFIC NOTIFICATION
+        # BRANCH-SPECIFIC EXPENSE NOTIFICATION
         # -------------------------------------------------
 
         try:
@@ -924,62 +1040,62 @@ def edit_expense(expense_id):
                 reference_id=expense.id,
             )
 
-            # ------------------------------------------------
-            # CHECK NEW EXPENSE DATE
-            # ------------------------------------------------
+        except Exception as notification_error:
+            current_app.logger.exception(
+                "Expense update notification failed for %s: %s",
+                expense.expense_number,
+                notification_error,
+            )
 
+        # -------------------------------------------------
+        # RECALCULATE NEW EXPENSE DATE
+        # -------------------------------------------------
+
+        try:
             run_expense_financial_alerts(
                 expense=expense,
                 user_id=current_user.id,
             )
 
-            # ------------------------------------------------
-            # CHECK ORIGINAL DATE IF DATE CHANGED
-            # ------------------------------------------------
+        except Exception as financial_error:
+            current_app.logger.exception(
+                "Financial alert failed after updating "
+                "expense %s: %s",
+                expense.expense_number,
+                financial_error,
+            )
 
-            if (
-                original_expense_date
-                and expense.expense_date
-                and ensure_utc(
-                    original_expense_date
-                ).astimezone(
-                    get_company_timezone()
-                ).date()
-                != ensure_utc(
-                    expense.expense_date
-                ).astimezone(
-                    get_company_timezone()
-                ).date()
-            ):
+        # -------------------------------------------------
+        # RECALCULATE ORIGINAL DATE IF DATE CHANGED
+        # -------------------------------------------------
 
-                original_financial_date = (
-                    ensure_utc(original_expense_date)
-                    .astimezone(get_company_timezone())
-                    .date()
-                )
+        new_financial_date = (
+            get_expense_company_date(
+                expense.expense_date
+            )
+        )
 
-                (
-                    original_start_datetime,
-                    original_end_datetime,
-                ) = company_day_boundaries(
-                    original_financial_date
-                )
+        if (
+            original_financial_date
+            and new_financial_date
+            and original_financial_date != new_financial_date
+        ):
 
-                # Financial alerts remain company-wide.
-                check_financial_alerts(
+            try:
+                run_branch_financial_alerts_for_date(
                     company_id=company.id,
-                    start_datetime=original_start_datetime,
-                    end_datetime=original_end_datetime,
+                    branch_id=original_branch_id,
+                    financial_date=original_financial_date,
                     user_id=current_user.id,
                 )
 
-        except Exception as notification_error:
-            current_app.logger.exception(
-                "Notification processing failed after "
-                "expense update %s: %s",
-                expense.expense_number,
-                notification_error,
-            )
+            except Exception as financial_error:
+                current_app.logger.exception(
+                    "Original-date financial alert failed "
+                    "after updating expense %s: %s",
+                    expense.expense_number,
+                    financial_error,
+                )
 
         flash(
             "Expense updated successfully.",
@@ -1047,6 +1163,10 @@ def delete_expense(expense_id):
         str(expense.amount or 0)
     )
 
+    financial_date = get_expense_company_date(
+        expense_date
+    )
+
     # -----------------------------------------------------
     # DELETE
     # -----------------------------------------------------
@@ -1074,7 +1194,7 @@ def delete_expense(expense_id):
         )
 
     # -----------------------------------------------------
-    # BRANCH-SPECIFIC NOTIFICATION
+    # BRANCH-SPECIFIC EXPENSE NOTIFICATION
     # -----------------------------------------------------
 
     try:
@@ -1094,40 +1214,34 @@ def delete_expense(expense_id):
             reference_id=expense_id,
         )
 
-        # -------------------------------------------------
-        # FINANCIAL ALERTS
-        # -------------------------------------------------
-
-        if expense_date:
-
-            expense_local_date = (
-                ensure_utc(expense_date)
-                .astimezone(get_company_timezone())
-                .date()
-            )
-
-            (
-                start_datetime,
-                end_datetime,
-            ) = company_day_boundaries(
-                expense_local_date
-            )
-
-            # Financial alerts remain company-wide.
-            check_financial_alerts(
-                company_id=company.id,
-                start_datetime=start_datetime,
-                end_datetime=end_datetime,
-                user_id=current_user.id,
-            )
-
     except Exception as notification_error:
         current_app.logger.exception(
-            "Notification processing failed after "
-            "expense deletion %s: %s",
+            "Expense deletion notification failed for %s: %s",
             expense_number,
             notification_error,
         )
+
+    # -----------------------------------------------------
+    # RECALCULATE BRANCH FINANCIAL POSITION
+    # -----------------------------------------------------
+
+    if financial_date:
+
+        try:
+            run_branch_financial_alerts_for_date(
+                company_id=company.id,
+                branch_id=expense_branch_id,
+                financial_date=financial_date,
+                user_id=current_user.id,
+            )
+
+        except Exception as financial_error:
+            current_app.logger.exception(
+                "Financial alert failed after deleting "
+                "expense %s: %s",
+                expense_number,
+                financial_error,
+            )
 
     flash(
         "Expense deleted successfully.",
