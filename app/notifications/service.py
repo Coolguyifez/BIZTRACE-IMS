@@ -1,20 +1,25 @@
+
 import json
 import logging
 import os
 import html
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from flask import current_app, url_for
 
+from sqlalchemy import func, or_
+
 from app.extensions import db
+
 from app.models import (
     Notification,
     NotificationRecipient,
     NotificationAssignment,
     PushSubscription,
     User,
+    CompanyMembership,
     Branch,
     BranchMembership,
     Sale,
@@ -30,6 +35,7 @@ from app.utils.company_settings import (
     get_company_timezone,
 )
 
+
 logger = logging.getLogger(__name__)
 
 
@@ -43,6 +49,9 @@ NOTIFICATION_CATEGORIES = [
     ("inventory", "Inventory"),
     ("expense", "Expenses"),
     ("cash_deposit", "Cash Deposits"),
+    ("storefront_order", "Storefront Orders"),
+    ("storefront_payment", "Storefront Payments"),
+    ("storefront_sale", "Storefront Sales"),
     ("financial", "Financial"),
 ]
 
@@ -111,6 +120,18 @@ NOTIFICATION_TYPES = {
         "priority": "critical",
         "sound": None,
     },
+    "storefront_order": {
+        "priority": "high",
+        "sound": None,
+    },
+    "storefront_payment": {
+        "priority": "high",
+        "sound": None,
+    },
+    "storefront_sale": {
+        "priority": "normal",
+        "sound": None,
+    },
     "security": {
         "priority": "high",
         "sound": None,
@@ -123,17 +144,10 @@ NOTIFICATION_TYPES = {
 # =========================================================
 
 def utc_now():
-    """Return current timezone-aware UTC datetime."""
     return datetime.now(timezone.utc)
 
 
 def normalize_utc_datetime(value):
-    """
-    Convert a datetime to timezone-aware UTC.
-
-    Naive datetimes are treated as UTC.
-    """
-
     if value is None:
         return None
 
@@ -144,8 +158,6 @@ def normalize_utc_datetime(value):
 
 
 def to_company_datetime(value):
-    """Convert UTC datetime into the company timezone."""
-
     value = normalize_utc_datetime(value)
 
     if value is None:
@@ -155,12 +167,6 @@ def to_company_datetime(value):
 
 
 def company_day_boundaries(target_date=None):
-    """
-    Return company-local day boundaries converted to UTC.
-
-    The end boundary is exclusive.
-    """
-
     company_timezone = get_company_timezone()
 
     if target_date is None:
@@ -178,6 +184,38 @@ def company_day_boundaries(target_date=None):
         local_start.astimezone(timezone.utc),
         local_end.astimezone(timezone.utc),
     )
+
+
+def get_company_period_dates(start_datetime, end_datetime):
+    """
+    Convert a UTC datetime period into inclusive company-local
+    calendar dates.
+
+    This is intended for database columns stored as SQL DATE,
+    such as Sale.sale_date and Expense.expense_date.
+    """
+
+    start_datetime = normalize_utc_datetime(start_datetime)
+    end_datetime = normalize_utc_datetime(end_datetime)
+
+    if not start_datetime or not end_datetime:
+        return None, None
+
+    company_start = to_company_datetime(start_datetime)
+    company_end = to_company_datetime(end_datetime)
+
+    if not company_start or not company_end:
+        return None, None
+
+    start_date = company_start.date()
+
+    # The end boundary is exclusive.
+    # Subtract one microsecond to get the last included date.
+    end_date = (
+        company_end - timedelta(microseconds=1)
+    ).date()
+
+    return start_date, end_date
 
 
 # =========================================================
@@ -260,6 +298,37 @@ def normalize_notification_category(category):
 
 
 # =========================================================
+# COMPANY MEMBERSHIP HELPERS
+# =========================================================
+
+def user_has_active_company_membership(
+    user_id,
+    company_id,
+):
+    """
+    Check whether the user belongs to the company through
+    an active CompanyMembership.
+
+    This avoids depending exclusively on User.company_id.
+    """
+
+    if not user_id or not company_id:
+        return False
+
+    membership = (
+        CompanyMembership.query
+        .filter(
+            CompanyMembership.user_id == user_id,
+            CompanyMembership.company_id == company_id,
+            CompanyMembership.status == "active",
+        )
+        .first()
+    )
+
+    return membership is not None
+
+
+# =========================================================
 # BRANCH VALIDATION
 # =========================================================
 
@@ -287,10 +356,6 @@ def get_notification_branch(company_id, branch_id):
 
 
 def user_belongs_to_notification_branch(user_id, branch_id):
-    """
-    Check whether a user is an active member of a branch.
-    """
-
     if not user_id or not branch_id:
         return False
 
@@ -319,14 +384,17 @@ def get_company_notification_users(
     """
     Return eligible company users.
 
+    Company eligibility:
+        Active CompanyMembership.
+
     Branch-specific notification:
-        Only active members of that branch.
+        Active BranchMembership.
 
-    Company-wide notification:
-        Eligible users across the company.
+    Notification category:
+        Enabled NotificationAssignment.
 
-    NotificationAssignment controls category delivery.
-    Sound preferences are not checked here.
+    User notification settings:
+        User.is_active and User.notification_enabled.
     """
 
     if not company_id:
@@ -334,8 +402,13 @@ def get_company_notification_users(
 
     query = (
         User.query
+        .join(
+            CompanyMembership,
+            CompanyMembership.user_id == User.id,
+        )
         .filter(
-            User.company_id == company_id,
+            CompanyMembership.company_id == company_id,
+            CompanyMembership.status == "active",
             User.is_active.is_(True),
             User.notification_enabled.is_(True),
         )
@@ -402,7 +475,18 @@ def get_company_notification_users(
             )
         )
 
-    return query.distinct().all()
+    users = query.distinct().all()
+
+    logger.info(
+        "BIZTRACE NOTIFICATION: eligible users=%s "
+        "company=%s category=%s branch=%s",
+        len(users),
+        company_id,
+        notification_category,
+        branch_id,
+    )
+
+    return users
 
 
 def user_has_notification_assignment(
@@ -410,10 +494,6 @@ def user_has_notification_assignment(
     company_id,
     notification_category,
 ):
-    """
-    Check whether a user is assigned to a delivery category.
-    """
-
     if not user_id or not company_id:
         return False
 
@@ -445,9 +525,13 @@ def get_user_notification_categories(
     user_id,
     company_id,
 ):
-    """Return all enabled notification categories for a user."""
-
     if not user_id or not company_id:
+        return []
+
+    if not user_has_active_company_membership(
+        user_id,
+        company_id,
+    ):
         return []
 
     assignments = (
@@ -482,13 +566,12 @@ def create_notification_recipients(
     """
     Create NotificationRecipient records.
 
-    Branch-specific notifications:
-        Require active BranchMembership.
-
-    All notifications:
-        Require NotificationAssignment.
-
-    Sound preferences are not checked here.
+    Every recipient must:
+        - Have an active CompanyMembership.
+        - Be an active user.
+        - Have notifications enabled.
+        - Have the required category assignment.
+        - Have active branch membership when applicable.
     """
 
     if notification is None:
@@ -555,8 +638,11 @@ def create_notification_recipients(
         if user is None:
             continue
 
-        # Company isolation
-        if user.company_id != company_id:
+        # Active company membership
+        if not user_has_active_company_membership(
+            user.id,
+            company_id,
+        ):
             continue
 
         # Active user
@@ -652,6 +738,9 @@ def create_notification(
     CATEGORY controls DELIVERY.
 
     SOUND controls ONLY SOUND.
+
+    user_id is retained as notification metadata.
+    Actual recipients are determined by NotificationAssignment.
     """
 
     # -----------------------------------------------------
@@ -1361,16 +1450,6 @@ def notify_success(
     reference_id=None,
     branch_id=None,
 ):
-    """
-    Create a success notification.
-
-    branch_id=None:
-        Company-wide notification.
-
-    branch_id supplied:
-        Only eligible members of that branch.
-    """
-
     return create_notification(
         company_id=company_id,
         branch_id=branch_id,
@@ -1403,16 +1482,6 @@ def notify_error(
     reference_id=None,
     branch_id=None,
 ):
-    """
-    Create an error notification.
-
-    branch_id=None:
-        Company-wide notification.
-
-    branch_id supplied:
-        Only eligible members of that branch.
-    """
-
     return create_notification(
         company_id=company_id,
         branch_id=branch_id,
@@ -1442,17 +1511,11 @@ def notify_low_stock(
     """
     Create a low-stock notification.
 
-    BRANCH-SPECIFIC:
+    Branch-specific:
         Uses BranchStock.quantity and BranchStock.minimum_stock.
 
-    COMPANY-WIDE:
+    Company-wide:
         Uses Product.quantity and Product.minimum_stock.
-
-    DELIVERY CATEGORY:
-        inventory
-
-    SOUND:
-        low-stock
     """
 
     if not product:
@@ -1482,7 +1545,6 @@ def notify_low_stock(
             )
             return None
 
-        # Find the product's stock record in this branch.
         branch_stock = (
             BranchStock.query
             .filter_by(
@@ -1522,7 +1584,6 @@ def notify_low_stock(
 
     else:
 
-        # Preserve the existing company-wide calculation.
         quantity = Decimal(
             str(product.quantity or 0)
         )
@@ -1571,22 +1632,17 @@ def notify_low_stock(
     )
 
     if branch_id is None:
-
         existing_query = existing_query.filter(
             Notification.branch_id.is_(None)
         )
-
     else:
-
         existing_query = existing_query.filter(
             Notification.branch_id == branch_id
         )
 
     existing = (
         existing_query
-        .order_by(
-            Notification.created_at.desc()
-        )
+        .order_by(Notification.created_at.desc())
         .first()
     )
 
@@ -1598,14 +1654,12 @@ def notify_low_stock(
     # -----------------------------------------------------
 
     try:
-
         link = url_for(
             "products.view_product",
             product_id=product.id,
         )
 
     except Exception:
-
         link = None
 
         logger.exception(
@@ -1668,40 +1722,98 @@ def notify_low_stock(
     return notification
 
 
-# =========================================================
+# ============================================================
 # FINANCIAL ALERTS
-# =========================================================
+# ============================================================
+
 
 def check_financial_alerts(
     company_id,
     start_datetime,
     end_datetime,
     user_id=None,
+    branch_id=None,
 ):
     """
-    Calculate company-wide:
+    Calculate financial performance for a company or individual branch.
 
-        Sales
-        COGS
-        Expenses
-        Gross Profit
-        Net Profit
+    All database datetime comparisons use UTC boundaries.
 
-    Financial notifications remain company-wide because
-    this calculation aggregates the entire company.
+    Calculates:
+        - Sales
+        - COGS
+        - Expenses
+        - Gross Profit
+        - Net Profit
+        - Gross Loss
+        - Net Loss
+
+    When branch_id is supplied, all calculations and notifications
+    are branch-specific.
     """
 
-    from sqlalchemy import func
-
     # -----------------------------------------------------
-    # NORMALIZE
+    # DEFAULT RESULT
     # -----------------------------------------------------
 
-    start_datetime = normalize_utc_datetime(start_datetime)
-    end_datetime = normalize_utc_datetime(end_datetime)
+    zero_result = {
+        "sales": Decimal("0.00"),
+        "cogs": Decimal("0.00"),
+        "expenses": Decimal("0.00"),
+        "gross_profit": Decimal("0.00"),
+        "net_profit": Decimal("0.00"),
+        "gross_loss": Decimal("0.00"),
+        "net_loss": Decimal("0.00"),
+        "missing_cost_count": 0,
+        "branch_id": branch_id,
+    }
 
     # -----------------------------------------------------
-    # VALIDATE
+    # VALIDATE COMPANY
+    # -----------------------------------------------------
+
+    if not company_id:
+        logger.error(
+            "BIZTRACE FINANCIAL ALERT: company_id is missing."
+        )
+        return zero_result
+
+    # -----------------------------------------------------
+    # VALIDATE BRANCH
+    # -----------------------------------------------------
+
+    branch = None
+
+    if branch_id is not None:
+
+        branch = Branch.query.filter_by(
+            id=branch_id,
+            company_id=company_id,
+        ).first()
+
+        if not branch:
+            logger.error(
+                "BIZTRACE FINANCIAL ALERT: invalid branch. "
+                "company=%s branch=%s",
+                company_id,
+                branch_id,
+            )
+            return zero_result
+
+    # -----------------------------------------------------
+    # NORMALIZE UTC DATETIMES
+    # -----------------------------------------------------
+
+    start_datetime = normalize_utc_datetime(
+        start_datetime
+    )
+
+    end_datetime = normalize_utc_datetime(
+        end_datetime
+    )
+
+    # -----------------------------------------------------
+    # VALIDATE PERIOD
     # -----------------------------------------------------
 
     if (
@@ -1710,43 +1822,92 @@ def check_financial_alerts(
         or end_datetime <= start_datetime
     ):
         logger.error(
-            "BIZTRACE FINANCIAL ALERT: invalid financial period."
+            "BIZTRACE FINANCIAL ALERT: invalid financial period. "
+            "company=%s branch=%s start=%s end=%s",
+            company_id,
+            branch_id,
+            start_datetime,
+            end_datetime,
         )
+        return zero_result
 
-        return {
-            "sales": Decimal("0"),
-            "cogs": Decimal("0"),
-            "expenses": Decimal("0"),
-            "gross_profit": Decimal("0"),
-            "net_profit": Decimal("0"),
-        }
+    # -----------------------------------------------------
+    # COMPANY LOCAL DATE RANGE
+    # -----------------------------------------------------
+
+    start_date, end_date = get_company_period_dates(
+        start_datetime,
+        end_datetime,
+    )
+
+    if start_date is None or end_date is None:
+        logger.error(
+            "BIZTRACE FINANCIAL ALERT: "
+            "unable to calculate company date range."
+        )
+        return zero_result
+
+    logger.info(
+        "BIZTRACE FINANCIAL ALERT: checking "
+        "company=%s branch=%s "
+        "local_period=%s to %s "
+        "utc_period=%s to %s",
+        company_id,
+        branch_id,
+        start_date,
+        end_date,
+        start_datetime,
+        end_datetime,
+    )
+
+    # IMPORTANT:
+    # Use start_datetime and end_datetime for database filtering.
+    #
+    # The end boundary is EXCLUSIVE.
+    #
+    # Example:
+    # Lagos 07/12/2026:
+    # UTC start = 2026-12-06 23:00:00
+    # UTC end   = 2026-12-07 23:00:00
 
     # -----------------------------------------------------
     # SALES
     # -----------------------------------------------------
 
-    sales = (
+    sales_query = (
         db.session.query(
-            func.coalesce(func.sum(Sale.total), 0)
+            func.coalesce(
+                func.sum(Sale.total),
+                0,
+            )
         )
         .filter(
             Sale.company_id == company_id,
             Sale.sale_date >= start_datetime,
             Sale.sale_date < end_datetime,
         )
-        .scalar()
-        or 0
     )
 
+    if branch_id is not None:
+        sales_query = sales_query.filter(
+            Sale.branch_id == branch_id
+        )
+
+    sales = sales_query.scalar() or 0
+
     # -----------------------------------------------------
-    # COGS
+    # COST OF GOODS SOLD
     # -----------------------------------------------------
 
-    cogs = (
+    cogs_query = (
         db.session.query(
             func.coalesce(
                 func.sum(
-                    SaleItem.quantity * Product.purchase_price
+                    SaleItem.quantity
+                    * func.coalesce(
+                        SaleItem.unit_cost,
+                        Product.purchase_price,
+                    )
                 ),
                 0,
             )
@@ -1755,7 +1916,7 @@ def check_financial_alerts(
             Sale,
             Sale.id == SaleItem.sale_id,
         )
-        .join(
+        .outerjoin(
             Product,
             Product.id == SaleItem.product_id,
         )
@@ -1763,30 +1924,92 @@ def check_financial_alerts(
             Sale.company_id == company_id,
             Sale.sale_date >= start_datetime,
             Sale.sale_date < end_datetime,
+            SaleItem.item_type == "product",
+            or_(
+                SaleItem.unit_cost.isnot(None),
+                Product.purchase_price.isnot(None),
+            ),
         )
-        .scalar()
-        or 0
     )
+
+    if branch_id is not None:
+        cogs_query = cogs_query.filter(
+            Sale.branch_id == branch_id
+        )
+
+    cogs = cogs_query.scalar() or 0
+
+    # -----------------------------------------------------
+    # MISSING PRODUCT COST CHECK
+    # -----------------------------------------------------
+
+    missing_cost_query = (
+        db.session.query(
+            func.count(SaleItem.id)
+        )
+        .join(
+            Sale,
+            Sale.id == SaleItem.sale_id,
+        )
+        .outerjoin(
+            Product,
+            Product.id == SaleItem.product_id,
+        )
+        .filter(
+            Sale.company_id == company_id,
+            Sale.sale_date >= start_datetime,
+            Sale.sale_date < end_datetime,
+            SaleItem.item_type == "product",
+            SaleItem.unit_cost.is_(None),
+            Product.purchase_price.is_(None),
+        )
+    )
+
+    if branch_id is not None:
+        missing_cost_query = missing_cost_query.filter(
+            Sale.branch_id == branch_id
+        )
+
+    missing_cost_count = missing_cost_query.scalar() or 0
+
+    if missing_cost_count:
+        logger.warning(
+            "BIZTRACE FINANCIAL ALERT: "
+            "%s product SaleItems have no unit_cost "
+            "or Product.purchase_price. "
+            "company=%s branch=%s",
+            missing_cost_count,
+            company_id,
+            branch_id,
+        )
 
     # -----------------------------------------------------
     # EXPENSES
     # -----------------------------------------------------
 
-    expenses = (
+    expenses_query = (
         db.session.query(
-            func.coalesce(func.sum(Expense.amount), 0)
+            func.coalesce(
+                func.sum(Expense.amount),
+                0,
+            )
         )
         .filter(
             Expense.company_id == company_id,
             Expense.expense_date >= start_datetime,
             Expense.expense_date < end_datetime,
         )
-        .scalar()
-        or 0
     )
 
+    if branch_id is not None:
+        expenses_query = expenses_query.filter(
+            Expense.branch_id == branch_id
+        )
+
+    expenses = expenses_query.scalar() or 0
+
     # -----------------------------------------------------
-    # DECIMAL
+    # DECIMAL CONVERSION
     # -----------------------------------------------------
 
     sales = Decimal(str(sales))
@@ -1794,24 +2017,60 @@ def check_financial_alerts(
     expenses = Decimal(str(expenses))
 
     # -----------------------------------------------------
-    # CALCULATIONS
+    # PROFIT CALCULATIONS
     # -----------------------------------------------------
 
     gross_profit = sales - cogs
+
     net_profit = gross_profit - expenses
 
     # -----------------------------------------------------
-    # GROSS LOSS
+    # LOSS CALCULATIONS
     # -----------------------------------------------------
 
     gross_loss = (
         abs(gross_profit)
         if gross_profit < 0
-        else Decimal("0")
+        else Decimal("0.00")
     )
+
+    net_loss = (
+        abs(net_profit)
+        if net_profit < 0
+        else Decimal("0.00")
+    )
+
+    # -----------------------------------------------------
+    # FINANCIAL DEBUG LOG
+    # -----------------------------------------------------
+
+    logger.warning(
+        "BIZTRACE FINANCIAL ALERT DEBUG: "
+        "company=%s branch=%s "
+        "sales=%s cogs=%s expenses=%s "
+        "gross_profit=%s net_profit=%s "
+        "gross_loss=%s net_loss=%s "
+        "period=%s to %s",
+        company_id,
+        branch_id,
+        sales,
+        cogs,
+        expenses,
+        gross_profit,
+        net_profit,
+        gross_loss,
+        net_loss,
+        start_date,
+        end_date,
+    )
+
+    # -----------------------------------------------------
+    # GROSS LOSS NOTIFICATION
+    # -----------------------------------------------------
 
     create_loss_notification(
         company_id=company_id,
+        branch_id=branch_id,
         user_id=user_id,
         loss_type="gross_loss",
         title="Gross Loss",
@@ -1821,17 +2080,12 @@ def check_financial_alerts(
     )
 
     # -----------------------------------------------------
-    # NET LOSS
+    # NET LOSS NOTIFICATION
     # -----------------------------------------------------
-
-    net_loss = (
-        abs(net_profit)
-        if net_profit < 0
-        else Decimal("0")
-    )
 
     create_loss_notification(
         company_id=company_id,
+        branch_id=branch_id,
         user_id=user_id,
         loss_type="net_loss",
         title="Net Loss",
@@ -1840,18 +2094,28 @@ def check_financial_alerts(
         end_datetime=end_datetime,
     )
 
+    # -----------------------------------------------------
+    # RESULT
+    # -----------------------------------------------------
+
     return {
         "sales": sales,
         "cogs": cogs,
         "expenses": expenses,
         "gross_profit": gross_profit,
         "net_profit": net_profit,
+        "gross_loss": gross_loss,
+        "net_loss": net_loss,
+        "missing_cost_count": missing_cost_count,
+        "start_date": start_date,
+        "end_date": end_date,
+        "branch_id": branch_id,
     }
 
 
-# =========================================================
+# ============================================================
 # LOSS NOTIFICATION
-# =========================================================
+# ============================================================
 
 def create_loss_notification(
     company_id,
@@ -1861,32 +2125,85 @@ def create_loss_notification(
     amount,
     start_datetime,
     end_datetime,
+    branch_id=None,
 ):
     """
-    Create financial loss notifications only when the
-    loss amount changes.
+    Create financial loss notifications only when the loss
+    amount changes.
 
     Supports:
         - New loss
         - Increased loss
         - Reduced loss
         - Loss recovery
+        - A new loss after a previous recovery
 
-    Financial notifications are company-wide.
+    Supports both company-wide and branch-specific alerts.
+
+    Delivery:
+        Financial category assignment.
+
+    Sound:
+        gross-loss or net-loss.
     """
+
+    # -----------------------------------------------------
+    # VALIDATE COMPANY
+    # -----------------------------------------------------
+
+    if not company_id:
+        return None
+
+    # -----------------------------------------------------
+    # VALIDATE BRANCH
+    # -----------------------------------------------------
+
+    branch = None
+
+    if branch_id is not None:
+
+        branch = Branch.query.filter_by(
+            id=branch_id,
+            company_id=company_id,
+        ).first()
+
+        if not branch:
+            logger.error(
+                "BIZTRACE FINANCIAL ALERT: "
+                "invalid notification branch. "
+                "company=%s branch=%s",
+                company_id,
+                branch_id,
+            )
+
+            return None
 
     # -----------------------------------------------------
     # NORMALIZE DATES
     # -----------------------------------------------------
 
-    start_datetime = normalize_utc_datetime(start_datetime)
-    end_datetime = normalize_utc_datetime(end_datetime)
+    start_datetime = normalize_utc_datetime(
+        start_datetime
+    )
 
-    if start_datetime is None or end_datetime is None:
+    end_datetime = normalize_utc_datetime(
+        end_datetime
+    )
+
+    if (
+        start_datetime is None
+        or end_datetime is None
+        or end_datetime <= start_datetime
+    ):
         return None
 
-    company_start = to_company_datetime(start_datetime)
-    company_end = to_company_datetime(end_datetime)
+    company_start = to_company_datetime(
+        start_datetime
+    )
+
+    company_end = to_company_datetime(
+        end_datetime
+    )
 
     if company_start is None or company_end is None:
         return None
@@ -1898,7 +2215,21 @@ def create_loss_notification(
     ).date()
 
     period_key = f"{start_date}_{end_date}"
-    display_period = period_key.replace("_", " to ")
+
+    display_period = (
+        f"{start_date} to {end_date}"
+    )
+
+    # -----------------------------------------------------
+    # BRANCH LABEL
+    # -----------------------------------------------------
+
+    if branch is not None:
+        business_label = (
+            f"Branch {branch.name}"
+        )
+    else:
+        business_label = "Your business"
 
     # -----------------------------------------------------
     # LOSS TYPE
@@ -1911,11 +2242,16 @@ def create_loss_notification(
         .replace("-", "_")
     )
 
-    if loss_type not in {"gross_loss", "net_loss"}:
+    if loss_type not in {
+        "gross_loss",
+        "net_loss",
+    }:
+
         logger.error(
             "BIZTRACE FINANCIAL ALERT: invalid loss type=%s",
             loss_type,
         )
+
         return None
 
     sound = (
@@ -1924,37 +2260,100 @@ def create_loss_notification(
         else "net-loss"
     )
 
+    loss_label = (
+        "gross"
+        if loss_type == "gross_loss"
+        else "net"
+    )
+
     # -----------------------------------------------------
     # NORMALIZE AMOUNT
     # -----------------------------------------------------
 
-    current_loss = Decimal(
-        str(amount or 0)
-    ).quantize(Decimal("0.01"))
+    try:
+
+        current_loss = Decimal(
+            str(amount or 0)
+        ).quantize(
+            Decimal("0.01")
+        )
+
+    except (
+        InvalidOperation,
+        ValueError,
+        TypeError,
+    ):
+
+        logger.exception(
+            "BIZTRACE FINANCIAL ALERT: "
+            "invalid loss amount company=%s branch=%s type=%s",
+            company_id,
+            branch_id,
+            loss_type,
+        )
+
+        return None
 
     if current_loss < 0:
         current_loss = abs(current_loss)
 
     # -----------------------------------------------------
-    # PERIOD TRACKING KEY
+    # TRACKING PREFIX
+    # -----------------------------------------------------
+    #
+    # Company-wide and branch-specific notifications
+    # must have separate tracking keys.
+    #
     # -----------------------------------------------------
 
+    branch_key = (
+        str(branch_id)
+        if branch_id is not None
+        else "company"
+    )
+
     tracking_prefix = (
-        f"financial:v2:"
+        f"financial:v3:"
         f"{company_id}:"
+        f"{branch_key}:"
         f"{loss_type}:"
         f"{period_key}:"
     )
 
-    previous_notification = (
+    # -----------------------------------------------------
+    # GET PREVIOUS NOTIFICATION
+    # -----------------------------------------------------
+
+    previous_notification_query = (
         Notification.query
         .filter(
             Notification.company_id == company_id,
+            Notification.category == "financial",
             Notification.dedupe_key.startswith(
                 tracking_prefix,
                 autoescape=True,
             ),
         )
+    )
+
+    if branch_id is not None:
+
+        previous_notification_query = (
+            previous_notification_query.filter(
+                Notification.branch_id == branch_id
+            )
+        )
+
+    else:
+
+        previous_notification_query = (
+            previous_notification_query.filter(
+                Notification.branch_id.is_(None)
+            )
+        )
+
+    previous_notification = (
+        previous_notification_query
         .order_by(
             Notification.created_at.desc(),
             Notification.id.desc(),
@@ -1972,11 +2371,20 @@ def create_loss_notification(
                 previous_notification.dedupe_key[
                     len(tracking_prefix):
                 ]
+                .split(":")[-1]
             )
 
-            previous_loss = Decimal(previous_amount_text)
+            previous_loss = Decimal(
+                previous_amount_text
+            )
 
-        except (ValueError, TypeError):
+        except (
+            ValueError,
+            TypeError,
+            InvalidOperation,
+            AttributeError,
+        ):
+
             previous_loss = None
 
     # -----------------------------------------------------
@@ -1995,9 +2403,9 @@ def create_loss_notification(
         )
 
         message = (
-            f"Your business recorded a "
-            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
-            f"loss of {format_currency(current_loss)} "
+            f"{business_label} recorded a "
+            f"{loss_label} loss of "
+            f"{format_currency(current_loss)} "
             f"for {display_period}."
         )
 
@@ -2011,8 +2419,8 @@ def create_loss_notification(
         else:
 
             message += (
-                " Your total expenses exceeded your gross profit "
-                "during this reporting period."
+                " Your total expenses exceeded "
+                "your gross profit during this reporting period."
             )
 
     # -----------------------------------------------------
@@ -2020,13 +2428,17 @@ def create_loss_notification(
     # -----------------------------------------------------
 
     elif current_loss == previous_loss:
+
         return None
 
     # -----------------------------------------------------
     # LOSS RECOVERED
     # -----------------------------------------------------
 
-    elif current_loss == 0 and previous_loss > 0:
+    elif (
+        current_loss == 0
+        and previous_loss > 0
+    ):
 
         notification_title = (
             "Gross Loss Recovered"
@@ -2035,9 +2447,8 @@ def create_loss_notification(
         )
 
         message = (
-            f"Your business has recovered from its "
-            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
-            f"loss for {display_period}. "
+            f"{business_label} has recovered from its "
+            f"{loss_label} loss for {display_period}. "
             f"The previous loss of "
             f"{format_currency(previous_loss)} "
             f"has been eliminated."
@@ -2056,10 +2467,8 @@ def create_loss_notification(
         )
 
         message = (
-            f"Your business's "
-            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
-            f"loss increased from "
-            f"{format_currency(previous_loss)} "
+            f"{business_label}'s {loss_label} loss increased "
+            f"from {format_currency(previous_loss)} "
             f"to {format_currency(current_loss)} "
             f"for {display_period}."
         )
@@ -2077,20 +2486,30 @@ def create_loss_notification(
         )
 
         message = (
-            f"Your business's "
-            f"{'gross' if loss_type == 'gross_loss' else 'net'} "
-            f"loss reduced from "
-            f"{format_currency(previous_loss)} "
+            f"{business_label}'s {loss_label} loss reduced "
+            f"from {format_currency(previous_loss)} "
             f"to {format_currency(current_loss)} "
             f"for {display_period}."
         )
 
     # -----------------------------------------------------
-    # UNIQUE NOTIFICATION KEY
+    # UNIQUE TRANSITION KEY
     # -----------------------------------------------------
+    #
+    # Include the previous notification ID so a repeated
+    # loss after recovery can generate a new notification.
+    #
+    # -----------------------------------------------------
+
+    previous_notification_id = (
+        previous_notification.id
+        if previous_notification
+        else "initial"
+    )
 
     dedupe_key = (
         tracking_prefix
+        + f"{previous_notification_id}:"
         + format(current_loss, ".2f")
     )
 
@@ -2100,7 +2519,7 @@ def create_loss_notification(
 
     notification = create_notification(
         company_id=company_id,
-        branch_id=None,
+        branch_id=branch_id,
         user_id=user_id,
         title=notification_title,
         message=message,
@@ -2115,16 +2534,46 @@ def create_loss_notification(
         send_email=True,
     )
 
+    # -----------------------------------------------------
+    # LOG RESULT
+    # -----------------------------------------------------
+
     if notification:
+
+        recipient_count = (
+            NotificationRecipient.query
+            .filter_by(
+                notification_id=notification.id
+            )
+            .count()
+        )
+
         logger.warning(
             "BIZTRACE FINANCIAL ALERT: "
             "notification=%s type=%s "
-            "previous_loss=%s current_loss=%s period=%s",
+            "company=%s branch=%s "
+            "previous_loss=%s current_loss=%s "
+            "period=%s recipients=%s",
             notification.id,
             loss_type,
+            company_id,
+            branch_id,
             previous_loss,
             current_loss,
             period_key,
+            recipient_count,
+        )
+
+    else:
+
+        logger.error(
+            "BIZTRACE FINANCIAL ALERT: "
+            "notification creation returned None. "
+            "company=%s branch=%s type=%s amount=%s",
+            company_id,
+            branch_id,
+            loss_type,
+            current_loss,
         )
 
     return notification
