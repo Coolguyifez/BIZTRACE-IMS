@@ -6134,3 +6134,140 @@ class AttendanceCorrection(db.Model):
         "User",
         foreign_keys=[approved_by],
     )
+
+
+class CustomerPushSubscription(db.Model):
+    __tablename__ = "customer_push_subscriptions"
+
+    id = db.Column(
+        db.Integer,
+        primary_key=True,
+    )
+
+    company_id = db.Column(
+        db.Integer,
+        db.ForeignKey("companies.id"),
+        nullable=False,
+        index=True,
+    )
+
+    storefront_id = db.Column(
+        db.Integer,
+        db.ForeignKey("storefronts.id"),
+        nullable=False,
+        index=True,
+    )
+
+    # Secure anonymous browser identifier.
+    browser_token_hash = db.Column(
+        db.String(64),
+        nullable=False,
+        index=True,
+    )
+
+    endpoint = db.Column(
+        db.Text,
+        nullable=False,
+    )
+
+    p256dh = db.Column(
+        db.Text,
+        nullable=False,
+    )
+
+    auth = db.Column(
+        db.Text,
+        nullable=False,
+    )
+
+    user_agent = db.Column(
+        db.Text,
+        nullable=True,
+    )
+
+    is_active = db.Column(
+        db.Boolean,
+        default=True,
+        nullable=False,
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    company = db.relationship("Company")
+
+    storefront = db.relationship("Storefront")
+
+    order_links = db.relationship(
+        "CustomerPushSubscriptionOrder",
+        back_populates="subscription",
+        cascade="all, delete-orphan",
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "storefront_id",
+            "endpoint",
+            name="uq_customer_push_storefront_endpoint",
+        ),
+    )
+
+
+class CustomerPushSubscriptionOrder(db.Model):
+    __tablename__ = "customer_push_subscription_orders"
+
+    id = db.Column(
+        db.Integer,
+        primary_key=True,
+    )
+
+    subscription_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "customer_push_subscriptions.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "online_orders.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    subscription = db.relationship(
+        "CustomerPushSubscription",
+        back_populates="order_links",
+    )
+
+    order = db.relationship("OnlineOrder")
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            "subscription_id",
+            "order_id",
+            name="uq_customer_push_subscription_order",
+        ),
+    )
