@@ -1,4 +1,5 @@
-const CACHE_NAME = "bizflow-ims-v3";
+
+const CACHE_NAME = "bizflow-ims-v4";
 
 
 /* ============================================================
@@ -44,7 +45,6 @@ self.addEventListener(
             "BizTrace PWA: service worker installing..."
         );
 
-
         event.waitUntil(
 
             caches
@@ -55,7 +55,6 @@ self.addEventListener(
                     console.log(
                         "BizTrace PWA: caching static assets..."
                     );
-
 
                     /*
                      * Cache each asset separately.
@@ -75,11 +74,9 @@ self.addEventListener(
                                 await fetch(
                                     asset,
                                     {
-                                        cache:
-                                            "no-cache"
+                                        cache: "no-cache"
                                     }
                                 );
-
 
                             /*
                              * Only cache complete 200 responses.
@@ -89,10 +86,8 @@ self.addEventListener(
                              */
 
                             if (
-                                response.status ===
-                                    200 &&
-                                response.type ===
-                                    "basic"
+                                response.status === 200 &&
+                                response.type === "basic"
                             ) {
 
                                 await cache.put(
@@ -133,7 +128,6 @@ self.addEventListener(
                         "BizTrace PWA: installation complete."
                     );
 
-
                     /*
                      * Activate the new worker immediately.
                      */
@@ -160,7 +154,6 @@ self.addEventListener(
             "BizTrace PWA: service worker activated."
         );
 
-
         event.waitUntil(
 
             caches
@@ -174,8 +167,7 @@ self.addEventListener(
 
                             .filter(
                                 cacheName =>
-                                    cacheName !==
-                                    CACHE_NAME
+                                    cacheName !== CACHE_NAME
                             )
 
                             .map(
@@ -185,7 +177,6 @@ self.addEventListener(
                                         "BizTrace PWA: deleting old cache:",
                                         cacheName
                                     );
-
 
                                     return caches.delete(
                                         cacheName
@@ -203,7 +194,6 @@ self.addEventListener(
                     console.log(
                         "BizTrace PWA: old caches removed."
                     );
-
 
                     /*
                      * Immediately control existing
@@ -250,9 +240,7 @@ self.addEventListener(
 
 
         const url =
-            new URL(
-                request.url
-            );
+            new URL(request.url);
 
 
         /* ====================================================
@@ -265,8 +253,7 @@ self.addEventListener(
          */
 
         if (
-            url.origin !==
-            self.location.origin
+            url.origin !== self.location.origin
         ) {
 
             return;
@@ -279,8 +266,6 @@ self.addEventListener(
         ==================================================== */
 
         /*
-         * IMPORTANT:
-         *
          * Audio/video/browser media requests can contain:
          *
          * Range: bytes=0-
@@ -305,7 +290,6 @@ self.addEventListener(
                 url.pathname
             );
 
-
             return;
 
         }
@@ -324,21 +308,11 @@ self.addEventListener(
 
         if (
 
-            url.pathname.startsWith(
-                "/api/"
-            )
+            url.pathname.startsWith("/api/") ||
 
-            ||
+            url.pathname.startsWith("/notifications/api/") ||
 
-            url.pathname.startsWith(
-                "/notifications/api/"
-            )
-
-            ||
-
-            url.pathname.startsWith(
-                "/search/api/"
-            )
+            url.pathname.startsWith("/search/api/")
 
         ) {
 
@@ -353,43 +327,35 @@ self.addEventListener(
                             url.pathname
                         );
 
-
                         return new Response(
 
                             JSON.stringify({
 
-                                success:
-                                    false,
+                                success: false,
 
-                                offline:
-                                    true,
+                                offline: true,
 
                                 message:
                                     "You are currently offline.",
 
-                                notifications:
-                                    [],
+                                notifications: [],
 
-                                unread_count:
-                                    0,
+                                unread_count: 0,
 
-                                results:
-                                    []
+                                results: []
 
                             }),
 
                             {
 
-                                status:
-                                    200,
+                                status: 200,
 
                                 headers: {
 
                                     "Content-Type":
                                         "application/json; charset=utf-8",
 
-                                    "X-BizTrace-Offline":
-                                        "true"
+                                    "X-BizTrace-Offline": "true"
 
                                 }
 
@@ -400,7 +366,6 @@ self.addEventListener(
                     })
 
             );
-
 
             return;
 
@@ -436,22 +401,17 @@ self.addEventListener(
 
                             response &&
 
-                            response.status ===
-                                200 &&
+                            response.status === 200 &&
 
-                            response.type ===
-                                "basic"
+                            response.type === "basic"
 
                         ) {
 
                             const responseClone =
                                 response.clone();
 
-
                             caches
-                                .open(
-                                    CACHE_NAME
-                                )
+                                .open(CACHE_NAME)
 
                                 .then(cache => {
 
@@ -473,7 +433,6 @@ self.addEventListener(
 
                         }
 
-
                         return response;
 
                     })
@@ -485,7 +444,6 @@ self.addEventListener(
                             url.pathname
                         );
 
-
                         /*
                          * Try the exact page first.
                          */
@@ -493,34 +451,30 @@ self.addEventListener(
                         return caches
                             .match(request)
 
-                            .then(
-                                cachedResponse => {
+                            .then(cachedResponse => {
 
-                                    if (
-                                        cachedResponse
-                                    ) {
+                                if (
+                                    cachedResponse
+                                ) {
 
-                                        return cachedResponse;
-
-                                    }
-
-
-                                    /*
-                                     * Fall back to the
-                                     * application shell.
-                                     */
-
-                                    return caches.match(
-                                        "/offline"
-                                    );
+                                    return cachedResponse;
 
                                 }
-                            );
+
+                                /*
+                                 * Fall back to the
+                                 * application shell.
+                                 */
+
+                                return caches.match(
+                                    "/offline"
+                                );
+
+                            })
 
                     })
 
             );
-
 
             return;
 
@@ -550,7 +504,6 @@ self.addEventListener(
 
                     }
 
-
                     /*
                      * Cache miss.
                      *
@@ -576,22 +529,17 @@ self.addEventListener(
 
                                 response &&
 
-                                response.status ===
-                                    200 &&
+                                response.status === 200 &&
 
-                                response.type ===
-                                    "basic"
+                                response.type === "basic"
 
                             ) {
 
                                 const responseClone =
                                     response.clone();
 
-
                                 caches
-                                    .open(
-                                        CACHE_NAME
-                                    )
+                                    .open(CACHE_NAME)
 
                                     .then(cache => {
 
@@ -614,7 +562,6 @@ self.addEventListener(
 
                             }
 
-
                             return response;
 
                         })
@@ -626,25 +573,16 @@ self.addEventListener(
                                 url.pathname
                             );
 
-
                             /*
                              * No cached copy and no network.
                              */
 
                             return new Response(
-
                                 "",
-
                                 {
-
-                                    status:
-                                        503,
-
-                                    statusText:
-                                        "Offline"
-
+                                    status: 503,
+                                    statusText: "Offline"
                                 }
-
                             );
 
                         });
@@ -661,9 +599,7 @@ self.addEventListener(
    NOTIFICATION SOUND RESOLUTION
 ============================================================ */
 
-function resolveNotificationSound(
-    data
-) {
+function resolveNotificationSound(data) {
 
     if (
         !data
@@ -673,7 +609,6 @@ function resolveNotificationSound(
 
     }
 
-
     /*
      * Explicit sound supplied by backend.
      */
@@ -682,17 +617,11 @@ function resolveNotificationSound(
         data.sound
     ) {
 
-        return String(
-            data.sound
-        )
+        return String(data.sound)
             .toLowerCase()
-            .replace(
-                /_/g,
-                "-"
-            );
+            .replace(/_/g, "-");
 
     }
-
 
     /*
      * Resolve sound from notification category.
@@ -700,32 +629,22 @@ function resolveNotificationSound(
 
     const category =
 
-        String(
-            data.category || ""
-        )
+        String(data.category || "")
             .toLowerCase()
-            .replace(
-                /-/g,
-                "_"
-            );
+            .replace(/-/g, "_");
 
 
     const categorySounds = {
 
-        success:
-            "success",
+        success: "success",
 
-        error:
-            "error",
+        error: "error",
 
-        low_stock:
-            "low-stock",
+        low_stock: "low-stock",
 
-        gross_loss:
-            "gross-loss",
+        gross_loss: "gross-loss",
 
-        net_loss:
-            "net-loss"
+        net_loss: "net-loss"
 
     };
 
@@ -734,6 +653,83 @@ function resolveNotificationSound(
         categorySounds[category] ||
         null
     );
+
+}
+
+
+/* ============================================================
+   NOTIFICATION URL RESOLUTION
+============================================================ */
+
+function resolveNotificationUrl(data, notificationId) {
+
+    /*
+     * Support existing staff notification payloads
+     * and storefront customer notification payloads.
+     */
+
+    const requestedUrl =
+
+        data.url ||
+
+        data.link ||
+
+        data.details_url ||
+
+        data.detailsUrl ||
+
+        `/notifications/${notificationId}`;
+
+
+    try {
+
+        const parsedUrl = new URL(
+            requestedUrl,
+            self.location.origin
+        );
+
+
+        /*
+         * Only allow same-origin destinations.
+         *
+         * This prevents notification payloads from
+         * redirecting users to an external website.
+         */
+
+        if (
+            parsedUrl.origin !== self.location.origin
+        ) {
+
+            console.warn(
+                "BizTrace PWA: external notification URL rejected."
+            );
+
+            return new URL(
+                "/notifications/",
+                self.location.origin
+            ).href;
+
+        }
+
+
+        return parsedUrl.href;
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "BizTrace PWA: invalid notification URL:",
+            error
+        );
+
+
+        return new URL(
+            "/notifications/",
+            self.location.origin
+        ).href;
+
+    }
 
 }
 
@@ -759,8 +755,7 @@ self.addEventListener(
                 event.data
             ) {
 
-                data =
-                    event.data.json();
+                data = event.data.json();
 
             }
 
@@ -774,17 +769,56 @@ self.addEventListener(
             );
 
 
+            /*
+             * Support plain-text push messages too.
+             */
+
+            let textMessage =
+                "You have a new notification.";
+
+            try {
+
+                textMessage = event.data
+                    ? event.data.text()
+                    : textMessage;
+
+            }
+            catch (textError) {
+
+                console.error(
+                    "BizTrace push text error:",
+                    textError
+                );
+
+            }
+
+
             data = {
 
-                title:
-                    "BizTrace IMS",
+                title: "BizTrace IMS",
 
-                message:
-                    event.data
+                message: textMessage
 
-                        ? event.data.text()
+            };
 
-                        : "You have a new notification."
+        }
+
+
+        /*
+         * Ensure the push payload is an object.
+         */
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+
+            data = {
+
+                title: "BizTrace IMS",
+
+                message: String(data || "You have a new notification.")
 
             };
 
@@ -796,8 +830,7 @@ self.addEventListener(
         ==================================================== */
 
         const notificationId =
-            data.id ||
-            Date.now();
+            data.id || Date.now();
 
 
         const title =
@@ -805,8 +838,22 @@ self.addEventListener(
             "BizTrace IMS";
 
 
+        /*
+         * Existing staff notifications use "message".
+         *
+         * Customer order notifications may use "body".
+         *
+         * Both are supported.
+         */
+
         const message =
+
             data.message ||
+
+            data.body ||
+
+            data.text ||
+
             "You have a new notification.";
 
 
@@ -821,14 +868,14 @@ self.addEventListener(
 
 
         const sound =
-            resolveNotificationSound(
-                data
-            );
+            resolveNotificationSound(data);
 
 
         const detailsUrl =
-            data.details_url ||
-            `/notifications/${notificationId}`;
+            resolveNotificationUrl(
+                data,
+                notificationId
+            );
 
 
         console.log(
@@ -836,8 +883,9 @@ self.addEventListener(
             {
                 ...data,
 
-                resolved_sound:
-                    sound
+                resolved_sound: sound,
+
+                resolved_url: detailsUrl
 
             }
         );
@@ -852,69 +900,51 @@ self.addEventListener(
             self.clients
                 .matchAll({
 
-                    type:
-                        "window",
+                    type: "window",
 
-                    includeUncontrolled:
-                        true
+                    includeUncontrolled: true
 
                 })
 
-                .then(
-                    clientList => {
+                .then(clientList => {
 
-                        clientList.forEach(
-                            client => {
+                    clientList.forEach(client => {
 
-                                client.postMessage({
+                        client.postMessage({
 
-                                    type:
-                                        "BIZTRACE_NOTIFICATION",
+                            type: "BIZTRACE_NOTIFICATION",
 
-                                    notification: {
+                            notification: {
 
-                                        id:
-                                            notificationId,
+                                id: notificationId,
 
-                                        title:
-                                            title,
+                                title: title,
 
-                                        message:
-                                            message,
+                                message: message,
 
-                                        category:
-                                            category,
+                                category: category,
 
-                                        priority:
-                                            priority,
+                                priority: priority,
 
-                                        sound:
-                                            sound,
+                                sound: sound,
 
-                                        details_url:
-                                            detailsUrl,
+                                details_url: detailsUrl,
 
-                                        link:
-                                            data.link ||
-                                            null,
+                                link: data.link || null,
 
-                                        created_at:
-                                            data.created_at ||
+                                created_at:
 
-                                            new Date()
-                                                .toISOString()
+                                    data.created_at ||
 
-                                    }
-
-                                });
+                                    new Date().toISOString()
 
                             }
 
-                        );
+                        });
 
-                    }
+                    });
 
-                );
+                });
 
 
         /* ====================================================
@@ -930,41 +960,44 @@ self.addEventListener(
 
                     {
 
-                        body:
-                            message,
+                        body: message,
 
                         tag:
                             `bizflow-notification-${notificationId}`,
 
-                        renotify:
-                            true,
+                        renotify: true,
 
-                        silent:
-                            false,
+                        silent: false,
 
                         requireInteraction:
-                            priority ===
-                            "critical",
+                            priority === "critical",
 
-                        icon:
+                        icon: data.icon ||
                             "/static/icons/7.png",
 
-                        badge:
+                        badge: data.badge ||
                             "/static/icons/7.png",
 
                         data: {
 
-                            id:
-                                notificationId,
+                            id: notificationId,
 
-                            url:
-                                detailsUrl,
+                            url: detailsUrl,
 
-                            sound:
-                                sound,
+                            sound: sound,
 
-                            category:
-                                category
+                            category: category,
+
+                            notification_type:
+                                data.notification_type ||
+                                data.type ||
+                                "general",
+
+                            order_id:
+                                data.order_id || null,
+
+                            order_number:
+                                data.order_number || null
 
                         }
 
@@ -1005,13 +1038,14 @@ self.addEventListener(
 
 
         const data =
-            event.notification.data ||
-            {};
+            event.notification.data || {};
 
 
         const targetUrl =
-            data.url ||
-            "/notifications/";
+            resolveNotificationUrl(
+                data,
+                data.id || Date.now()
+            );
 
 
         event.waitUntil(
@@ -1020,78 +1054,95 @@ self.addEventListener(
 
                 .matchAll({
 
-                    type:
-                        "window",
+                    type: "window",
 
-                    includeUncontrolled:
-                        true
+                    includeUncontrolled: true
 
                 })
 
-                .then(
-                    clientList => {
+                .then(clientList => {
 
-                        const absoluteUrl =
-                            new URL(
-
-                                targetUrl,
-
-                                self.location.origin
-
-                            ).href;
+                    const absoluteUrl =
+                        new URL(
+                            targetUrl,
+                            self.location.origin
+                        ).href;
 
 
-                        /* ====================================
-                           FIND EXISTING BIZTRACE WINDOW
-                        ==================================== */
+                    /* ====================================
+                       FIND EXISTING BIZTRACE WINDOW
+                    ==================================== */
 
-                        for (
-                            const client
-                            of clientList
-                        ) {
-
-                            if (
-
-                                client.url.startsWith(
-                                    self.location.origin
-                                )
-
-                            ) {
-
-                                return client
-
-                                    .navigate(
-                                        absoluteUrl
-                                    )
-
-                                    .then(
-                                        () =>
-                                            client.focus()
-                                    );
-
-                            }
-
-                        }
-
-
-                        /* ====================================
-                           OPEN NEW WINDOW
-                        ==================================== */
+                    for (
+                        const client
+                        of clientList
+                    ) {
 
                         if (
-                            self.clients.openWindow
+
+                            client.url.startsWith(
+                                self.location.origin
+                            )
+
                         ) {
 
-                            return self.clients
-                                .openWindow(
-                                    absoluteUrl
-                                );
+                            /*
+                             * Navigate the existing
+                             * BizTrace tab to the relevant
+                             * notification/order page.
+                             */
+
+                            return client
+
+                                .navigate(absoluteUrl)
+
+                                .then(navigatedClient => {
+
+                                    return (
+                                        navigatedClient ||
+                                        client
+                                    ).focus();
+
+                                })
+
+                                .catch(error => {
+
+                                    console.error(
+                                        "BizTrace notification navigation failed:",
+                                        error
+                                    );
+
+                                    /*
+                                     * If navigation fails,
+                                     * try opening a new tab.
+                                     */
+
+                                    return self.clients.openWindow(
+                                        absoluteUrl
+                                    );
+
+                                });
 
                         }
 
                     }
 
-                )
+
+                    /* ====================================
+                       OPEN NEW WINDOW
+                    ==================================== */
+
+                    if (
+                        self.clients.openWindow
+                    ) {
+
+                        return self.clients.openWindow(
+                            absoluteUrl
+                        );
+
+                    }
+
+                })
 
         );
 
@@ -1111,15 +1162,13 @@ self.addEventListener(
 
             event.data &&
 
-            event.data.type ===
-                "SKIP_WAITING"
+            event.data.type === "SKIP_WAITING"
 
         ) {
 
             console.log(
                 "BizTrace PWA: activating new service worker..."
             );
-
 
             self.skipWaiting();
 
@@ -1153,6 +1202,7 @@ self.addEventListener(
         console.error(
             "BizTrace PWA unhandled promise rejection:",
             event.reason
+
         );
 
     }
