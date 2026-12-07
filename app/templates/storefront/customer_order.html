@@ -398,6 +398,15 @@
 
 {% set total_outstanding = goods_outstanding + delivery_outstanding %}
 
+
+{# =========================================================
+   PAYMENT OPTION AND DELIVERY ACCEPTANCE
+
+   CRITICAL:
+   Pay Now requires explicit acceptance.
+   Zero delivery fee is NOT treated as acceptance.
+========================================================= #}
+
 {% set payment_option =
     (order.payment_option or "pay_on_delivery")|lower|trim
 %}
@@ -405,14 +414,25 @@
 {% set selected_method = order.payment_method or "" %}
 {% set method_key = selected_method|lower|trim %}
 
+{% set delivery_fee_status =
+    (order.delivery_fee_status or "")|lower|trim
+%}
+
 {% set delivery_accepted =
-    order.delivery_fee|float <= 0
-    or order.delivery_fee_status == "Accepted"
+    delivery_fee_status == "accepted"
+%}
+
+{% set is_pay_now = payment_option == "pay_now" %}
+{% set is_pay_on_delivery = payment_option == "pay_on_delivery" %}
+{% set is_delivery_fee_now = payment_option == "delivery_fee_now" %}
+
+{% set pay_now_waiting_for_delivery_acceptance =
+    is_pay_now
+    and delivery_fee_status != "accepted"
 %}
 
 {% set dispatched = order.dispatched_at is not none %}
 
-{# Delivered orders must remain payable when goods are outstanding. #}
 {% set payment_closed =
     order.order_status in ("Cancelled", "Returned")
 %}
@@ -421,24 +441,10 @@
     order.order_status == "Payment Review"
 %}
 
-{% set is_pay_now = payment_option == "pay_now" %}
-{% set is_pay_on_delivery = payment_option == "pay_on_delivery" %}
-{% set is_delivery_fee_now = payment_option == "delivery_fee_now" %}
 
-{# ---------------------------------------------------------
+{# =========================================================
    DETERMINE WHAT THE CUSTOMER CAN PAY NOW
-
-   Pay Now:
-       Goods + outstanding delivery fee.
-
-   Pay on Delivery:
-       No payment before dispatch.
-       Goods balance after dispatch.
-
-   Delivery Fee Now:
-       Delivery fee before dispatch.
-       Goods balance after dispatch.
----------------------------------------------------------- #}
+========================================================= #}
 
 {% set payment_calculation = namespace(
     amount=0.0,
@@ -507,12 +513,11 @@
     else order.company.storefront_payment_config
 %}
 
+
 <div class="container py-4 py-lg-5">
 <div class="order-page">
 
-    <!-- =====================================================
-         ORDER HEADER
-    ====================================================== -->
+    <!-- ORDER HEADER -->
 
     <section class="order-hero">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -535,9 +540,7 @@
     </section>
 
 
-    <!-- =====================================================
-         NAVIGATION
-    ====================================================== -->
+    <!-- NAVIGATION -->
 
     {% if order.company.storefront %}
     <div class="order-navigation">
@@ -566,9 +569,7 @@
     {% endif %}
 
 
-    <!-- =====================================================
-         PAYMENT REVIEW
-    ====================================================== -->
+    <!-- PAYMENT REVIEW -->
 
     {% if payment_review %}
     <div class="alert alert-warning mt-4">
@@ -581,9 +582,7 @@
     {% endif %}
 
 
-    <!-- =====================================================
-         ORDER INFORMATION
-    ====================================================== -->
+    <!-- ORDER INFORMATION -->
 
     <section class="order-panel">
         <h5 class="fw-bold mb-3">Order information</h5>
@@ -675,9 +674,7 @@
     </section>
 
 
-    <!-- =====================================================
-         ORDER ITEMS
-    ====================================================== -->
+    <!-- ORDER ITEMS -->
 
     <section class="order-panel">
         <h5 class="fw-bold mb-3">Items ordered</h5>
@@ -772,8 +769,6 @@
                 </span>
             </div>
 
-            <!-- FINANCIAL BREAKDOWN -->
-
             <div class="balance-card mt-3">
 
                 <div class="d-flex justify-content-between mb-2">
@@ -819,9 +814,7 @@
     </section>
 
 
-    <!-- =====================================================
-         DELIVERY INFORMATION
-    ====================================================== -->
+    <!-- DELIVERY INFORMATION -->
 
     {% if order.delivery_address %}
     <section class="order-panel">
@@ -848,9 +841,7 @@
     {% endif %}
 
 
-    <!-- =====================================================
-         DELIVERY TRACKING
-    ====================================================== -->
+    <!-- DELIVERY TRACKING -->
 
     {% if order.dispatched_at or order.tracking_number or order.delivery_status %}
     <section class="order-panel">
@@ -953,11 +944,10 @@
     {% endif %}
 
 
-    <!-- =====================================================
-         DELIVERY FEE QUOTATION
-    ====================================================== -->
+    <!-- DELIVERY FEE QUOTATION -->
 
-    {% if order.delivery_fee_status == "Quoted" %}
+    {% if delivery_fee_status == "quoted" %}
+
     <section class="order-panel">
         <h5 class="fw-bold mb-2">Delivery quotation</h5>
 
@@ -996,25 +986,24 @@
         {% endif %}
     </section>
 
-    {% elif order.delivery_fee_status == "Accepted" %}
+    {% elif delivery_accepted %}
 
     <div class="alert alert-success mt-4">
         <strong>Delivery fee accepted.</strong>
         The delivery fee has been accepted and is included in the order's financial breakdown.
     </div>
 
-    {% elif order.delivery_fee_status == "Pending Quote" %}
+    {% elif delivery_fee_status == "pending quote" %}
 
     <div class="alert alert-info mt-4">
-        The store has not yet provided a delivery fee quotation. Please refreash or try again after a while to accept delivery fee 
+        The store has not yet provided a delivery fee quotation.
+        Please check back later to accept the delivery fee.
     </div>
 
     {% endif %}
 
 
-    <!-- =====================================================
-         PAYMENT HISTORY
-    ====================================================== -->
+    <!-- PAYMENT HISTORY -->
 
     {% if order.payments %}
     <section class="order-panel">
@@ -1095,10 +1084,17 @@
 
 
     <!-- =====================================================
-         PAYMENT COMPLETED
+         PAYMENT FLOW
+
+         The order of these conditions is important.
+         Pay Now acceptance is checked before payment actions.
     ====================================================== -->
 
-    {% if goods_outstanding <= 0 and delivery_outstanding <= 0 %}
+
+    <!-- PAYMENT COMPLETED -->
+
+    {% if goods_outstanding <= 0 and delivery_outstanding <= 0
+        and not pay_now_waiting_for_delivery_acceptance %}
 
     <section class="order-panel text-center">
         <div class="text-success mb-2">
@@ -1114,9 +1110,7 @@
     </section>
 
 
-    <!-- =====================================================
-         PAYMENT REVIEW
-    ====================================================== -->
+    <!-- PAYMENT REVIEW -->
 
     {% elif payment_review %}
 
@@ -1129,24 +1123,23 @@
     </section>
 
 
-    <!-- =====================================================
-         CLOSED ORDER
-    ====================================================== -->
+    <!-- CLOSED ORDER -->
 
     {% elif payment_closed %}
 
     <section class="order-panel">
         <h5 class="fw-bold">Order closed</h5>
         <p class="store-muted mb-0">
-            This order has been cancelled or returned and is no longer
-            accepting payments. Please contact the store if you need assistance.
+            This order has been cancelled
+            {% if order.cancellation_reason %}
+                ({{ order.cancellation_reason }})
+            {% endif %}
+            and is no longer accepting payments. Please contact the store if you need assistance.
         </p>
     </section>
 
 
-    <!-- =====================================================
-         PAY ON DELIVERY - BEFORE DISPATCH
-    ====================================================== -->
+    <!-- PAY ON DELIVERY - BEFORE DISPATCH -->
 
     {% elif is_pay_on_delivery and not dispatched %}
 
@@ -1184,17 +1177,7 @@
     </section>
 
 
-        <!-- =====================================================
-         DELIVERY FEE NOW - BEFORE DISPATCH
-
-         Show this information-only section when:
-         - Delivery fee has not been accepted.
-         - A delivery-fee payment is awaiting verification.
-         - Delivery fee has already been paid.
-
-         If the fee is accepted and still outstanding,
-         allow execution to continue to PAYMENT ACTIONS.
-    ====================================================== -->
+    <!-- DELIVERY FEE NOW - BEFORE DISPATCH -->
 
     {% elif is_delivery_fee_now
         and not dispatched
@@ -1253,15 +1236,22 @@
 
         </div>
 
-        {% if not delivery_accepted
-            and order.delivery_fee|float > 0 %}
+        {% if not delivery_accepted %}
 
             <div class="alert alert-warning mt-3 mb-0">
                 <strong>Delivery fee acceptance required.</strong>
 
                 <p class="mb-0 mt-1">
-                    Accept the delivery fee quotation before proceeding
-                    with payment.
+                    {% if delivery_fee_status == "pending quote" %}
+                        The store has not provided a delivery fee quotation yet.
+                        Please wait for the store to provide one.
+                    {% elif delivery_fee_status == "quoted" %}
+                        The store has provided a delivery fee quotation.
+                        Review and accept the quotation before proceeding.
+                    {% else %}
+                        Your delivery fee quotation has not yet been accepted.
+                        Please wait for the quotation or accept it when available.
+                    {% endif %}
                 </p>
             </div>
 
@@ -1276,29 +1266,99 @@
                 </p>
             </div>
 
-        {% elif delivery_outstanding <= 0 %}
+        {% elif delivery_outstanding > 0 %}
+
+            <div class="alert alert-info mt-3 mb-0">
+                Your delivery fee has been accepted but has not yet been paid.
+                Please complete the delivery-fee payment before dispatch.
+            </div>
+
+        {% else %}
 
             <div class="alert alert-success mt-3 mb-0">
-                Your delivery fee has been paid.
+                Your accepted delivery fee has been paid.
 
                 Your outstanding goods balance will become payable
-                after dispatch.
+                after your order has been dispatched.
+            </div>
+
+        {% endif %}
+    </section>
+
+
+    <!-- PAY NOW - WAITING FOR DELIVERY QUOTE ACCEPTANCE -->
+
+    {% elif pay_now_waiting_for_delivery_acceptance %}
+
+    <section class="order-panel">
+
+        <h5 class="fw-bold mb-2">
+            <i class="bi bi-clock-history text-primary me-2"></i>
+            Delivery quotation required
+        </h5>
+
+        <p class="store-muted">
+            You selected Pay Now. Before you can make payment,
+            the store must provide a delivery fee quotation
+            and you must explicitly accept it.
+        </p>
+
+        {% if delivery_fee_status == "pending quote" %}
+
+            <div class="alert alert-info mb-0">
+                <strong>Awaiting delivery quotation.</strong>
+
+                <p class="mb-0 mt-1">
+                    The store has not provided the delivery fee yet.
+                    Please check back later.
+                </p>
+            </div>
+
+        {% elif delivery_fee_status == "quoted" %}
+
+            <div class="balance-card">
+                <div class="d-flex justify-content-between">
+                    <span>Quoted delivery fee</span>
+
+                    <strong>
+                        {{ format_currency(
+                            order.delivery_fee,
+                            order.company_id
+                        ) }}
+                    </strong>
+                </div>
+            </div>
+
+            <div class="alert alert-warning mt-3 mb-0">
+                <strong>Acceptance required.</strong>
+
+                <p class="mb-0 mt-1">
+                    Review the delivery quotation above and click
+                    the Accept delivery fee button before the
+                    payment instructions become available.
+                </p>
+            </div>
+
+        {% else %}
+
+            <div class="alert alert-info mb-0">
+                <strong>Delivery quotation not accepted.</strong>
+
+                <p class="mb-0 mt-1">
+                    Payment instructions will become available
+                    only after you accept the delivery quotation.
+                </p>
             </div>
 
         {% endif %}
 
     </section>
-    <!-- =====================================================
-         PAYMENT ACTIONS
 
-         This section handles:
-         - Pay Now
-         - Pay on Delivery after dispatch
-         - Delivery Fee Now after dispatch
-         - Delivery Fee Now before dispatch when due
-    ====================================================== -->
 
-    {% elif payment_calculation.amount > 0 %}
+    <!-- PAYMENT ACTIONS -->
+
+    {% elif payment_calculation.amount > 0
+        and not pay_now_waiting_for_delivery_acceptance %}
 
     <section class="order-panel">
 
@@ -1309,6 +1369,7 @@
         <p class="store-muted">
             {{ payment_calculation.description }}
         </p>
+
 
         <!-- AMOUNT BREAKDOWN -->
 
@@ -1364,7 +1425,8 @@
 
         <!-- DELIVERY ACCEPTANCE -->
 
-        {% if not delivery_accepted and order.delivery_fee|float > 0 %}
+        {% if not delivery_accepted
+            and order.delivery_fee|float > 0 %}
 
         <div class="alert alert-warning">
             Accept the delivery fee quotation before proceeding with payment.
@@ -1384,7 +1446,7 @@
         </div>
 
 
-        <!-- ORDER HAS OUTSTANDING BALANCE BUT NO STORE CONFIG -->
+        <!-- NO STOREFRONT -->
 
         {% elif not order.company.storefront %}
 
@@ -1398,9 +1460,7 @@
         {% else %}
 
 
-            <!-- =============================================
-                 PAYSTACK
-            ============================================== -->
+            <!-- PAYSTACK -->
 
             {% if method_key == "paystack" %}
 
@@ -1462,9 +1522,7 @@
                 {% endif %}
 
 
-            <!-- =============================================
-                 PAYPAL API
-            ============================================== -->
+            <!-- PAYPAL API -->
 
             {% elif method_key in ("paypal api", "paypal") %}
 
@@ -1526,9 +1584,7 @@
                 {% endif %}
 
 
-            <!-- =============================================
-                 BANK TRANSFER
-            ============================================== -->
+            <!-- BANK TRANSFER -->
 
             {% elif method_key == "bank transfer" %}
 
@@ -1716,9 +1772,7 @@
                 {% endif %}
 
 
-            <!-- =============================================
-                 MANUAL PAYPAL
-            ============================================== -->
+            <!-- MANUAL PAYPAL -->
 
             {% elif method_key in ("paypal manual", "manual paypal") %}
 
@@ -1886,9 +1940,7 @@
                 {% endif %}
 
 
-            <!-- =============================================
-                 UNSUPPORTED PAYMENT METHOD
-            ============================================== -->
+            <!-- UNSUPPORTED PAYMENT METHOD -->
 
             {% else %}
 
@@ -1906,9 +1958,7 @@
     </section>
 
 
-    <!-- =====================================================
-         NO AMOUNT DUE FOR CURRENT PAYMENT STAGE
-    ====================================================== -->
+    <!-- NO AMOUNT DUE FOR CURRENT PAYMENT STAGE -->
 
     {% elif is_pay_now
         or (is_pay_on_delivery and dispatched)
@@ -1923,9 +1973,7 @@
     </section>
 
 
-    <!-- =====================================================
-         UNKNOWN PAYMENT OPTION
-    ====================================================== -->
+    <!-- UNKNOWN PAYMENT OPTION -->
 
     {% else %}
 
@@ -1941,9 +1989,7 @@
     {% endif %}
 
 
-    <!-- =====================================================
-         BOTTOM NAVIGATION
-    ====================================================== -->
+    <!-- BOTTOM NAVIGATION -->
 
     {% if order.company.storefront %}
     <div class="order-navigation mb-4">
@@ -1980,9 +2026,6 @@
 <script>
     /**
      * Convert UTC timestamps into the customer's browser timezone.
-     *
-     * Naive database timestamps are marked as UTC in the template.
-     * Timezone-aware timestamps retain their original UTC offset.
      */
     function formatCustomerLocalDates() {
         const formatter = new Intl.DateTimeFormat(undefined, {

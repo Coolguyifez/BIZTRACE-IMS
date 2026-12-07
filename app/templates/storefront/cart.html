@@ -296,6 +296,71 @@
         margin-bottom: 9px;
     }
 
+    /* CUSTOMER NOTIFICATION MODAL */
+
+    /* NON-BLOCKING CUSTOMER NOTIFICATION PANEL */
+
+    #customerNotificationModal {
+        position: fixed;
+        inset: auto 20px 20px auto;
+        z-index: 1055;
+        width: min(420px, calc(100% - 30px));
+        display: none;
+        pointer-events: none;
+    }
+
+    #customerNotificationModal.show {
+        display: block;
+    }
+
+    #customerNotificationModal .modal-dialog {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        pointer-events: auto;
+    }
+
+    #customerNotificationModal .modal-content {
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        border: 1px solid var(--bs-border-color);
+        border-radius: 18px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, .18);
+    }
+
+    #customerNotificationModal .notification-icon {
+        width: 65px;
+        height: 65px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 15px;
+        border-radius: 50%;
+        background: rgba(13, 110, 253, .10);
+    }
+
+    #customerNotificationModal .notification-feature {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+        font-size: .92rem;
+    }
+
+    #customerNotificationModal .notification-feature i {
+        color: var(--bs-success);
+    }
+
+    #customerNotificationStatus {
+        line-height: 1.5;
+    }
+
+    @media (max-width: 600px) {
+        #customerNotificationModal {
+            inset: auto 10px 10px 10px;
+            width: auto;
+        }
+    }
     @media (max-width: 900px) {
         .cart-layout {
             grid-template-columns: 1fr;
@@ -353,66 +418,77 @@
 </style>
 {% endblock %}
 
+
 {% block content %}
 
 <div class="container py-4 py-lg-5">
     <div class="cart-page">
 
+        <!-- CART HEADER -->
+
         <div class="cart-heading">
+
             <div>
-            <h2>Your Shopping Cart</h2>
+                <h2>Your Shopping Cart</h2>
 
-            <div class="cart-store-info">
-                {{ storefront.name }}
+                <div class="cart-store-info">
+                    {{ storefront.name }}
+                </div>
+
+                <div class="cart-branch">
+                    <i class="bi bi-geo-alt"></i>
+                    Shopping at {{ branch.name }}
+                </div>
             </div>
 
-            <div class="cart-branch">
-                <i class="bi bi-geo-alt"></i>
-                Shopping at {{ branch.name }}
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+
+                <a
+                    href="{{ url_for(
+                        'storefront.my_recent_order',
+                        slug=storefront.slug
+                    ) }}"
+                    class="btn btn-primary rounded-pill px-3"
+                >
+                    <i class="bi bi-receipt me-1"></i>
+                    My Orders
+                </a>
+
+                <a
+                    href="{{ url_for(
+                        'storefront.home',
+                        slug=storefront.slug
+                    ) }}"
+                    class="continue-shopping"
+                >
+                    <i class="bi bi-arrow-left"></i>
+                    Continue shopping
+                </a>
+
             </div>
-        </div>
-
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-
-            <a
-                href="{{ url_for(
-                    'storefront.my_recent_order',
-                    slug=storefront.slug
-                ) }}"
-                class="btn btn-primary rounded-pill px-3"
-            >
-                <i class="bi bi-receipt me-1"></i>
-                My Orders
-            </a>
-
-            <a
-                href="{{ url_for(
-                    'storefront.home',
-                    slug=storefront.slug
-                ) }}"
-                class="continue-shopping"
-            >
-                <i class="bi bi-arrow-left"></i>
-                Continue shopping
-            </a>
 
         </div>
-    </div>
+
+
         {% if items %}
 
         <div class="cart-layout">
 
             <!-- CART ITEMS -->
+
             <section class="cart-card">
 
                 <div class="cart-card-heading">
+
                     <h5>Cart Items</h5>
 
                     <span class="cart-count">
                         {{ items|length }}
                         {{ 'item' if items|length == 1 else 'items' }}
                     </span>
+
                 </div>
+
 
                 {% for item in items %}
 
@@ -442,6 +518,7 @@
 
                         </div>
 
+
                         <div class="cart-item-details">
 
                             <div class="item-name">
@@ -449,23 +526,36 @@
                             </div>
 
                             {% if item.code %}
+
                             <div class="item-code">
                                 SKU / Code: {{ item.code }}
                             </div>
+
                             {% endif %}
 
+
                             <span class="item-type">
+
                                 {% if item.item_type == 'product' %}
+
                                     <i class="bi bi-box-seam"></i>
                                     Product
+
                                 {% else %}
+
                                     <i class="bi bi-briefcase"></i>
                                     Service
+
                                 {% endif %}
+
                             </span>
 
+
                             <div class="item-price">
-                                {{ format_currency(item.unit_price, storefront.company_id) }}
+                                {{ format_currency(
+                                    item.unit_price,
+                                    storefront.company_id
+                                ) }}
                                 per unit
                             </div>
 
@@ -473,14 +563,21 @@
 
                     </div>
 
+
                     <div>
+
                         <div class="item-total">
-                            {{ format_currency(item.total, storefront.company_id) }}
+                            {{ format_currency(
+                                item.total,
+                                storefront.company_id
+                            ) }}
                         </div>
+
 
                         <div class="item-actions">
 
                             <!-- UPDATE QUANTITY -->
+
                             <form
                                 method="POST"
                                 action="{{ url_for(
@@ -489,6 +586,7 @@
                                 ) }}"
                                 class="quantity-form"
                             >
+
                                 <input
                                     type="hidden"
                                     name="csrf_token"
@@ -521,9 +619,12 @@
                                     <i class="bi bi-arrow-repeat"></i>
                                     Update
                                 </button>
+
                             </form>
 
+
                             <!-- REMOVE ITEM -->
+
                             <form
                                 method="POST"
                                 action="{{ url_for(
@@ -532,6 +633,7 @@
                                 ) }}"
                                 onsubmit="return confirm('Remove {{ item.name|e }} from your cart?');"
                             >
+
                                 <input
                                     type="hidden"
                                     name="csrf_token"
@@ -552,9 +654,11 @@
                                     <i class="bi bi-trash3"></i>
                                     Remove
                                 </button>
+
                             </form>
 
                         </div>
+
                     </div>
 
                 </div>
@@ -563,73 +667,224 @@
 
             </section>
 
+
             <!-- ORDER SUMMARY -->
+
             <aside class="summary-card">
 
                 <h5>Order Summary</h5>
 
-                <div class="summary-row">
-                    <span class="text-muted">Subtotal</span>
-                    <strong>
-                       {{ format_currency(subtotal, storefront.company_id) }}
-                    </strong>
-                </div>
 
                 <div class="summary-row">
-                    <span class="text-muted">Delivery fee</span>
-                    <span class="text-muted">Calculated later</span>
+
+                    <span class="text-muted">
+                        Subtotal
+                    </span>
+
+                    <strong>
+                        {{ format_currency(
+                            subtotal,
+                            storefront.company_id
+                        ) }}
+                    </strong>
+
                 </div>
+
+
+                <div class="summary-row">
+
+                    <span class="text-muted">
+                        Delivery fee
+                    </span>
+
+                    <span class="text-muted">
+                        Calculated later
+                    </span>
+
+                </div>
+
 
                 <hr>
 
+
                 <div class="summary-row summary-total">
+
                     <span>Total</span>
+
                     <span>
-                       {{ format_currency(subtotal, storefront.company_id) }}
+                        {{ format_currency(
+                            subtotal,
+                            storefront.company_id
+                        ) }}
                     </span>
+
                 </div>
 
+
                 <div class="d-grid mt-4">
+
                     <a
                         href="{{ url_for(
                             'storefront.checkout',
                             slug=storefront.slug
                         ) }}"
                         class="btn btn-primary checkout-btn"
+                        id="proceedToCheckout"
                     >
                         Proceed to Checkout
                         <i class="bi bi-arrow-right"></i>
                     </a>
+
                 </div>
 
+
                 <div class="cart-security-note">
+
                     <i class="bi bi-info-circle mt-1"></i>
+
                     <span>
                         Delivery charges, where applicable, will be
                         confirmed by the store after you submit your order.
                         Payment is not collected at this stage.
                     </span>
+
                 </div>
 
             </aside>
 
         </div>
 
+
+        <!-- CUSTOMER NOTIFICATION MODAL -->
+
+        <div
+            id="customerNotificationModal"
+            role="region"
+            aria-label="Order notification settings"
+            aria-hidden="true"
+        >
+            <div class="modal-dialog">
+                <div class="modal-content">            
+
+                    <div class="modal-body p-4 p-md-5 pt-2 text-center">
+
+                        <div class="notification-icon">
+
+                            <i class="bi bi-bell-fill text-primary fs-2"></i>
+
+                        </div>
+
+
+                        <h4
+                            class="fw-bold mb-2"
+                            id="customerNotificationModalLabel"
+                        >
+                            Stay Updated on Your Order
+                        </h4>
+
+
+                        <p class="text-muted mb-4">
+                            Enable browser notifications to receive
+                            important updates about your order.
+                        </p>
+
+
+                        <div class="text-start mb-4">
+
+                            <div class="notification-feature">
+
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                <span>
+                                    Order confirmation
+                                </span>
+
+                            </div>
+
+
+                            <div class="notification-feature">
+
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                <span>
+                                    Payment updates
+                                </span>
+
+                            </div>
+
+
+                            <div class="notification-feature">
+
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                <span>
+                                    Dispatch and delivery updates
+                                </span>
+
+                            </div>
+
+
+                            <div class="notification-feature">
+
+                                <i class="bi bi-check-circle-fill"></i>
+
+                                <span>
+                                    Order cancellation updates
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <button
+                            type="button"
+                            id="enableCustomerNotifications"
+                            class="btn btn-primary rounded-pill px-3"
+                        >
+                            <i class="bi bi-bell me-2"></i>
+                            Enable Notifications & Continue
+                        </button>
+
+
+                        <div
+                            id="customerNotificationStatus"
+                            class="small mt-3 text-muted"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            Notifications are required before checkout.
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
         {% else %}
 
+
         <!-- EMPTY CART -->
+
         <div class="empty-cart">
 
             <div class="empty-cart-icon">
                 <i class="bi bi-cart3"></i>
             </div>
 
+
             <h4>Your cart is empty</h4>
+
 
             <p class="text-muted mb-4">
                 You haven't added any products or services yet.
                 Explore the store to find something you need.
             </p>
+
 
             <a
                 href="{{ url_for(
@@ -644,6 +899,7 @@
 
         </div>
 
+
         {% endif %}
 
     </div>
@@ -651,15 +907,25 @@
 
 {% endblock %}
 
+
+
 {% block scripts %}
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+
+    // ====================================================
+    // QUANTITY UPDATE VALIDATION
+    // ====================================================
 
     document.querySelectorAll(".quantity-form").forEach(function (form) {
 
         form.addEventListener("submit", function (event) {
 
-            const input = form.querySelector("input[name='quantity']");
+            const input = form.querySelector(
+                "input[name='quantity']"
+            );
+
             const quantity = Number(input.value);
 
             if (!Number.isFinite(quantity) || quantity <= 0) {
@@ -668,7 +934,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            const button = form.querySelector("button[type='submit']");
+            const button = form.querySelector(
+                "button[type='submit']"
+            );
 
             if (!button || button.disabled) {
                 event.preventDefault();
@@ -676,13 +944,625 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             button.disabled = true;
+
             button.innerHTML =
                 '<span class="spinner-border spinner-border-sm"></span>';
+        });
+    });
+
+
+    // ====================================================
+    // CUSTOMER PUSH NOTIFICATION CHECKOUT
+    // ====================================================
+
+    const checkoutButton = document.getElementById(
+        "proceedToCheckout"
+    );
+
+    const enableButton = document.getElementById(
+        "enableCustomerNotifications"
+    );
+
+    const statusElement = document.getElementById(
+        "customerNotificationStatus"
+    );
+
+    const modalElement = document.getElementById(
+        "customerNotificationModal"
+    );
+
+    if (
+        !checkoutButton ||
+        !enableButton ||
+        !statusElement ||
+        !modalElement
+    ) {
+        return;
+    }
+
+
+    // ====================================================
+    // FLASK CONFIGURATION
+    // ====================================================
+
+    const VAPID_PUBLIC_KEY =
+        {{ config.VAPID_PUBLIC_KEY | tojson }};
+
+    const SUBSCRIBE_URL =
+        {{ url_for(
+            "storefront.subscribe_customer_push",
+            slug=storefront.slug
+        ) | tojson }};
+
+
+    // ====================================================
+    // STATE
+    // ====================================================
+
+    let subscriptionInProgress = false;
+    let modalCancelled = false;
+
+
+    // ====================================================
+    // NOTIFICATION PANEL
+    // ====================================================
+
+    function showNotificationPanel() {
+
+        modalCancelled = false;
+
+        modalElement.classList.add("show");
+
+        modalElement.setAttribute(
+            "aria-hidden",
+            "false"
+        );
+    }
+
+
+    function hideNotificationPanel() {
+
+        modalCancelled = true;
+
+        modalElement.classList.remove("show");
+
+        modalElement.setAttribute(
+            "aria-hidden",
+            "true"
+        );
+    }
+
+
+    document.getElementById(
+        "closeCustomerNotification"
+    )?.addEventListener(
+        "click",
+        hideNotificationPanel
+    );
+
+
+    // ====================================================
+    // OPEN NOTIFICATION PANEL
+    // ====================================================
+
+    checkoutButton.addEventListener("click", function (event) {
+
+        event.preventDefault();
+
+        if (subscriptionInProgress) {
+            return;
+        }
+
+        modalCancelled = false;
+
+        statusElement.textContent =
+            "Enable notifications to receive important updates about your order.";
+
+        statusElement.className =
+            "small mt-3 text-muted";
+
+        enableButton.disabled = false;
+
+        enableButton.innerHTML =
+            '<i class="bi bi-bell me-2"></i>' +
+            'Enable Notifications & Continue';
+
+        showNotificationPanel();
+
+    });
+
+
+    // ====================================================
+    // CONVERT VAPID PUBLIC KEY
+    // ====================================================
+
+    function urlBase64ToUint8Array(base64String) {
+
+        const padding = "=".repeat(
+            (4 - base64String.length % 4) % 4
+        );
+
+        const base64 = (
+            base64String + padding
+        )
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const rawData = window.atob(base64);
+
+        return Uint8Array.from(
+            [...rawData].map(function (character) {
+
+                return character.charCodeAt(0);
+
+            })
+        );
+    }
+
+
+    // ====================================================
+    // WAIT FOR SERVICE WORKER ACTIVATION
+    // ====================================================
+
+    function waitForWorkerActivation(worker, timeout = 20000) {
+
+        return new Promise(function (resolve, reject) {
+
+            if (!worker) {
+
+                reject(
+                    new Error(
+                        "No service worker was found. Check your service-worker.js file."
+                    )
+                );
+
+                return;
+            }
+
+
+            if (worker.state === "activated") {
+
+                resolve(worker);
+
+                return;
+            }
+
+
+            let completed = false;
+
+
+            const timer = setTimeout(function () {
+
+                finish(
+                    new Error(
+                        "The service worker did not activate in time. Check your service-worker.js file and browser console."
+                    )
+                );
+
+            }, timeout);
+
+
+            function cleanup() {
+
+                clearTimeout(timer);
+
+                worker.removeEventListener(
+                    "statechange",
+                    handleStateChange
+                );
+            }
+
+
+            function finish(error, result) {
+
+                if (completed) {
+                    return;
+                }
+
+                completed = true;
+
+                cleanup();
+
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve(result);
+                }
+            }
+
+
+            function handleStateChange() {
+
+                if (worker.state === "activated") {
+
+                    finish(null, worker);
+
+                    return;
+                }
+
+
+                if (worker.state === "redundant") {
+
+                    finish(
+                        new Error(
+                            "The service worker installation failed. Please refresh the page and try again."
+                        )
+                    );
+
+                }
+            }
+
+
+            worker.addEventListener(
+                "statechange",
+                handleStateChange
+            );
+
+
+            // Check again in case activation happened
+            // between the first check and listener registration.
+
+            handleStateChange();
 
         });
+
+    }
+
+
+    // ====================================================
+    // GET OR REGISTER SERVICE WORKER
+    // ====================================================
+
+    async function getReadyServiceWorker() {
+
+        if (!("serviceWorker" in navigator)) {
+
+            throw new Error(
+                "Your browser does not support service workers."
+            );
+
+        }
+
+
+        // Reuse an existing registration whenever possible.
+
+        let registration =
+            await navigator.serviceWorker.getRegistration("/");
+
+
+        // Register only if no registration exists.
+
+        if (!registration) {
+
+            registration =
+                await navigator.serviceWorker.register(
+                    "/service-worker.js",
+                    {
+                        scope: "/"
+                    }
+                );
+
+        }
+
+
+        if (!registration) {
+
+            throw new Error(
+                "Could not register the notification service."
+            );
+
+        }
+
+
+        // An already active worker can be used immediately.
+
+        if (registration.active) {
+
+            return registration;
+
+        }
+
+
+        // Otherwise wait for the installing or waiting worker.
+
+        const worker =
+            registration.installing ||
+            registration.waiting ||
+            registration.active;
+
+
+        await waitForWorkerActivation(worker, 20000);
+
+
+        // Confirm that the registration has an active worker.
+
+        if (!registration.active) {
+
+            throw new Error(
+                "The notification service has not activated. Please refresh the page and try again."
+            );
+
+        }
+
+
+        return registration;
+
+    }
+
+
+    // ====================================================
+    // ENABLE CUSTOMER NOTIFICATIONS
+    // ====================================================
+
+    enableButton.addEventListener("click", async function () {
+
+        if (subscriptionInProgress) {
+            return;
+        }
+
+
+        subscriptionInProgress = true;
+
+        modalCancelled = false;
+
+        enableButton.disabled = true;
+
+        enableButton.innerHTML =
+            '<span class="spinner-border spinner-border-sm me-2"></span>' +
+            'Enabling notifications...';
+
+
+        try {
+
+            // --------------------------------------------
+            // 1. CHECK BROWSER SUPPORT
+            // --------------------------------------------
+
+            if (
+                !window.isSecureContext ||
+                !("serviceWorker" in navigator) ||
+                !("PushManager" in window) ||
+                !("Notification" in window)
+            ) {
+
+                throw new Error(
+                    "Your browser does not support push notifications. Please use a supported browser."
+                );
+
+            }
+
+
+            if (!VAPID_PUBLIC_KEY) {
+
+                throw new Error(
+                    "Notification configuration is unavailable. Please contact the store."
+                );
+
+            }
+
+
+            // --------------------------------------------
+            // 2. REQUEST NOTIFICATION PERMISSION
+            // --------------------------------------------
+
+            let permission = Notification.permission;
+
+
+            if (permission !== "granted") {
+
+                permission =
+                    await Notification.requestPermission();
+
+            }
+
+
+            if (permission !== "granted") {
+
+                if (permission === "denied") {
+
+                    throw new Error(
+                        "Notifications are blocked. Allow notifications for this website in your browser settings, then try again."
+                    );
+
+                }
+
+
+                throw new Error(
+                    "Please allow notifications before continuing to checkout."
+                );
+
+            }
+
+
+            // --------------------------------------------
+            // 3. GET ACTIVE SERVICE WORKER
+            // --------------------------------------------
+
+            statusElement.textContent =
+                "Preparing the notification service...";
+
+
+            const registration =
+                await getReadyServiceWorker();
+
+
+            // --------------------------------------------
+            // 4. GET OR CREATE PUSH SUBSCRIPTION
+            // --------------------------------------------
+
+            let subscription =
+                await registration.pushManager.getSubscription();
+
+
+            if (!subscription) {
+
+                subscription =
+                    await registration.pushManager.subscribe({
+
+                        userVisibleOnly: true,
+
+                        applicationServerKey:
+                            urlBase64ToUint8Array(
+                                VAPID_PUBLIC_KEY
+                            )
+
+                    });
+
+            }
+
+
+            // --------------------------------------------
+            // 5. GET CSRF TOKEN
+            // --------------------------------------------
+
+            const csrfToken =
+                document.querySelector(
+                    'input[name="csrf_token"]'
+                )?.value;
+
+
+            if (!csrfToken) {
+
+                throw new Error(
+                    "Security token missing. Please refresh the page and try again."
+                );
+
+            }
+
+
+            // --------------------------------------------
+            // 6. SAVE SUBSCRIPTION TO FLASK
+            // --------------------------------------------
+
+            statusElement.textContent =
+                "Saving your notification preferences...";
+
+
+            const response = await fetch(
+                SUBSCRIBE_URL,
+                {
+
+                    method: "POST",
+
+                    credentials: "same-origin",
+
+                    headers: {
+
+                        "Content-Type": "application/json",
+
+                        "X-CSRFToken": csrfToken
+
+                    },
+
+                    body: JSON.stringify(
+                        subscription.toJSON()
+                    )
+
+                }
+            );
+
+
+            let result;
+
+
+            try {
+
+                result = await response.json();
+
+            } catch (error) {
+
+                throw new Error(
+                    "The server returned an invalid response. Please try again."
+                );
+
+            }
+
+
+            if (!response.ok || !result.success) {
+
+                throw new Error(
+                    result.message ||
+                    "Could not save your notification subscription."
+                );
+
+            }
+
+
+            // --------------------------------------------
+            // 7. CHECK WHETHER PANEL WAS CLOSED
+            // --------------------------------------------
+
+            if (modalCancelled) {
+                return;
+            }
+
+
+            // --------------------------------------------
+            // 8. SUCCESS
+            // --------------------------------------------
+
+            statusElement.textContent =
+                "Notifications enabled successfully. Continuing to checkout...";
+
+            statusElement.className =
+                "small mt-3 text-success";
+
+
+            enableButton.innerHTML =
+                '<i class="bi bi-check-circle-fill me-2"></i>' +
+                'Notifications Enabled';
+
+
+            hideNotificationPanel();
+
+
+            // Continue to checkout only after Flask confirms
+            // that the subscription has been saved.
+
+            window.location.assign(
+                checkoutButton.href
+            );
+
+        } catch (error) {
+
+            // --------------------------------------------
+            // ERROR HANDLING
+            // --------------------------------------------
+
+            console.error(
+                "Customer notification error:",
+                error
+            );
+
+
+            if (!modalCancelled) {
+
+                statusElement.textContent =
+                    error.message ||
+                    "Could not enable notifications. Please try again.";
+
+                statusElement.className =
+                    "small mt-3 text-danger";
+
+
+                enableButton.disabled = false;
+
+                enableButton.innerHTML =
+                    '<i class="bi bi-arrow-clockwise me-2"></i>' +
+                    'Try Again';
+
+            }
+
+        } finally {
+
+            subscriptionInProgress = false;
+
+        }
 
     });
 
 });
+
 </script>
+
 {% endblock %}
