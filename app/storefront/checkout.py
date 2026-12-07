@@ -1,4 +1,4 @@
-
+import hashlib
 import secrets
 
 from datetime import datetime, timedelta, timezone
@@ -13,7 +13,9 @@ from flask import (
     session,
     flash,
     abort,
+    jsonify,
 )
+from app.notifications.service import notify_success
 
 from . import storefront_bp
 from .cart import get_cart, get_cart_key
@@ -36,6 +38,7 @@ from .helpers import (
     STOREFRONT_OTP_EXPIRY_MINUTES,
     STOREFRONT_OTP_MAX_ATTEMPTS,
     STOREFRONT_OTP_RESEND_COOLDOWN_SECONDS,
+
 )
 
 from app.extensions import db
@@ -49,6 +52,8 @@ from app.models import (
     StorefrontPaymentConfig,
     StorefrontStockReservation,
     StorefrontOrderVerification,
+    CustomerPushSubscriptionOrder,
+    CustomerPushSubscription,
 )
 
 from app.storage.storage import get_storefront_image_url
@@ -214,6 +219,34 @@ def get_selected_payment_method(method):
     )
 
 
+def get_customer_push_session_token(storefront):
+    """
+    Return a stable, random browser token for this storefront session.
+    The raw token stays in the signed Flask session cookie.
+    """
+
+    session_key = (
+        f"storefront_customer_push_{storefront.id}"
+    )
+
+    token = session.get(session_key)
+
+    if not token:
+        token = secrets.token_urlsafe(48)
+        session[session_key] = token
+        session.modified = True
+
+    return token
+
+
+def hash_customer_push_token(token):
+    return hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+
+
+
+
 # ============================================================
 # CHECKOUT PAGE
 # ============================================================
@@ -228,6 +261,65 @@ def checkout(slug):
 
     if not storefront:
         return "Storefront not found.", 404
+
+    # ========================================================
+    # REQUIRE CUSTOMER PUSH NOTIFICATION SUBSCRIPTION
+    # ========================================================
+
+    customer_push_session_key = (
+        f"storefront_customer_push_{storefront.id}"
+    )
+
+    customer_push_token = session.get(
+        customer_push_session_key
+    )
+
+    if not customer_push_token:
+
+        flash(
+            "Please enable browser notifications before proceeding to checkout.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "storefront.view_cart",
+                slug=slug,
+            )
+        )
+
+    customer_push_token_hash = hash_customer_push_token(
+        customer_push_token
+    )
+
+    customer_push_subscription = (
+        CustomerPushSubscription.query
+        .filter_by(
+            company_id=storefront.company_id,
+            storefront_id=storefront.id,
+            browser_token_hash=customer_push_token_hash,
+            is_active=True,
+        )
+        .first()
+    )
+
+    if not customer_push_subscription:
+
+        flash(
+            "Your browser notification subscription could not be verified. Please enable notifications again.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "storefront.view_cart",
+                slug=slug,
+            )
+        )
+
+    # ========================================================
+    # VALIDATE SELECTED BRANCH
+    # ========================================================
 
     branch_id = session.get(
         f"storefront_branch_{storefront.id}"
@@ -440,7 +532,6 @@ def checkout(slug):
         payment_options=payment_options,
     )
 
-
 # ============================================================
 # CREATE ORDER AND RESERVE STOCK
 # ============================================================
@@ -455,6 +546,57 @@ def create_checkout_order(slug):
 
     if not storefront:
         return "Storefront not found.", 404
+
+
+    # ========================================================
+    # VERIFY CUSTOMER PUSH NOTIFICATION SUBSCRIPTION
+    # ========================================================
+
+    customer_push_token = session.get(
+        f"storefront_customer_push_{storefront.id}"
+    )
+
+    if not customer_push_token:
+        flash(
+            "Please enable browser notifications before submitting your order.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "storefront.view_cart",
+                slug=slug,
+            )
+        )
+
+    customer_push_token_hash = hash_customer_push_token(
+        customer_push_token
+    )
+
+    customer_push_subscription = (
+        CustomerPushSubscription.query
+        .filter_by(
+            company_id=storefront.company_id,
+            storefront_id=storefront.id,
+            browser_token_hash=customer_push_token_hash,
+            is_active=True,
+        )
+        .first()
+    )
+
+    if not customer_push_subscription:
+        flash(
+            "Your browser notification subscription could not be verified. Please enable notifications again.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                "storefront.view_cart",
+                slug=slug,
+            )
+        )
+
 
     branch_id = session.get(
         f"storefront_branch_{storefront.id}"
@@ -928,6 +1070,23 @@ def create_checkout_order(slug):
 
             db.session.flush()
 
+
+            # ------------------------------------------------
+            # LINK CUSTOMER PUSH SUBSCRIPTION TO ORDER
+            # ------------------------------------------------
+
+            customer_order_subscription = (
+                CustomerPushSubscriptionOrder(
+                    subscription_id=customer_push_subscription.id,
+                    order_id=order.id,
+                )
+            )
+
+            db.session.add(
+                customer_order_subscription
+            )
+
+
             # ------------------------------------------------
             # CREATE ORDER ITEM SNAPSHOTS
             # ------------------------------------------------
@@ -1025,6 +1184,36 @@ def create_checkout_order(slug):
         # ====================================================
 
         db.session.commit()
+
+        # ====================================================
+        # NEW STOREFRONT ORDER NOTIFICATION
+        # ====================================================
+
+        try:
+            notify_success(
+                company_id=storefront.company_id,
+                branch_id=branch.id,
+                title="New Storefront Order",
+                message=(
+                    f"New online order {order.order_number} "
+                    f"has been submitted by {order.customer_name}. "
+                    "Awaiting confirmation."
+                ),
+                notification_category="storefront_order",
+                reference_type="online_order",
+                reference_id=order.id,
+                link=url_for(
+                    "storefront_admin.order_detail",
+                    order_id=order.id,
+                ),
+            )
+
+        except Exception:
+            current_app.logger.exception(
+                "Failed to create storefront new order notification "
+                "for order %s.",
+                order.id,
+            )
 
         # Remember the submitted order in this browser session.
 
@@ -1796,3 +1985,105 @@ def change_customer_order_history_email(slug):
             slug=slug,
         )
     )
+
+
+# ============================================================
+# CUSTOMER BROWSER PUSH SUBSCRIPTION
+# ============================================================
+
+@storefront_bp.route(
+    "/store/<slug>/customer-push/subscribe",
+    methods=["POST"],
+)
+def subscribe_customer_push(slug):
+
+    storefront = get_storefront_by_slug(slug)
+
+    if not storefront:
+        return jsonify({
+            "success": False,
+            "message": "Storefront not found.",
+        }), 404
+
+    data = request.get_json(silent=True) or {}
+
+    endpoint = (data.get("endpoint") or "").strip()
+
+    keys = data.get("keys") or {}
+
+    p256dh = (keys.get("p256dh") or "").strip()
+
+    auth = (keys.get("auth") or "").strip()
+
+    if (
+        not endpoint.startswith("https://")
+        or not p256dh
+        or not auth
+    ):
+        return jsonify({
+            "success": False,
+            "message": "Invalid push subscription data.",
+        }), 400
+
+    token = get_customer_push_session_token(storefront)
+
+    token_hash = hash_customer_push_token(token)
+
+    try:
+
+        subscription = (
+            CustomerPushSubscription.query
+            .filter_by(
+                storefront_id=storefront.id,
+                endpoint=endpoint,
+            )
+            .first()
+        )
+
+        if subscription:
+
+            subscription.company_id = storefront.company_id
+            subscription.browser_token_hash = token_hash
+            subscription.p256dh = p256dh
+            subscription.auth = auth
+            subscription.user_agent = request.headers.get(
+                "User-Agent"
+            )
+            subscription.is_active = True
+
+        else:
+
+            subscription = CustomerPushSubscription(
+                company_id=storefront.company_id,
+                storefront_id=storefront.id,
+                browser_token_hash=token_hash,
+                endpoint=endpoint,
+                p256dh=p256dh,
+                auth=auth,
+                user_agent=request.headers.get("User-Agent"),
+                is_active=True,
+            )
+
+            db.session.add(subscription)
+
+        db.session.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "Browser notifications enabled successfully.",
+        }), 200
+
+    except Exception:
+
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to save customer push subscription "
+            "for storefront %s.",
+            storefront.id,
+        )
+
+        return jsonify({
+            "success": False,
+            "message": "Could not enable notifications. Please try again.",
+        }), 500

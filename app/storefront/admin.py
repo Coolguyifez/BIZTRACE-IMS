@@ -2,6 +2,7 @@ from app.utils.company_settings import (
     format_currency,
     get_currency_code,
 )
+from app.notifications.service import notify_success
 from datetime import datetime, timezone
 from decimal import Decimal
 import re
@@ -42,9 +43,11 @@ from app.models import (
     Category,
     Product,
     Service,
+    CustomerPushSubscription,
+    CustomerPushSubscriptionOrder,
 
 )
-
+from app.storage.storage import get_storefront_image_url
 from app.utils.document_numbers import generate_company_invoice_number
 
 from .helpers import money, to_decimal
@@ -53,6 +56,241 @@ from . import storefront_admin_bp
 
 def utc_now():
     return datetime.now(timezone.utc)
+
+
+
+# ============================================================
+# CUSTOMER STOREFRONT PUSH NOTIFICATIONS
+# ============================================================
+
+def send_customer_order_push(
+    order,
+    title,
+    message,
+    category="storefront_order",
+):
+    """
+    Send a browser push notification to customers whose
+    subscriptions are linked to this specific order.
+
+    This function:
+    - Does not use staff Notification records.
+    - Does not change order status.
+    - Does not modify stock or payments.
+    - Does not fail the order transaction if push delivery fails.
+    - Deactivates subscriptions that are no longer valid.
+    """
+
+    if not order:
+        return
+
+    try:
+
+        private_key = current_app.config.get(
+            "VAPID_PRIVATE_KEY"
+        )
+
+        vapid_subject = current_app.config.get(
+            "VAPID_SUBJECT"
+        )
+
+        if not private_key or not vapid_subject:
+            current_app.logger.warning(
+                "Customer push skipped: VAPID configuration "
+                "is missing."
+            )
+            return
+
+        if not order.customer_access_token:
+            current_app.logger.warning(
+                "Customer push skipped: order %s has no "
+                "customer access token.",
+                order.id,
+            )
+            return
+
+        # ----------------------------------------------------
+        # FIND ONLY SUBSCRIPTIONS LINKED TO THIS ORDER
+        # ----------------------------------------------------
+
+        subscriptions = (
+            CustomerPushSubscription.query
+            .join(
+                CustomerPushSubscriptionOrder,
+                CustomerPushSubscriptionOrder.subscription_id
+                == CustomerPushSubscription.id,
+            )
+            .filter(
+                CustomerPushSubscriptionOrder.order_id == order.id,
+                CustomerPushSubscription.company_id == order.company_id,
+                CustomerPushSubscription.is_active.is_(True),
+            )
+            .all()
+        )
+
+        if not subscriptions:
+            current_app.logger.info(
+                "No active customer push subscriptions found "
+                "for storefront order %s.",
+                order.order_number,
+            )
+            return
+
+        # ----------------------------------------------------
+        # CUSTOMER ORDER TRACKING URL
+        # ----------------------------------------------------
+
+        tracking_url = url_for(
+            "storefront.customer_order",
+            token=order.customer_access_token,
+            _external=True,
+        )
+
+        # ========================================================
+        # STOREFRONT NOTIFICATION BRANDING
+        # ========================================================
+
+        from app.storage.storage import get_storefront_image_url
+
+        storefront = Storefront.query.filter_by(
+            company_id=order.company_id
+        ).first()
+
+        storefront_logo_url = None
+
+        if storefront and storefront.logo_path:
+            try:
+                storefront_logo_url = get_storefront_image_url(
+                    storefront.logo_path
+                )
+            except Exception:
+                current_app.logger.exception(
+                    "Could not resolve storefront logo for order %s.",
+                    order.order_number,
+                )
+
+        # ----------------------------------------------------
+        # PUSH PAYLOAD
+        # ----------------------------------------------------
+
+        payload = {
+            "title": title,
+            "body": message,
+            "message": message,
+            "url": tracking_url,
+            "category": category,
+            "notification_type": "storefront_order",
+            "order_id": order.id,
+            "order_number": order.order_number,
+            "created_at": utc_now().isoformat(),
+
+            # Storefront branding
+            "icon": (
+                    storefront_logo_url
+                    or "/static/icons/7.png"
+            ),
+        }
+        # ----------------------------------------------------
+        # SEND PUSH NOTIFICATIONS
+        # ----------------------------------------------------
+
+        from pywebpush import webpush, WebPushException
+
+        invalid_subscriptions = []
+
+        for subscription in subscriptions:
+
+            subscription_info = {
+                "endpoint": subscription.endpoint,
+                "keys": {
+                    "p256dh": subscription.p256dh,
+                    "auth": subscription.auth,
+                },
+            }
+
+            try:
+
+                webpush(
+                    subscription_info=subscription_info,
+                    data=json.dumps(payload),
+                    vapid_private_key=private_key,
+                    vapid_claims={
+                        "sub": vapid_subject,
+                    },
+                )
+
+                current_app.logger.info(
+                    "Customer push sent for order %s.",
+                    order.order_number,
+                )
+
+            except WebPushException as error:
+
+                response = getattr(
+                    error,
+                    "response",
+                    None,
+                )
+
+                status_code = getattr(
+                    response,
+                    "status_code",
+                    None,
+                )
+
+                current_app.logger.warning(
+                    "Customer push failed for order %s. "
+                    "HTTP status: %s. Error: %s",
+                    order.order_number,
+                    status_code,
+                    error,
+                )
+
+                # 404 and 410 mean the push subscription
+                # is no longer valid.
+                if status_code in (404, 410):
+                    invalid_subscriptions.append(
+                        subscription
+                    )
+
+            except Exception:
+
+                current_app.logger.exception(
+                    "Unexpected customer push error "
+                    "for order %s.",
+                    order.order_number,
+                )
+
+        # ----------------------------------------------------
+        # DEACTIVATE EXPIRED SUBSCRIPTIONS
+        # ----------------------------------------------------
+
+        if invalid_subscriptions:
+
+            for subscription in invalid_subscriptions:
+                subscription.is_active = False
+
+            try:
+                db.session.commit()
+
+            except Exception:
+
+                db.session.rollback()
+
+                current_app.logger.exception(
+                    "Unable to deactivate expired customer "
+                    "push subscriptions for order %s.",
+                    order.order_number,
+                )
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Customer push notification processing failed "
+            "for order %s.",
+            getattr(order, "id", None),
+        )
+
 
 # ============================================================
 # ACCESS CONTROL
@@ -302,6 +540,7 @@ def update_order_payment_totals(order):
 
 
 
+
 def get_or_create_storefront_sale(order, company):
     """
     Create or retrieve the normal BizTrace Sale for a storefront order.
@@ -332,8 +571,55 @@ def get_or_create_storefront_sale(order, company):
     )
 
     paid_amount = money(order.amount_paid or 0)
-
     balance = get_order_outstanding_balance(order)
+
+    # --------------------------------------------------------
+    # LOAD ORDER ITEMS
+    # --------------------------------------------------------
+
+    order_items = (
+        OnlineOrderItem.query
+        .filter_by(order_id=order.id)
+        .order_by(OnlineOrderItem.id.asc())
+        .all()
+    )
+
+    if not order_items:
+        raise ValueError(
+            "This storefront order has no items to convert "
+            "into a Sale."
+        )
+
+    # --------------------------------------------------------
+    # LOAD BRANCH PURCHASE COSTS
+    # --------------------------------------------------------
+
+    product_ids = {
+        item.product_id
+        for item in order_items
+        if item.item_type == "product" and item.product_id
+    }
+
+    branch_stock_costs = {}
+
+    if product_ids:
+        branch_stocks = (
+            BranchStock.query
+            .filter(
+                BranchStock.branch_id == order.branch_id,
+                BranchStock.product_id.in_(product_ids),
+            )
+            .all()
+        )
+
+        branch_stock_costs = {
+            stock.product_id: (
+                Decimal(str(stock.branch_purchase_price))
+                if stock.branch_purchase_price is not None
+                else None
+            )
+            for stock in branch_stocks
+        }
 
     # --------------------------------------------------------
     # FIND EXISTING SALE
@@ -366,21 +652,7 @@ def get_or_create_storefront_sale(order, company):
 
     else:
 
-        order_items = (
-            OnlineOrderItem.query
-            .filter_by(order_id=order.id)
-            .all()
-        )
-
-        if not order_items:
-            raise ValueError(
-                "This storefront order has no items to convert "
-                "into a Sale."
-            )
-
-        sale_notes = (
-            f"Storefront order: {order.order_number}"
-        )
+        sale_notes = f"Storefront order: {order.order_number}"
 
         if delivery_fee > Decimal("0.00"):
             sale_notes += (
@@ -424,12 +696,72 @@ def get_or_create_storefront_sale(order, company):
 
         order.sale_id = sale.id
 
+    # --------------------------------------------------------
+    # SYNCHRONIZE SALE ITEM SNAPSHOTS AND UNIT COSTS
+    # --------------------------------------------------------
+
+    existing_sale_items = (
+        SaleItem.query
+        .filter_by(sale_id=sale.id)
+        .order_by(SaleItem.id.asc())
+        .with_for_update()
+        .all()
+    )
+
+    unmatched_sale_items = list(existing_sale_items)
+
+    for item in order_items:
+
+        # Product cost comes from the order's branch stock.
+        # Service items do not carry inventory purchase costs.
+
+        unit_cost = None
+
+        if item.item_type == "product" and item.product_id:
+
+            unit_cost = branch_stock_costs.get(item.product_id)
+
+            if unit_cost is None:
+                current_app.logger.warning(
+                    "Purchase cost is missing for storefront order "
+                    "%s, product ID %s, branch ID %s.",
+                    order.order_number,
+                    item.product_id,
+                    order.branch_id,
+                )
+
         # ----------------------------------------------------
-        # CREATE SALE ITEM SNAPSHOTS
+        # FIND AN EXISTING MATCHING SALE ITEM
         # ----------------------------------------------------
 
-        for item in order_items:
+        matching_sale_item = next(
+            (
+                sale_item
+                for sale_item in unmatched_sale_items
+                if (
+                    sale_item.item_type == item.item_type
+                    and sale_item.product_id == item.product_id
+                    and sale_item.service_id == item.service_id
+                    and sale_item.item_name == item.item_name
+                    and sale_item.item_code == item.item_code
+                    and sale_item.quantity == item.quantity
+                    and sale_item.unit_price == item.unit_price
+                    and sale_item.total == item.total
+                )
+            ),
+            None,
+        )
 
+        if matching_sale_item:
+
+            unmatched_sale_items.remove(matching_sale_item)
+
+            # Repair or refresh the existing purchase cost.
+            matching_sale_item.unit_cost = unit_cost
+
+        else:
+
+            # Create the missing SaleItem.
             sale_item = SaleItem(
                 sale_id=sale.id,
 
@@ -442,6 +774,7 @@ def get_or_create_storefront_sale(order, company):
 
                 quantity=item.quantity,
                 unit_price=item.unit_price,
+                unit_cost=unit_cost,
 
                 discount=Decimal("0.00"),
                 tax=Decimal("0.00"),
@@ -1882,6 +2215,16 @@ def confirm_order(order_id):
 
     db.session.commit()
 
+    send_customer_order_push(
+        order=order,
+        title="Your Order Has Been Confirmed",
+        message=(
+            f"Good news! Your order {order.order_number} "
+            "has been confirmed and is being prepared."
+        ),
+        category="success",
+    )
+
     flash("Order confirmed successfully.", "success")
 
     return redirect(
@@ -2182,6 +2525,47 @@ def dispatch_order(order_id):
 
         db.session.commit()
 
+        # ----------------------------------------------------
+        # STOREFRONT SALE CREATED NOTIFICATION
+        # ----------------------------------------------------
+
+        try:
+            notify_success(
+                company_id=company.id,
+                branch_id=order.branch_id,
+                title="Storefront Sale Created",
+                message=(
+                    f"Order {order.order_number} has been dispatched "
+                    f"and its BizTrace sales record "
+                    f"({sale.invoice_number}) is available."
+                ),
+                notification_category="storefront_sale",
+                reference_type="sale",
+                reference_id=sale.id,
+                link=url_for(
+                    "sales.view_sale",
+                    sale_id=sale.id,
+                ),
+            )
+
+        except Exception:
+            current_app.logger.exception(
+                "Failed to create storefront sale notification "
+                "for order %s and sale %s.",
+                order.id,
+                sale.id,
+            )
+
+        send_customer_order_push(
+            order=order,
+            title="Your Order Has Been Dispatched",
+            message=(
+                f"Your order {order.order_number} has been dispatched "
+                "and is now on its way to you."
+            ),
+            category="storefront_order",
+        )
+
         flash(
             f"Order {order.order_number} dispatched successfully. "
             f"The corresponding BizTrace sales record is available.",
@@ -2300,6 +2684,16 @@ def deliver_order(order_id):
 
         db.session.commit()
 
+        send_customer_order_push(
+            order=order,
+            title="Your Order Has Been Delivered",
+            message=(
+                f"Your order {order.order_number} has been successfully "
+                "delivered. Thank you for shopping with us!"
+            ),
+            category="success",
+        )
+
         flash(
             f"Order {order.order_number} marked as delivered successfully.",
             "success",
@@ -2412,6 +2806,23 @@ def quote_delivery(order_id):
     )
 
     db.session.commit()
+
+    # ----------------------------------------------------
+    # NOTIFY CUSTOMER THAT DELIVERY FEE HAS BEEN QUOTED
+    # ----------------------------------------------------
+
+    send_customer_order_push(
+        order=order,
+        title="Delivery Fee Available",
+        message=(
+            f"The delivery fee for order {order.order_number} "
+            f"has been quoted at "
+            f"{format_currency(delivery_fee, company=company.id)}. "
+            "Please review your order and accept the delivery fee "
+            "to continue."
+        ),
+        category="storefront_delivery",
+    )
 
     flash(
         "Delivery fee quotation saved. "
@@ -2539,6 +2950,16 @@ def cancel_order(order_id):
     )
 
     db.session.commit()
+
+    send_customer_order_push(
+        order=order,
+        title="Your Order Has Been Cancelled",
+        message=(
+            f"Your order {order.order_number} has been cancelled. "
+            f"Reason: {reason}"
+        ),
+        category="storefront_order",
+    )
 
     flash(
         "Order cancelled and active stock reservations released.",
@@ -2725,6 +3146,22 @@ def record_storefront_payment(order_id):
         )
 
         db.session.commit()
+
+        # ----------------------------------------------------
+        # NOTIFY CUSTOMER OF SUCCESSFUL MANUAL PAYMENT
+        # ----------------------------------------------------
+
+        send_customer_order_push(
+            order=order,
+            title="Payment Received",
+            message=(
+                f"Your payment of "
+                f"{format_currency(payment_amount, company=company.id)} "
+                f"for order {order.order_number} has been received "
+                "and recorded successfully."
+            ),
+            category="storefront_payment",
+        )
 
         flash(
             f"Payment of {payment_amount:,.2f} recorded successfully. "
@@ -3095,13 +3532,45 @@ def verify_storefront_payment(order_id, payment_id):
 
         db.session.commit()
 
+        # ----------------------------------------------------
+        # NOTIFY CUSTOMER OF VERIFIED PAYMENT ALLOCATIONS
+        # ----------------------------------------------------
+
+        verified_payment_purposes = {
+            (payment.payment_purpose or "order_balance")
+            for payment in payments_to_verify
+        }
+
+        if "order_balance" in verified_payment_purposes:
+            send_customer_order_push(
+                order=order,
+                title="Goods Payment Verified",
+                message=(
+                    f"Your goods payment for order "
+                    f"{order.order_number} has been verified "
+                    "successfully."
+                ),
+                category="storefront_payment",
+            )
+
+        if "delivery_fee" in verified_payment_purposes:
+            send_customer_order_push(
+                order=order,
+                title="Delivery Fee Payment Verified",
+                message=(
+                    f"Your delivery fee payment for order "
+                    f"{order.order_number} has been verified "
+                    "successfully. Your delivery payment is confirmed."
+                ),
+                category="storefront_payment",
+            )
+
         flash(
             f"Payment verified successfully. "
             f"Total amount verified: {verified_total:,.2f}. "
             f"Outstanding goods balance: {balance:,.2f}.",
             "success",
         )
-
     except ValueError as error:
         db.session.rollback()
         flash(str(error), "warning")
@@ -3231,13 +3700,29 @@ def reject_storefront_payment(order_id, payment_id):
 
         db.session.commit()
 
+        # ----------------------------------------------------
+        # NOTIFY CUSTOMER OF REJECTED PAYMENT EVIDENCE
+        # ----------------------------------------------------
+
+        send_customer_order_push(
+            order=order,
+            title="Payment Evidence Rejected",
+            message=(
+                f"Your payment submission for order "
+                f"{order.order_number} could not be verified. "
+                f"Reason: {rejection_reason}. "
+                "Please review the reason and contact the store "
+                "if you need assistance."
+            ),
+            category="storefront_payment",
+        )
+
         flash(
             "Payment evidence rejected. "
             f"Total rejected submission: {rejected_total:,.2f}. "
             "No amount was credited to the order.",
             "success",
         )
-
     except ValueError as error:
         db.session.rollback()
         flash(str(error), "warning")

@@ -4,7 +4,9 @@ import hmac
 import json
 import logging
 import secrets
-
+from app.storefront.admin import send_customer_order_push
+from app.utils.company_settings import format_currency
+from app.notifications.service import notify_success
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
@@ -2383,6 +2385,47 @@ def submit_manual_payment(token):
             )
         )
 
+    # ========================================================
+    # PAY NOW - REQUIRE DELIVERY QUOTE ACCEPTANCE
+    # ========================================================
+
+    payment_option = (
+            getattr(order, "payment_option", None) or ""
+    ).strip().lower()
+
+    delivery_fee = money_value(
+        getattr(order, "delivery_fee", 0)
+    )
+
+    delivery_fee_status = (
+            getattr(order, "delivery_fee_status", None) or ""
+    ).strip()
+
+    if (
+            payment_option == "pay_now"
+            and delivery_fee > Decimal("0.00")
+            and delivery_fee_status != "Accepted"
+    ):
+        if delivery_fee_status == "Quoted":
+            message = (
+                "Please accept the delivery fee quotation before "
+                "submitting your Pay Now payment."
+            )
+        else:
+            message = (
+                "The store must provide a delivery fee quotation "
+                "and you must accept it before making payment."
+            )
+
+        flash(message, "warning")
+
+        return redirect(
+            url_for(
+                "storefront.customer_order",
+                token=token,
+            )
+        )
+
     payment_purpose = get_order_payment_purpose(order)
 
     if payment_purpose is None:
@@ -2757,6 +2800,142 @@ def submit_manual_payment(token):
         )
 
         db.session.commit()
+
+        # ========================================================
+        # STOREFRONT PAYMENT EVIDENCE NOTIFICATIONS
+        # ========================================================
+
+        notification_events = []
+
+        if option == "pay_now":
+
+            # Combined Pay Now submission can contain both payments.
+
+            if goods_amount > Decimal("0.00"):
+                notification_events.append({
+                    "category": "storefront_payment",
+                    "title": "Goods Payment Evidence Submitted",
+                    "message": (
+                        f"Customer {order.customer_name} submitted "
+                        f"{submitted_amount if delivery_amount <= Decimal('0.00') else goods_amount} "
+                        f"{order.currency} for the goods balance on order "
+                        f"{order.order_number}. Awaiting verification."
+                    ),
+                })
+
+            if delivery_amount > Decimal("0.00"):
+                notification_events.append({
+                    "category": "storefront_payment",
+                    "title": "Delivery Fee Payment Evidence Submitted",
+                    "message": (
+                        f"Customer {order.customer_name} submitted "
+                        f"{delivery_amount} {order.currency} "
+                        f"towards the delivery fee for order "
+                        f"{order.order_number}. Awaiting verification."
+                    ),
+                })
+
+        else:
+
+            if payment_purpose == PAYMENT_PURPOSE_ORDER_BALANCE:
+                notification_events.append({
+                    "category": "storefront_payment",
+                    "title": "Goods Payment Evidence Submitted",
+                    "message": (
+                        f"Customer {order.customer_name} submitted "
+                        f"{submitted_amount} {order.currency} "
+                        f"for the goods balance on order "
+                        f"{order.order_number}. Awaiting verification."
+                    ),
+                })
+
+            elif payment_purpose == PAYMENT_PURPOSE_DELIVERY_FEE:
+                notification_events.append({
+                    "category": "storefront_payment",
+                    "title": "Delivery Fee Payment Evidence Submitted",
+                    "message": (
+                        f"Customer {order.customer_name} submitted "
+                        f"{submitted_amount} {order.currency} "
+                        f"for the delivery fee on order "
+                        f"{order.order_number}. Awaiting verification."
+                    ),
+                })
+
+        # Send each notification independently.
+        for event in notification_events:
+
+            try:
+                notify_success(
+                    company_id=order.company_id,
+                    branch_id=order.branch_id,
+                    title=event["title"],
+                    message=event["message"],
+                    notification_category=event["category"],
+                    reference_type="online_order",
+                    reference_id=order.id,
+                    link=url_for(
+                        "storefront_admin.order_detail",
+                        order_id=order.id,
+                    ),
+                )
+
+            except Exception:
+                current_app.logger.exception(
+                    "Failed to send storefront payment notification "
+                    "for order %s, category %s.",
+                    order.id,
+                    event["category"],
+                )
+
+        # ========================================================
+        # CUSTOMER BROWSER PUSH NOTIFICATIONS
+        # ========================================================
+
+        if option == "pay_now":
+
+            # Combined goods and delivery payment submission.
+
+            send_customer_order_push(
+                order=order,
+                title="Payment Evidence Submitted",
+                message=(
+                    f"Your combined payment submission of "
+                    f"{format_currency(submitted_amount, company=order.company_id)} "
+                    f"for order {order.order_number} has been received. "
+                    "The goods and delivery fee payment evidence "
+                    "is awaiting verification by the store."
+                ),
+                category="storefront_payment",
+            )
+
+        elif payment_purpose == PAYMENT_PURPOSE_ORDER_BALANCE:
+
+            send_customer_order_push(
+                order=order,
+                title="Goods Payment Evidence Submitted",
+                message=(
+                    f"Your payment evidence of "
+                    f"{format_currency(submitted_amount, company=order.company_id)} "
+                    f"for the goods balance on order "
+                    f"{order.order_number} has been submitted successfully. "
+                    "The store will verify your payment shortly."
+                ),
+                category="storefront_payment",
+            )
+
+        elif payment_purpose == PAYMENT_PURPOSE_DELIVERY_FEE:
+
+            send_customer_order_push(
+                order=order,
+                title="Delivery Payment Evidence Submitted",
+                message=(
+                    f"Your delivery fee payment evidence of "
+                    f"{format_currency(submitted_amount, company=order.company_id)} "
+                    f"for order {order.order_number} has been submitted successfully. "
+                    "The store will verify your payment shortly."
+                ),
+                category="storefront_payment",
+            )
 
         flash(
             "Your payment evidence has been submitted. "
@@ -3237,22 +3416,67 @@ def create_sale_for_paid_order(order_id):
 
             # ------------------------------------------------
             # COPY ORDER ITEMS INTO SALE ITEMS
+            # INCLUDING BRANCH-SPECIFIC UNIT COST
             # ------------------------------------------------
 
             for item in order.items:
 
+                unit_cost = None
+
+                # Physical inventory products contribute to COGS.
+                if (
+                        item.item_type == "product"
+                        and item.product_id
+                ):
+
+                    branch_stock = (
+                        BranchStock.query
+                        .filter_by(
+                            branch_id=order.branch_id,
+                            product_id=item.product_id,
+                        )
+                        .first()
+                    )
+
+                    if not branch_stock:
+                        raise ValueError(
+                            f"Branch stock was not found for "
+                            f"product {item.item_name} "
+                            f"in branch {order.branch_id}."
+                        )
+
+                    if branch_stock.branch_purchase_price is None:
+                        raise ValueError(
+                            f"Purchase cost is missing for "
+                            f"product {item.item_name} "
+                            f"in branch {order.branch_id}."
+                        )
+
+                    unit_cost = Decimal(
+                        str(branch_stock.branch_purchase_price)
+                    )
+
                 db.session.add(
                     SaleItem(
                         sale_id=sale.id,
+
                         item_type=item.item_type,
+
                         product_id=item.product_id,
                         service_id=item.service_id,
+
                         item_name=item.item_name,
                         item_code=item.item_code,
+
                         quantity=item.quantity,
                         unit_price=item.unit_price,
+
+                        # Historical purchase-cost snapshot.
+                        unit_cost=unit_cost,
+
                         discount=Decimal("0.00"),
                         tax=Decimal("0.00"),
+
                         total=item.total,
                     )
                 )

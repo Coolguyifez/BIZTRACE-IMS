@@ -7,8 +7,11 @@ from flask import (
     url_for,
     flash,
     abort,
+    current_app,
 )
-
+from app.storefront.admin import send_customer_order_push
+from app.utils.company_settings import format_currency
+from app.notifications.service import notify_success
 from app.extensions import db
 from app.models import OnlineOrder, OnlineOrderStatusHistory
 from app.storage.storage import get_storefront_image_url
@@ -167,6 +170,58 @@ def accept_delivery_quote(token):
     db.session.add(history)
 
     db.session.commit()
+
+    # ========================================================
+    # STAFF NOTIFICATION
+    # ========================================================
+
+    try:
+        notify_success(
+            company_id=order.company_id,
+            branch_id=order.branch_id,
+            title="Delivery Fee Accepted",
+            message=(
+                f"Customer {order.customer_name} has accepted "
+                f"the delivery fee quotation for order "
+                f"{order.order_number}."
+            ),
+            notification_category="storefront_order",
+            reference_type="online_order",
+            reference_id=order.id,
+            link=url_for(
+                "storefront_admin.order_detail",
+                order_id=order.id,
+            ),
+        )
+
+    except Exception:
+        current_app.logger.exception(
+            "Failed to create delivery acceptance notification "
+            "for order %s.",
+            order.id,
+        )
+
+    # ========================================================
+    # CUSTOMER BROWSER PUSH NOTIFICATION
+    # ========================================================
+
+    send_customer_order_push(
+        order=order,
+        title="Delivery Fee Accepted",
+        message=(
+            f"Your delivery fee quotation for order "
+            f"{order.order_number} has been accepted. "
+            f"Your confirmed delivery fee is "
+            f"{format_currency(order.delivery_fee, company=order.company_id)}. "
+            "You can now proceed with the required payment "
+            "if payment is still outstanding."
+        ),
+        category="storefront_delivery",
+    )
+
+    # --------------------------------------------------------
+    # SUCCESS MESSAGE
+    # --------------------------------------------------------
 
     flash(
         "Delivery quotation accepted. Your order total is now confirmed.",
