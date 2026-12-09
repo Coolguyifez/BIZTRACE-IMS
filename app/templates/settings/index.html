@@ -1624,57 +1624,161 @@ Settings
                                     Timezone
                                 </label>
 
-                                <select
-                                    name="timezone"
-                                    class="settings-select"
-                                >
-
-                                    <option
-                                        value="Africa/Lagos"
-                                        {% if settings.timezone == "Africa/Lagos" %}
-                                            selected
-                                        {% endif %}
+                                
+                                    <select
+                                        name="timezone"
+                                        class="settings-select"
                                     >
-                                        Africa/Lagos — West Africa Time
-                                    </option>
+                                        <optgroup label="Africa">
+                                            <option value="Africa/Abidjan" {% if settings.timezone == "Africa/Abidjan" %}selected{% endif %}>Côte d'Ivoire — Abidjan (GMT)</option>
+                                            <option value="Africa/Accra" {% if settings.timezone == "Africa/Accra" %}selected{% endif %}>Ghana — Accra</option>
+                                            <option value="Africa/Addis_Ababa" {% if settings.timezone == "Africa/Addis_Ababa" %}selected{% endif %}>Ethiopia — Addis Ababa</option>
+                                            <option value="Africa/Algiers" {% if settings.timezone == "Africa/Algiers" %}selected{% endif %}>Algeria — Algiers</option>
+                                            <option value="Africa/Cairo" {% if settings.timezone == "Africa/Cairo" %}selected{% endif %}>Egypt — Cairo</option>
+                                            <option value="Africa/Casablanca" {% if settings.timezone == "Africa/Casablanca" %}selected{% endif %}>Morocco — Casablanca</option>
+                                            <option value="Africa/Dar_es_Salaam" {% if settings.timezone == "Africa/Dar_es_Salaam" %}selected{% endif %}>Tanzania — Dar es Salaam</option>
+                                            <option value="Africa/Douala" {% if settings.timezone == "Africa/Douala" %}selected{% endif %}>Cameroon — Douala</option>
+                                            <option value="Africa/Johannesburg" {% if settings.timezone == "Africa/Johannesburg" %}selected{% endif %}>South Africa — Johannesburg</option>
+                                            <option value="Africa/Kampala" {% if settings.timezone == "Africa/Kampala" %}selected{% endif %}>Uganda — Kampala</option>
+                                            <option value="Africa/Khartoum" {% if settings.timezone == "Africa/Khartoum" %}selected{% endif %}>Sudan — Khartoum</option>
+                                            <option value="Africa/Kigali" {% if settings.timezone == "Africa/Kigali" %}selected{% endif %}>Rwanda — Kigali</option>
+                                            <option value="Africa/Kinshasa" {% if settings.timezone == "Africa/Kinshasa" %}selected{% endif %}>DR Congo — Kinshasa</option>
+                                            <option value="Africa/Lagos" {% if settings.timezone == "Africa/Lagos" %}selected{% endif %}>Nigeria — Lagos</option>
+                                            <option value="Africa/Libreville" {% if settings.timezone == "Africa/Libreville" %}selected{% endif %}>Gabon — Libreville</option>
+                                            <option value="Africa/Lome" {% if settings.timezone == "Africa/Lome" %}selected{% endif %}>Togo — Lomé</option>
+                                            <option value="Africa/Luanda" {% if settings.timezone == "Africa/Luanda" %}selected{% endif %}>Angola — Luanda</option>
+                                            <option value="Africa/Lusaka" {% if settings.timezone == "Africa/Lusaka" %}selected{% endif %}>Zambia — Lusaka</option>
+                                            <option value="Africa/Maputo" {% if settings.timezone == "Africa/Maputo" %}selected{% endif %}>Mozambique — Maputo</option>
+                                            <option value="Africa/Nairobi" {% if settings.timezone == "Africa/Nairobi" %}selected{% endif %}>Kenya — Nairobi</option>
+                                            <option value="Africa/Ndjamena" {% if settings.timezone == "Africa/Ndjamena" %}selected{% endif %}>Chad — N'Djamena</option>
+                                            <option value="Africa/Niamey" {% if settings.timezone == "Africa/Niamey" %}selected{% endif %}>Niger — Niamey</option>
+                                            <option value="Africa/Porto-Novo" {% if settings.timezone == "Africa/Porto-Novo" %}selected{% endif %}>Benin — Porto-Novo</option>
+                                            <option value="Africa/Tripoli" {% if settings.timezone == "Africa/Tripoli" %}selected{% endif %}>Libya — Tripoli</option>
+                                            <option value="Africa/Tunis" {% if settings.timezone == "Africa/Tunis" %}selected{% endif %}>Tunisia — Tunis</option>
+                                            <option value="Africa/Windhoek" {% if settings.timezone == "Africa/Windhoek" %}selected{% endif %}>Namibia — Windhoek</option>
+                                        </optgroup>
 
-                                    <option
-                                        value="UTC"
-                                        {% if settings.timezone == "UTC" %}
-                                            selected
-                                        {% endif %}
-                                    >
-                                        UTC
-                                    </option>
+                                        <optgroup label="Europe">
+                                            <option value="Europe/Amsterdam" {% if settings.timezone == "Europe/Amsterdam" %}selected{% endif %}>Netherlands — Amsterdam</option>
+                                            <option value="Europe/Athens" {% if settings.timezone == "Europe/Athens" %}selected{% endif %}>Greece — Athens</option>
+                                            <option value="Europe/Belgrade" {% if settings.timezone == "Europe/Belgrade" %}selected{% endif %}>Serbia — Belgrade</option>
+                                            <option value="Europe/Berlin" {% if settings.timezone == "Europe/Berlin" %}selected{% endif %}>Germany — Berlin</option>
+                                            <option value="Europe/Brussels" {% if settings.timezone == "Europe/Brussels" %}selected{% endif %}>Belgium — Brussels</option>
+                                            <option value="Europe/Bucharest" {% if settings.timezone == "Europe/Bucharest" %}selected{% endif %}>Romania — Bucharest</option>
+                                            <option value="Europe/Budapest" {% if settings.timezone == "Europe/Budapest" %}selected{% endif %}>Hungary — Budapest</option>
+                                            <option value="Europe/Copenhagen" {% if settings.timezone == "Europe/Copenhagen" %}selected{% endif %}>Denmark — Copenhagen</option>
+                                            <option value="Europe/Dublin" {% if settings.timezone == "Europe/Dublin" %}selected{% endif %}>Ireland — Dublin</option>
+                                            <option value="Europe/Helsinki" {% if settings.timezone == "Europe/Helsinki" %}selected{% endif %}>Finland — Helsinki</option>
+                                            <option value="Europe/Istanbul" {% if settings.timezone == "Europe/Istanbul" %}selected{% endif %}>Turkey — Istanbul</option>
+                                            <option value="Europe/Kyiv" {% if settings.timezone == "Europe/Kyiv" %}selected{% endif %}>Ukraine — Kyiv</option>
+                                            <option value="Europe/Lisbon" {% if settings.timezone == "Europe/Lisbon" %}selected{% endif %}>Portugal — Lisbon</option>
+                                            <option value="Europe/London" {% if settings.timezone == "Europe/London" %}selected{% endif %}>United Kingdom — London</option>
+                                            <option value="Europe/Madrid" {% if settings.timezone == "Europe/Madrid" %}selected{% endif %}>Spain — Madrid</option>
+                                            <option value="Europe/Moscow" {% if settings.timezone == "Europe/Moscow" %}selected{% endif %}>Russia — Moscow</option>
+                                            <option value="Europe/Oslo" {% if settings.timezone == "Europe/Oslo" %}selected{% endif %}>Norway — Oslo</option>
+                                            <option value="Europe/Paris" {% if settings.timezone == "Europe/Paris" %}selected{% endif %}>France — Paris</option>
+                                            <option value="Europe/Prague" {% if settings.timezone == "Europe/Prague" %}selected{% endif %}>Czechia — Prague</option>
+                                            <option value="Europe/Rome" {% if settings.timezone == "Europe/Rome" %}selected{% endif %}>Italy — Rome</option>
+                                            <option value="Europe/Stockholm" {% if settings.timezone == "Europe/Stockholm" %}selected{% endif %}>Sweden — Stockholm</option>
+                                            <option value="Europe/Vienna" {% if settings.timezone == "Europe/Vienna" %}selected{% endif %}>Austria — Vienna</option>
+                                            <option value="Europe/Warsaw" {% if settings.timezone == "Europe/Warsaw" %}selected{% endif %}>Poland — Warsaw</option>
+                                            <option value="Europe/Zurich" {% if settings.timezone == "Europe/Zurich" %}selected{% endif %}>Switzerland — Zurich</option>
+                                        </optgroup>
 
-                                    <option
-                                        value="Europe/London"
-                                        {% if settings.timezone == "Europe/London" %}
-                                            selected
-                                        {% endif %}
-                                    >
-                                        Europe/London
-                                    </option>
+                                        <optgroup label="Asia and Middle East">
+                                            <option value="Asia/Amman" {% if settings.timezone == "Asia/Amman" %}selected{% endif %}>Jordan — Amman</option>
+                                            <option value="Asia/Baghdad" {% if settings.timezone == "Asia/Baghdad" %}selected{% endif %}>Iraq — Baghdad</option>
+                                            <option value="Asia/Bahrain" {% if settings.timezone == "Asia/Bahrain" %}selected{% endif %}>Bahrain — Manama</option>
+                                            <option value="Asia/Baku" {% if settings.timezone == "Asia/Baku" %}selected{% endif %}>Azerbaijan — Baku</option>
+                                            <option value="Asia/Bangkok" {% if settings.timezone == "Asia/Bangkok" %}selected{% endif %}>Thailand — Bangkok</option>
+                                            <option value="Asia/Beirut" {% if settings.timezone == "Asia/Beirut" %}selected{% endif %}>Lebanon — Beirut</option>
+                                            <option value="Asia/Colombo" {% if settings.timezone == "Asia/Colombo" %}selected{% endif %}>Sri Lanka — Colombo</option>
+                                            <option value="Asia/Dhaka" {% if settings.timezone == "Asia/Dhaka" %}selected{% endif %}>Bangladesh — Dhaka</option>
+                                            <option value="Asia/Dubai" {% if settings.timezone == "Asia/Dubai" %}selected{% endif %}>United Arab Emirates — Dubai</option>
+                                            <option value="Asia/Ho_Chi_Minh" {% if settings.timezone == "Asia/Ho_Chi_Minh" %}selected{% endif %}>Vietnam — Ho Chi Minh City</option>
+                                            <option value="Asia/Hong_Kong" {% if settings.timezone == "Asia/Hong_Kong" %}selected{% endif %}>Hong Kong</option>
+                                            <option value="Asia/Jakarta" {% if settings.timezone == "Asia/Jakarta" %}selected{% endif %}>Indonesia — Jakarta</option>
+                                            <option value="Asia/Jerusalem" {% if settings.timezone == "Asia/Jerusalem" %}selected{% endif %}>Israel — Jerusalem</option>
+                                            <option value="Asia/Kabul" {% if settings.timezone == "Asia/Kabul" %}selected{% endif %}>Afghanistan — Kabul</option>
+                                            <option value="Asia/Karachi" {% if settings.timezone == "Asia/Karachi" %}selected{% endif %}>Pakistan — Karachi</option>
+                                            <option value="Asia/Kathmandu" {% if settings.timezone == "Asia/Kathmandu" %}selected{% endif %}>Nepal — Kathmandu</option>
+                                            <option value="Asia/Kolkata" {% if settings.timezone == "Asia/Kolkata" %}selected{% endif %}>India — Kolkata</option>
+                                            <option value="Asia/Kuala_Lumpur" {% if settings.timezone == "Asia/Kuala_Lumpur" %}selected{% endif %}>Malaysia — Kuala Lumpur</option>
+                                            <option value="Asia/Kuwait" {% if settings.timezone == "Asia/Kuwait" %}selected{% endif %}>Kuwait — Kuwait City</option>
+                                            <option value="Asia/Manila" {% if settings.timezone == "Asia/Manila" %}selected{% endif %}>Philippines — Manila</option>
+                                            <option value="Asia/Muscat" {% if settings.timezone == "Asia/Muscat" %}selected{% endif %}>Oman — Muscat</option>
+                                            <option value="Asia/Qatar" {% if settings.timezone == "Asia/Qatar" %}selected{% endif %}>Qatar — Doha</option>
+                                            <option value="Asia/Riyadh" {% if settings.timezone == "Asia/Riyadh" %}selected{% endif %}>Saudi Arabia — Riyadh</option>
+                                            <option value="Asia/Seoul" {% if settings.timezone == "Asia/Seoul" %}selected{% endif %}>South Korea — Seoul</option>
+                                            <option value="Asia/Shanghai" {% if settings.timezone == "Asia/Shanghai" %}selected{% endif %}>China — Shanghai</option>
+                                            <option value="Asia/Singapore" {% if settings.timezone == "Asia/Singapore" %}selected{% endif %}>Singapore</option>
+                                            <option value="Asia/Taipei" {% if settings.timezone == "Asia/Taipei" %}selected{% endif %}>Taiwan — Taipei</option>
+                                            <option value="Asia/Tehran" {% if settings.timezone == "Asia/Tehran" %}selected{% endif %}>Iran — Tehran</option>
+                                            <option value="Asia/Tokyo" {% if settings.timezone == "Asia/Tokyo" %}selected{% endif %}>Japan — Tokyo</option>
+                                            <option value="Asia/Ulaanbaatar" {% if settings.timezone == "Asia/Ulaanbaatar" %}selected{% endif %}>Mongolia — Ulaanbaatar</option>
+                                            <option value="Asia/Yangon" {% if settings.timezone == "Asia/Yangon" %}selected{% endif %}>Myanmar — Yangon</option>
+                                            <option value="Asia/Tashkent" {% if settings.timezone == "Asia/Tashkent" %}selected{% endif %}>Uzbekistan — Tashkent</option>
+                                        </optgroup>
 
-                                    <option
-                                        value="America/New_York"
-                                        {% if settings.timezone == "America/New_York" %}
-                                            selected
-                                        {% endif %}
-                                    >
-                                        America/New_York
-                                    </option>
+                                        <optgroup label="North America">
+                                            <option value="America/Anchorage" {% if settings.timezone == "America/Anchorage" %}selected{% endif %}>USA — Anchorage</option>
+                                            <option value="America/Chicago" {% if settings.timezone == "America/Chicago" %}selected{% endif %}>USA — Chicago</option>
+                                            <option value="America/Denver" {% if settings.timezone == "America/Denver" %}selected{% endif %}>USA — Denver</option>
+                                            <option value="America/Detroit" {% if settings.timezone == "America/Detroit" %}selected{% endif %}>USA — Detroit</option>
+                                            <option value="America/Los_Angeles" {% if settings.timezone == "America/Los_Angeles" %}selected{% endif %}>USA — Los Angeles</option>
+                                            <option value="America/New_York" {% if settings.timezone == "America/New_York" %}selected{% endif %}>USA — New York</option>
+                                            <option value="America/Phoenix" {% if settings.timezone == "America/Phoenix" %}selected{% endif %}>USA — Phoenix</option>
+                                            <option value="America/Toronto" {% if settings.timezone == "America/Toronto" %}selected{% endif %}>Canada — Toronto</option>
+                                            <option value="America/Vancouver" {% if settings.timezone == "America/Vancouver" %}selected{% endif %}>Canada — Vancouver</option>
+                                            <option value="America/Edmonton" {% if settings.timezone == "America/Edmonton" %}selected{% endif %}>Canada — Edmonton</option>
+                                            <option value="America/Winnipeg" {% if settings.timezone == "America/Winnipeg" %}selected{% endif %}>Canada — Winnipeg</option>
+                                            <option value="America/Halifax" {% if settings.timezone == "America/Halifax" %}selected{% endif %}>Canada — Halifax</option>
+                                            <option value="America/Mexico_City" {% if settings.timezone == "America/Mexico_City" %}selected{% endif %}>Mexico — Mexico City</option>
+                                            <option value="America/Costa_Rica" {% if settings.timezone == "America/Costa_Rica" %}selected{% endif %}>Costa Rica — San José</option>
+                                            <option value="America/Panama" {% if settings.timezone == "America/Panama" %}selected{% endif %}>Panama — Panama City</option>
+                                            <option value="America/Jamaica" {% if settings.timezone == "America/Jamaica" %}selected{% endif %}>Jamaica — Kingston</option>
+                                            <option value="America/Havana" {% if settings.timezone == "America/Havana" %}selected{% endif %}>Cuba — Havana</option>
+                                            <option value="America/Puerto_Rico" {% if settings.timezone == "America/Puerto_Rico" %}selected{% endif %}>Puerto Rico — San Juan</option>
+                                        </optgroup>
 
-                                    <option
-                                        value="America/Los_Angeles"
-                                        {% if settings.timezone == "America/Los_Angeles" %}
-                                            selected
-                                        {% endif %}
-                                    >
-                                        America/Los_Angeles
-                                    </option>
+                                        <optgroup label="South America">
+                                            <option value="America/Argentina/Buenos_Aires" {% if settings.timezone == "America/Argentina/Buenos_Aires" %}selected{% endif %}>Argentina — Buenos Aires</option>
+                                            <option value="America/Asuncion" {% if settings.timezone == "America/Asuncion" %}selected{% endif %}>Paraguay — Asunción</option>
+                                            <option value="America/Bogota" {% if settings.timezone == "America/Bogota" %}selected{% endif %}>Colombia — Bogotá</option>
+                                            <option value="America/Caracas" {% if settings.timezone == "America/Caracas" %}selected{% endif %}>Venezuela — Caracas</option>
+                                            <option value="America/Guayaquil" {% if settings.timezone == "America/Guayaquil" %}selected{% endif %}>Ecuador — Guayaquil</option>
+                                            <option value="America/La_Paz" {% if settings.timezone == "America/La_Paz" %}selected{% endif %}>Bolivia — La Paz</option>
+                                            <option value="America/Lima" {% if settings.timezone == "America/Lima" %}selected{% endif %}>Peru — Lima</option>
+                                            <option value="America/Montevideo" {% if settings.timezone == "America/Montevideo" %}selected{% endif %}>Uruguay — Montevideo</option>
+                                            <option value="America/Santiago" {% if settings.timezone == "America/Santiago" %}selected{% endif %}>Chile — Santiago</option>
+                                            <option value="America/Sao_Paulo" {% if settings.timezone == "America/Sao_Paulo" %}selected{% endif %}>Brazil — São Paulo</option>
+                                            <option value="America/Manaus" {% if settings.timezone == "America/Manaus" %}selected{% endif %}>Brazil — Manaus</option>
+                                            <option value="America/Belem" {% if settings.timezone == "America/Belem" %}selected{% endif %}>Brazil — Belém</option>
+                                            <option value="America/Fortaleza" {% if settings.timezone == "America/Fortaleza" %}selected{% endif %}>Brazil — Fortaleza</option>
+                                            <option value="America/Recife" {% if settings.timezone == "America/Recife" %}selected{% endif %}>Brazil — Recife</option>
+                                        </optgroup>
 
-                                </select>
+                                        <optgroup label="Oceania and Pacific">
+                                            <option value="Australia/Adelaide" {% if settings.timezone == "Australia/Adelaide" %}selected{% endif %}>Australia — Adelaide</option>
+                                            <option value="Australia/Brisbane" {% if settings.timezone == "Australia/Brisbane" %}selected{% endif %}>Australia — Brisbane</option>
+                                            <option value="Australia/Darwin" {% if settings.timezone == "Australia/Darwin" %}selected{% endif %}>Australia — Darwin</option>
+                                            <option value="Australia/Hobart" {% if settings.timezone == "Australia/Hobart" %}selected{% endif %}>Australia — Hobart</option>
+                                            <option value="Australia/Melbourne" {% if settings.timezone == "Australia/Melbourne" %}selected{% endif %}>Australia — Melbourne</option>
+                                            <option value="Australia/Perth" {% if settings.timezone == "Australia/Perth" %}selected{% endif %}>Australia — Perth</option>
+                                            <option value="Australia/Sydney" {% if settings.timezone == "Australia/Sydney" %}selected{% endif %}>Australia — Sydney</option>
+                                            <option value="Pacific/Auckland" {% if settings.timezone == "Pacific/Auckland" %}selected{% endif %}>New Zealand — Auckland</option>
+                                            <option value="Pacific/Fiji" {% if settings.timezone == "Pacific/Fiji" %}selected{% endif %}>Fiji — Suva</option>
+                                            <option value="Pacific/Guam" {% if settings.timezone == "Pacific/Guam" %}selected{% endif %}>Guam</option>
+                                            <option value="Pacific/Honolulu" {% if settings.timezone == "Pacific/Honolulu" %}selected{% endif %}>USA — Hawaii</option>
+                                            <option value="Pacific/Port_Moresby" {% if settings.timezone == "Pacific/Port_Moresby" %}selected{% endif %}>Papua New Guinea — Port Moresby</option>
+                                            <option value="Pacific/Apia" {% if settings.timezone == "Pacific/Apia" %}selected{% endif %}>Samoa — Apia</option>
+                                            <option value="Pacific/Tongatapu" {% if settings.timezone == "Pacific/Tongatapu" %}selected{% endif %}>Tonga — Nuku'alofa</option>
+                                        </optgroup>
+
+                                        <optgroup label="Universal">
+                                            <option value="UTC" {% if settings.timezone == "UTC" %}selected{% endif %}>UTC — Coordinated Universal Time</option>
+                                        </optgroup>
+                                    </select>
 
                                 <div class="settings-help">
                                     Used when generating timestamps and document numbers.
