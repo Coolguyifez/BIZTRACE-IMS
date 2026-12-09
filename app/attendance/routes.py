@@ -1,7 +1,6 @@
 import time
 from datetime import datetime, timezone, date, timedelta
 from datetime import time as datetime_time
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import or_, and_
 
@@ -58,23 +57,44 @@ WEEKDAYS = {
 # TIMEZONE HELPERS
 # ============================================================
 
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from app.utils.company_settings import (
+    get_company_settings,
+    DEFAULT_TIMEZONE,
+)
+
+
+# ============================================================
+# ATTENDANCE TIMEZONE HELPERS
+# ============================================================
+
 def get_company_timezone(company):
+
+    settings = get_company_settings(company)
+
     timezone_name = (
-        getattr(company, "timezone", None)
-        or "Africa/Lagos"
+        getattr(settings, "timezone", None)
+        or DEFAULT_TIMEZONE
     )
 
     try:
         return ZoneInfo(timezone_name)
-    except ZoneInfoNotFoundError:
-        return ZoneInfo("Africa/Lagos")
+
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo(DEFAULT_TIMEZONE)
 
 
 def get_company_now(company):
-    return datetime.now(get_company_timezone(company))
+
+    return datetime.now(
+        get_company_timezone(company)
+    )
 
 
 def make_datetime_aware(value, company):
+
     if not value:
         return None
 
@@ -83,15 +103,19 @@ def make_datetime_aware(value, company):
             tzinfo=get_company_timezone(company)
         )
 
-    return value
+    return value.astimezone(
+        get_company_timezone(company)
+    )
 
 
 def parse_attendance_datetime(value, company):
+
     if not value:
         return None
 
     try:
         parsed = datetime.fromisoformat(value)
+
     except (ValueError, TypeError):
         return None
 
@@ -464,6 +488,7 @@ def get_open_overnight_attendance(
 # STAFF ATTENDANCE DASHBOARD
 # ============================================================
 
+
 @attendance_bp.route("/")
 @login_required
 def dashboard():
@@ -491,6 +516,11 @@ def dashboard():
         abort(403)
 
     settings = get_attendance_settings(company)
+
+    # Use the timezone configured in Company Settings.
+    company_timezone = get_company_timezone(company)
+
+    # Calculate today's date using the company's timezone.
     today = get_company_now(company).date()
 
     attendance = None
@@ -517,11 +547,10 @@ def dashboard():
         branches=branches,
         today=today,
         can_manage_attendance=can_manage,
-        company_timezone=getattr(
-            company,
-            "timezone",
-            "Africa/Lagos",
-        ),
+
+        # IMPORTANT: Use CompanySetting timezone.
+        company_timezone=company_timezone.key,
+
         company_wide=(
             g.current_branch is None
             and current_user.has_permission(
@@ -529,6 +558,7 @@ def dashboard():
                 company=company,
             )
         ),
+
         current_branch=g.current_branch,
     )
 
