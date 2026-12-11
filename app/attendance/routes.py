@@ -730,7 +730,7 @@ def terminal():
     return render_template(
         "attendance/terminal.html",
         profiles=active_profiles,
-        company_timezone=get_company_timezone(company).key
+        company_timezone=get_company_timezone(company).key,
         branches=branches,
         settings=settings,
         current_branch=g.current_branch,
