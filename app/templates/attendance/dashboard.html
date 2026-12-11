@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -37,88 +38,76 @@ Attendance
 
         <div class="d-flex flex-wrap gap-2">
 
-            <a
-                href="{{ url_for('attendance.history') }}"
-                class="btn btn-light border rounded-pill"
-            >
+            <a href="{{ url_for('attendance.history') }}"
+               class="btn btn-light border rounded-pill">
                 <i class="bi bi-clock-history me-2"></i>
                 My History
             </a>
 
             {% if current_user.has_permission("manage_attendance") %}
 
-                <a
-                    href="{{ url_for('attendance.records') }}"
-                    class="btn btn-light border rounded-pill"
-                >
+                <a href="{{ url_for('attendance.records') }}"
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-clipboard-data me-2"></i>
                     Attendance Records
                 </a>
 
                 {% if company_wide or current_branch %}
-
-                    <a
-                        href="{{ url_for('attendance.pending_absences') }}"
-                        class="btn btn-light border rounded-pill"
-                    >
+                    <a href="{{ url_for('attendance.pending_absences') }}"
+                       class="btn btn-light border rounded-pill">
                         <i class="bi bi-calendar-x me-2"></i>
                         Pending Absences
                     </a>
-
                 {% endif %}
 
             {% endif %}
-            
+
             {% if current_user.has_permission("manage_attendance") %}
 
                 <a href="{{ url_for('attendance.terminal') }}"
-                class="btn btn-primary rounded-pill">
+                   class="btn btn-primary rounded-pill">
                     <i class="bi bi-fingerprint me-2"></i>
                     Attendance Terminal
                 </a>
 
                 <a href="{{ url_for('attendance.staff') }}"
-                class="btn btn-light border rounded-pill">
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-people me-2"></i>
                     Manage Staff
                 </a>
 
                 <a href="{{ url_for('attendance.shifts') }}"
-                class="btn btn-light border rounded-pill">
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-clock me-2"></i>
                     Manage Shifts
                 </a>
 
                 <a href="{{ url_for('attendance.assignments') }}"
-                class="btn btn-light border rounded-pill">
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-person-workspace me-2"></i>
                     Assign Shifts
                 </a>
 
                 <a href="{{ url_for('attendance.corrections') }}"
-                class="btn btn-light border rounded-pill">
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-pencil-square me-2"></i>
                     Corrections
                 </a>
 
             {% endif %}
-                {% if current_user.has_permission("manage_company") %}
 
-                <a
-                    href="{{ url_for('attendance.settings') }}"
-                    class="btn btn-light border rounded-pill"
-                >
+            {% if current_user.has_permission("manage_company") %}
+
+                <a href="{{ url_for('attendance.settings') }}"
+                   class="btn btn-light border rounded-pill">
                     <i class="bi bi-gear me-2"></i>
                     Settings
                 </a>
-                {% endif %}
 
-            
+            {% endif %}
 
-            <a
-                href="{{ url_for('attendance.biometric') }}"
-                class="btn btn-light border rounded-pill"
-            >
+            <a href="{{ url_for('attendance.biometric') }}"
+               class="btn btn-light border rounded-pill">
                 <i class="bi bi-fingerprint me-2"></i>
                 My biometric
             </a>
@@ -214,7 +203,7 @@ Attendance
                                 </div>
 
                                 <div class="stats-card-value">
-                                    {{ attendance.clock_in_at.strftime('%I:%M %p') if attendance and attendance.clock_in_at else '—' }}
+                                    {{ attendance.clock_in_at|attendance_company_time if attendance and attendance.clock_in_at else '—' }}
                                 </div>
 
                             </div>
@@ -244,7 +233,7 @@ Attendance
                                 </div>
 
                                 <div class="stats-card-value">
-                                    {{ attendance.clock_out_at.strftime('%I:%M %p') if attendance and attendance.clock_out_at else '—' }}
+                                    {{ attendance.clock_out_at|attendance_company_time if attendance and attendance.clock_out_at else '—' }}
                                 </div>
 
                             </div>
@@ -380,10 +369,8 @@ Attendance
 
                             {% if current_user.has_permission("manage_attendance") %}
 
-                                <a
-                                    href="{{ url_for('attendance.terminal') }}"
-                                    class="btn btn-primary rounded-pill w-100 mt-3"
-                                >
+                                <a href="{{ url_for('attendance.terminal') }}"
+                                   class="btn btn-primary rounded-pill w-100 mt-3">
                                     <i class="bi bi-fingerprint me-2"></i>
                                     Open Attendance Terminal
                                 </a>
@@ -486,10 +473,8 @@ Attendance
 
                 </div>
 
-                <a
-                    href="{{ url_for('attendance.history') }}"
-                    class="btn btn-light border rounded-pill px-4"
-                >
+                <a href="{{ url_for('attendance.history') }}"
+                   class="btn btn-light border rounded-pill px-4">
                     View History
                     <i class="bi bi-arrow-right ms-1"></i>
                 </a>
