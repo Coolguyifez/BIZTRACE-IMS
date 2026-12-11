@@ -37,6 +37,14 @@ from app.models import (
 
 from . import attendance_bp
 
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from app.utils.company_settings import (
+    get_company_settings,
+    DEFAULT_TIMEZONE,
+)
+
 
 # ============================================================
 # CONSTANTS
@@ -51,20 +59,6 @@ WEEKDAYS = {
     5: "Saturday",
     6: "Sunday",
 }
-
-
-# ============================================================
-# TIMEZONE HELPERS
-# ============================================================
-
-from datetime import datetime
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-from app.utils.company_settings import (
-    get_company_settings,
-    DEFAULT_TIMEZONE,
-)
-
 
 # ============================================================
 # ATTENDANCE TIMEZONE HELPERS
