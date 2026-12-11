@@ -143,12 +143,12 @@
 
                                     <div class="small text-info">
                                         In:
-                                        {{ correction.old_clock_in_at.strftime('%I:%M %p') if correction.old_clock_in_at else "—" }}
+                                        {{ correction.old_clock_in_at|attendance_company_time if correction.old_clock_in_at else "—" }}
                                     </div>
 
                                     <div class="small text-muted">
                                         Out:
-                                        {{ correction.old_clock_out_at.strftime('%I:%M %p') if correction.old_clock_out_at else "—" }}
+                                        {{ correction.old_clock_out_at|attendance_company_time if correction.old_clock_out_at else "—" }}
                                     </div>
 
                                 </td>
@@ -157,12 +157,12 @@
 
                                     <div class="small fw-semibold text-warning">
                                         In:
-                                        {{ correction.new_clock_in_at.strftime('%I:%M %p') if correction.new_clock_in_at else "—" }}
+                                        {{ correction.new_clock_in_at|attendance_company_time if correction.new_clock_in_at else "—" }}
                                     </div>
 
                                     <div class="small fw-semibold text-muted">
                                         Out:
-                                        {{ correction.new_clock_out_at.strftime('%I:%M %p') if correction.new_clock_out_at else "—" }}
+                                        {{ correction.new_clock_out_at|attendance_company_time if correction.new_clock_out_at else "—" }}
                                     </div>
 
                                 </td>
