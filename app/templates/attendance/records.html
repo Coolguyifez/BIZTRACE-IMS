@@ -25,6 +25,9 @@
 
     </div>
 
+
+    <!-- FILTERS -->
+
     <div class="card border-0 shadow-sm mb-4">
 
         <div class="card-body p-4">
@@ -39,8 +42,7 @@
                             Staff Member
                         </label>
 
-                        <select name="user_id"
-                                class="form-select">
+                        <select name="user_id" class="form-select">
 
                             <option value="">All Staff</option>
 
@@ -48,9 +50,7 @@
 
                                 <option value="{{ user.id }}"
                                     {% if selected_user == user.id %}selected{% endif %}>
-
                                     {{ user.username or user.email }}
-
                                 </option>
 
                             {% endfor %}
@@ -58,6 +58,7 @@
                         </select>
 
                     </div>
+
 
                     <div class="col-md-3">
 
@@ -65,8 +66,7 @@
                             Branch
                         </label>
 
-                        <select name="branch_id"
-                                class="form-select">
+                        <select name="branch_id" class="form-select">
 
                             <option value="">All Branches</option>
 
@@ -74,9 +74,7 @@
 
                                 <option value="{{ branch.id }}"
                                     {% if selected_branch == branch.id %}selected{% endif %}>
-
                                     {{ branch.name }}
-
                                 </option>
 
                             {% endfor %}
@@ -84,6 +82,7 @@
                         </select>
 
                     </div>
+
 
                     <div class="col-md-2">
 
@@ -98,6 +97,7 @@
 
                     </div>
 
+
                     <div class="col-md-2">
 
                         <label class="form-label">
@@ -110,6 +110,7 @@
                                value="{{ end_date or '' }}">
 
                     </div>
+
 
                     <div class="col-md-2 d-flex gap-2">
 
@@ -135,6 +136,9 @@
 
     </div>
 
+
+    <!-- STATISTICS -->
+
     <div class="row g-3 mb-4">
 
         <div class="col-md-4">
@@ -155,6 +159,7 @@
 
         </div>
 
+
         <div class="col-md-4">
 
             <div class="card border-0 shadow-sm">
@@ -172,6 +177,7 @@
             </div>
 
         </div>
+
 
         <div class="col-md-4">
 
@@ -193,6 +199,9 @@
 
     </div>
 
+
+    <!-- ATTENDANCE REGISTER -->
+
     <div class="card border-0 shadow-sm">
 
         <div class="card-body p-0">
@@ -208,6 +217,7 @@
                 </p>
 
             </div>
+
 
             <div class="table-responsive">
 
@@ -231,15 +241,21 @@
 
                     </thead>
 
+
                     <tbody>
 
                         {% for record in records %}
 
                             <tr>
 
+                                <!-- DATE -->
+
                                 <td class="ps-4 text-dark">
                                     {{ record.attendance_date.strftime('%d/%m/%Y') }}
                                 </td>
+
+
+                                <!-- STAFF -->
 
                                 <td>
 
@@ -253,17 +269,33 @@
 
                                 </td>
 
+
+                                <!-- BRANCH -->
+
                                 <td class="text-dark">
                                     {{ record.branch.name if record.branch else "—" }}
                                 </td>
 
+
+                                <!-- CLOCK IN -->
+
                                 <td class="text-success">
-                                    {{ record.clock_in_at.strftime('%I:%M %p') if record.clock_in_at else "—" }}
+
+                                    {{ record.clock_in_at|attendance_company_time if record.clock_in_at else "—" }}
+
                                 </td>
 
+
+                                <!-- CLOCK OUT -->
+
                                 <td class="text-danger">
-                                    {{ record.clock_out_at.strftime('%I:%M %p') if record.clock_out_at else "—" }}
+
+                                    {{ record.clock_out_at|attendance_company_time if record.clock_out_at else "—" }}
+
                                 </td>
+
+
+                                <!-- WORKING TIME -->
 
                                 <td class="text-primary">
 
@@ -280,11 +312,20 @@
 
                                 </td>
 
+
+                                <!-- VERIFICATION -->
+
                                 <td class="text-secondary">
+
                                     {{ (record.verification_method or "—")|replace('_', ' ')|title }}
+
                                 </td>
 
+
+                                <!-- ATTENDED BY -->
+
                                 <td>
+
                                     {% set clock_in_event = (
                                         record.events
                                         |selectattr('event_type', 'equalto', 'clock_in')
@@ -293,19 +334,34 @@
                                     ) %}
 
                                     {% if clock_in_event and clock_in_event.initiator %}
+
                                         <div class="fw-semibold text-dark">
                                             {{ clock_in_event.initiator.username
                                             or clock_in_event.initiator.email }}
                                         </div>
+
                                         <div class="small text-muted">
                                             Attendance Officer
                                         </div>
+
                                     {% elif clock_in_event %}
-                                        <span class="text-muted">System</span>
+
+                                        <span class="text-muted">
+                                            System
+                                        </span>
+
                                     {% else %}
-                                        <span class="text-muted">—</span>
+
+                                        <span class="text-muted">
+                                            —
+                                        </span>
+
                                     {% endif %}
+
                                 </td>
+
+
+                                <!-- STATUS -->
 
                                 <td>
 
@@ -330,26 +386,32 @@
                                     {% else %}
 
                                         <span class="badge bg-secondary">
-                                            {{ record.status|title }}
+                                            {{ record.status|replace('_', ' ')|title }}
                                         </span>
 
                                     {% endif %}
 
                                 </td>
 
-                                            <!-- Absence Reason / Notes -->
+
+                                <!-- ABSENCE REASON / NOTES -->
+
                                 <td style="min-width: 220px; max-width: 320px;">
 
                                     {% if record.status == "absent" %}
 
                                         {% if record.absence_reason %}
+
                                             <span class="text-danger">
                                                 {{ record.absence_reason }}
                                             </span>
+
                                         {% else %}
+
                                             <span class="text-muted">
                                                 No absence reason provided
                                             </span>
+
                                         {% endif %}
 
                                     {% elif record.status == "incomplete" %}
@@ -365,32 +427,49 @@
                                     {% endif %}
 
                                 </td>
-                                <td>
-                                {% if record.absence_marker %}
-                                    <div class="fw-semibold text-dark">
-                                        {{ record.absence_marker.username
-                                        or record.absence_marker.email }}
-                                    </div>
 
-                                    <div class="small text-muted">
-                                        {% if record.absence_marked_at %}
-                                            {{ record.absence_marked_at.strftime(' %I:%M %p') }}
-                                        {% else %}
-                                            Absence officer
-                                        {% endif %}
-                                    </div>
-                                {% else %}
-                                    <span class="text-muted">—</span>
-                                {% endif %}
-                            </td>
+
+                                <!-- ABSENCE MARKED BY -->
+
+                                <td>
+
+                                    {% if record.absence_marker %}
+
+                                        <div class="fw-semibold text-dark">
+                                            {{ record.absence_marker.username
+                                            or record.absence_marker.email }}
+                                        </div>
+
+                                        <div class="small text-muted">
+
+                                            {% if record.absence_marked_at %}
+
+                                                {{ record.absence_marked_at|attendance_company_time }}
+
+                                            {% else %}
+
+                                                Absence officer
+
+                                            {% endif %}
+
+                                        </div>
+
+                                    {% else %}
+
+                                        <span class="text-muted">—</span>
+
+                                    {% endif %}
+
+                                </td>
 
                             </tr>
+
 
                         {% else %}
 
                             <tr>
 
-                                <td colspan="8"
+                                <td colspan="11"
                                     class="text-center py-5">
 
                                     <i class="bi bi-calendar-x fs-1 text-muted"></i>
