@@ -170,7 +170,9 @@
                     <div class="stats-card-content">
                         <div class="stats-card-info">
                             <div class="stats-card-label">Working Hours</div>
-                            <div class="stats-card-value">{{ "%.1f"|format(total_working_hours) }}</div>
+                            <div class="stats-card-value">
+                                {{ "%.1f"|format(total_working_hours) }}
+                            </div>
                             <div class="stats-card-meta text-muted">Recorded hours in this period</div>
                         </div>
                         <div class="d-print-none stats-card-icon bg-info-subtle text-info">
@@ -228,7 +230,7 @@
 
     </div>
 
-    <!-- CHARTS -->
+    <!-- INTERACTIVE CHARTS: SCREEN ONLY -->
     <div class="row g-4 mb-4 d-print-none">
 
         <div class="col-12 col-lg-6">
@@ -279,7 +281,9 @@
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-header bg-transparent border-0 p-4">
             <h5 class="fw-bold mb-1">Staff Attendance Breakdown</h5>
-            <div class="small text-muted">Attendance totals for each staff member in the selected period</div>
+            <div class="small text-muted">
+                Attendance totals for each staff member in the selected period
+            </div>
         </div>
 
         <div class="card-body pt-0">
@@ -313,19 +317,25 @@
                                     <span class="badge bg-secondary-subtle text-secondary">Inactive</span>
                                 {% endif %}
                                 <div class="small text-muted mt-1">
-                                    {% if row.biometric_enrolled %}Biometric enrolled{% else %}Not enrolled{% endif %}
+                                    {% if row.biometric_enrolled %}
+                                        Biometric enrolled
+                                    {% else %}
+                                        Not enrolled
+                                    {% endif %}
                                 </div>
                             </td>
                             <td class="text-center text-success">{{ row.present_count }}</td>
                             <td class="text-center text-warning">{{ row.late_count }}</td>
                             <td class="text-center text-danger">{{ row.absent_count }}</td>
                             <td class="text-center text-secondary">{{ row.incomplete_count }}</td>
-                            <td class="text-end fw-semibold text-primary">{{ "%.2f"|format(row.total_hours) }}</td>
+                            <td class="text-end fw-semibold text-primary">
+                                {{ "%.2f"|format(row.total_hours) }}
+                            </td>
                             <td>
                                 {% if row.last_attendance_date %}
                                     <span class="text-info">{{ row.last_attendance_date }}</span>
                                 {% else %}
-                                   <span class="text-muted">—</span>
+                                    <span class="text-muted">—</span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -397,7 +407,6 @@
         <div class="card-body pt-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
-                    
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -415,39 +424,41 @@
                     <tbody>
                         {% for record in attendance_records %}
                         <tr>
-                            <!-- Date -->
                             <td class="text-dark">
                                 {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "—" }}
                             </td>
 
-                            <!-- Staff -->
                             <td class="text-dark">
                                 {{ record.user.username if record.user else "—" }}
                             </td>
 
-                            <!-- Branch -->
                             <td>
                                 <span class="badge text-bg-secondary">
                                     {{ record.branch.name if record.branch else "—" }}
                                 </span>
                             </td>
 
-                            <!-- Shift -->
                             <td class="text-dark">
                                 {{ record.shift.name if record.shift else "—" }}
                             </td>
 
-                            <!-- Clock In -->
                             <td class="text-primary">
-                                {{ record.clock_in_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_in_at else "—" }}
+                                {% if record.clock_in_at %}
+                                    {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "" }}
+                                    {{ record.clock_in_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
                             </td>
 
-                            <!-- Clock Out -->
                             <td class="text-success">
-                                {{ record.clock_out_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_out_at else "—" }}
+                                {% if record.clock_out_at %}
+                                    {{ record.clock_out_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
                             </td>
 
-                            <!-- Duration -->
                             <td>
                                 {% if record.total_minutes is not none %}
                                     <span class="text-danger">
@@ -459,24 +470,15 @@
                                 {% endif %}
                             </td>
 
-                            <!-- Status -->
                             <td>
                                 {% if record.status == "present" %}
-                                    <span class="badge bg-success-subtle text-success">
-                                        Present
-                                    </span>
+                                    <span class="badge bg-success-subtle text-success">Present</span>
                                 {% elif record.status == "late" %}
-                                    <span class="badge bg-warning-subtle text-warning">
-                                        Late
-                                    </span>
+                                    <span class="badge bg-warning-subtle text-warning">Late</span>
                                 {% elif record.status == "absent" %}
-                                    <span class="badge bg-danger-subtle text-danger">
-                                        Absent
-                                    </span>
+                                    <span class="badge bg-danger-subtle text-danger">Absent</span>
                                 {% elif record.status == "incomplete" %}
-                                    <span class="badge bg-secondary-subtle text-secondary">
-                                        Incomplete
-                                    </span>
+                                    <span class="badge bg-secondary-subtle text-secondary">Incomplete</span>
                                 {% else %}
                                     <span class="badge bg-secondary-subtle text-secondary">
                                         {{ record.status|replace("_", " ")|title if record.status else "—" }}
@@ -484,9 +486,10 @@
                                 {% endif %}
                             </td>
 
-                            <!-- Verification -->
                             <td>
-                                <code class="text-secondary">{{ record.verification_method|replace("_", " ")|title if record.verification_method else "—" }}</code>
+                                <code class="text-secondary">
+                                    {{ record.verification_method|replace("_", " ")|title if record.verification_method else "—" }}
+                                </code>
                             </td>
                         </tr>
 
@@ -498,7 +501,6 @@
                         </tr>
                         {% endfor %}
                     </tbody>
-
                 </table>
             </div>
         </div>
@@ -508,7 +510,9 @@
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-header bg-transparent border-0 p-4">
             <h5 class="fw-bold mb-1">Attendance Correction Requests</h5>
-            <div class="small text-muted">Correction requests associated with attendance records in this reporting period</div>
+            <div class="small text-muted">
+                Correction requests associated with attendance records in this reporting period
+            </div>
         </div>
 
         <div class="card-body pt-0">
@@ -529,13 +533,25 @@
                         {% for correction in correction_records %}
                         <tr>
                             <td class="text-dark">
-                                {{ correction.created_at.strftime("%d/%m/%Y %I:%M %p") if correction.created_at else "—" }}
+                                {% if correction.created_at %}
+                                    {{ correction.created_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
                             </td>
-                            <td class="text-dark">{{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}</td>
-                            <td class="text-primary">{{ correction.attendance.attendance_date if correction.attendance else "—" }}</td>
+                            <td class="text-dark">
+                                {{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}
+                            </td>
+                            <td class="text-primary">
+                                {{ correction.attendance.attendance_date if correction.attendance else "—" }}
+                            </td>
                             <td class="text-dark">{{ correction.reason or "—" }}</td>
-                            <td class="text-warning">{{ correction.requester.username if correction.requester else "—" }}</td>
-                            <td class="text-dark">{{ correction.approver.username if correction.approver else "—" }}</td>
+                            <td class="text-warning">
+                                {{ correction.requester.username if correction.requester else "—" }}
+                            </td>
+                            <td class="text-dark">
+                                {{ correction.approver.username if correction.approver else "—" }}
+                            </td>
                             <td>
                                 {% if correction.status == "approved" %}
                                     <span class="badge bg-success-subtle text-success">Approved</span>
@@ -576,10 +592,11 @@
         </div>
     </div>
 
-    <!-- PRINT / EXPORT -->
+    <!-- PRINT / EXPORT SECTION -->
     <div id="attendanceExportSection" class="d-none">
         <div class="container-fluid">
 
+            <!-- REPORT HEADER -->
             <div class="text-center mb-4">
                 {% if not company_wide and report_branch %}
                     <h2 class="fw-bold mb-1">{{ report_branch.name }}</h2>
@@ -588,13 +605,19 @@
                     <h2 class="fw-bold mb-1">{{ report_company.name }}</h2>
                 {% endif %}
 
-                {% if report_address %}<div>{{ report_address }}</div>{% endif %}
+                {% if report_address %}
+                    <div>{{ report_address }}</div>
+                {% endif %}
 
                 {% if report_city or report_state or report_country %}
                     <div>
                         {% if report_city %}{{ report_city }}{% endif %}
-                        {% if report_state %}{% if report_city %}, {% endif %}{{ report_state }}{% endif %}
-                        {% if report_country %}{% if report_city or report_state %}, {% endif %}{{ report_country }}{% endif %}
+                        {% if report_state %}
+                            {% if report_city %}, {% endif %}{{ report_state }}
+                        {% endif %}
+                        {% if report_country %}
+                            {% if report_city or report_state %}, {% endif %}{{ report_country }}
+                        {% endif %}
                     </div>
                 {% endif %}
 
@@ -608,10 +631,43 @@
 
                 <div class="small mt-1">{{ report_scope }}</div>
                 <hr>
-                <h3 class="fw-bold mb-1">Attendance Report</h3>
+                <h3 class="fw-bold mb-1">Staff Attendance Report</h3>
                 <div>Reporting period: {{ start_date }} to {{ end_date }}</div>
             </div>
 
+            <!-- PRINTABLE CHARTS -->
+            <div id="attendancePrintableCharts" class="mb-4">
+                <h5 class="fw-bold mb-3">Attendance Charts</h5>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="border rounded p-2">
+                            <div class="fw-semibold small mb-2">Attendance Status</div>
+                            <img id="printAttendanceStatusChart"
+                                 class="print-chart-image"
+                                 alt="Attendance status chart">
+                        </div>
+                    </div>
+
+                    <div class="col-6">
+                        <div class="border rounded p-2">
+                            <div class="fw-semibold small mb-2">Working Hours by Staff</div>
+                            <img id="printStaffHoursChart"
+                                 class="print-chart-image"
+                                 alt="Working hours by staff chart">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded p-2">
+                    <div class="fw-semibold small mb-2">Daily Attendance Trend</div>
+                    <img id="printDailyAttendanceChart"
+                         class="print-chart-image print-chart-wide"
+                         alt="Daily attendance trend chart">
+                </div>
+            </div>
+
+            <!-- REPORT SUMMARY -->
             <h5 class="fw-bold mb-3">Report Summary</h5>
 
             <div class="row g-3 mb-4">
@@ -620,17 +676,22 @@
                     <div class="fs-5 fw-bold">{{ total_staff }}</div>
                     <div class="small">{{ active_staff_count }} active</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Present</div>
                     <div class="fs-5 fw-bold">{{ present_count }}</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Late</div>
                     <div class="fs-5 fw-bold">{{ late_count }}</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Working Hours</div>
-                    <div class="fs-5 fw-bold">{{ "%.1f"|format(total_working_hours) }}</div>
+                    <div class="fs-5 fw-bold">
+                        {{ "%.1f"|format(total_working_hours) }}
+                    </div>
                 </div>
             </div>
 
@@ -639,21 +700,26 @@
                     <div class="small text-muted">Recorded Absent</div>
                     <div class="fs-5 fw-bold">{{ absent_count }}</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Incomplete</div>
                     <div class="fs-5 fw-bold">{{ incomplete_count }}</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Biometric Enrolled</div>
                     <div class="fs-5 fw-bold">{{ enrolled_staff_count }}</div>
                 </div>
+
                 <div class="col-3">
                     <div class="small text-muted">Pending Corrections</div>
                     <div class="fs-5 fw-bold">{{ pending_correction_count }}</div>
                 </div>
             </div>
 
+            <!-- STAFF BREAKDOWN -->
             <h5 class="fw-bold mb-3">Staff Attendance Breakdown</h5>
+
             <div class="table-responsive mb-4">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
@@ -691,7 +757,47 @@
                 </table>
             </div>
 
+            <!-- DAILY SUMMARY -->
+            <h5 class="fw-bold mb-3">Daily Attendance Summary</h5>
+
+            <div class="table-responsive mb-4">
+                <table class="table table-bordered table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Present</th>
+                            <th>Late</th>
+                            <th>Absent</th>
+                            <th>Incomplete</th>
+                            <th>Total Records</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for day in daily_attendance %}
+                        <tr>
+                            <td>{{ day.date }}</td>
+                            <td>{{ day.present }}</td>
+                            <td>{{ day.late }}</td>
+                            <td>{{ day.absent }}</td>
+                            <td>{{ day.incomplete }}</td>
+                            <td>
+                                {{ day.present + day.late + day.absent + day.incomplete }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                No daily attendance records found.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- DETAILED ATTENDANCE -->
             <h5 class="fw-bold mb-3">Detailed Attendance Records</h5>
+
             <div class="table-responsive mb-4">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
@@ -710,28 +816,56 @@
                     <tbody>
                         {% for record in attendance_records %}
                         <tr>
-                            <td>{{ record.attendance_date }}</td>
-                            <td>{{ record.user.username }}</td>
+                            <td>
+                                {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "—" }}
+                            </td>
+                            <td>{{ record.user.username if record.user else "—" }}</td>
                             <td>{{ record.branch.name if record.branch else "—" }}</td>
                             <td>{{ record.shift.name if record.shift else "—" }}</td>
-                            <td>{{ record.clock_in_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_in_at else "—" }}</td>
-                            <td>{{ record.clock_out_at.strftime("%d/%m/%Y %I:%M %p") if record.clock_out_at else "—" }}</td>
+
+                            <td>
+                                {% if record.clock_in_at %}
+                                    {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "" }}
+                                    {{ record.clock_in_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if record.clock_out_at %}
+                                    {{ record.clock_out_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
                             <td>
                                 {% if record.total_minutes is not none %}
-                                    {{ record.total_minutes // 60 }}h {{ record.total_minutes % 60 }}m
-                                {% else %}—{% endif %}
+                                    {{ record.total_minutes // 60 }}h
+                                    {{ record.total_minutes % 60 }}m
+                                {% else %}
+                                    —
+                                {% endif %}
                             </td>
+
                             <td>{{ record.status|capitalize if record.status else "—" }}</td>
                             <td>{{ record.verification_method or "—" }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="9" class="text-center">No attendance records found.</td></tr>
+                        <tr>
+                            <td colspan="9" class="text-center">
+                                No attendance records found.
+                            </td>
+                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
 
+            <!-- CORRECTION REQUESTS -->
             <h5 class="fw-bold mb-3">Correction Requests</h5>
+
             <div class="table-responsive">
                 <table class="table table-bordered table-sm align-middle">
                     <thead>
@@ -748,30 +882,54 @@
                     <tbody>
                         {% for correction in correction_records %}
                         <tr>
-                            <td>{{ correction.created_at.strftime("%d/%m/%Y %I:%M %p") if correction.created_at else "—" }}</td>
-                            <td>{{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}</td>
-                            <td>{{ correction.attendance.attendance_date if correction.attendance else "—" }}</td>
+                            <td>
+                                {% if correction.created_at %}
+                                    {{ correction.created_at|attendance_company_time }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ correction.attendance.user.username if correction.attendance and correction.attendance.user else "—" }}
+                            </td>
+
+                            <td>
+                                {{ correction.attendance.attendance_date if correction.attendance else "—" }}
+                            </td>
+
                             <td>{{ correction.reason or "—" }}</td>
                             <td>{{ correction.requester.username if correction.requester else "—" }}</td>
                             <td>{{ correction.approver.username if correction.approver else "—" }}</td>
                             <td>{{ correction.status|capitalize if correction.status else "—" }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="7" class="text-center">No correction requests found.</td></tr>
+                        <tr>
+                            <td colspan="7" class="text-center">
+                                No correction requests found.
+                            </td>
+                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
 
+            <!-- REPORT NOTE AND SIGNATURE -->
             <div class="mt-4 small">
                 <strong>Report Note:</strong>
                 Absence totals include only records explicitly marked absent.
                 Missing attendance records are not automatically counted as absences.
+                Correction requests are shown separately and do not change the original
+                attendance record unless an authorized reviewer approves the correction.
             </div>
 
             <div class="mt-5 pt-3 border-top d-flex justify-content-between">
-                <div>Prepared by: <strong>{{ current_user.username }}</strong></div>
-                <div>Reporting period ends: <strong>{{ end_date }}</strong></div>
+                <div>
+                    Prepared by: <strong>{{ current_user.username }}</strong>
+                </div>
+                <div>
+                    Reporting period ends: <strong>{{ end_date }}</strong>
+                </div>
             </div>
 
         </div>
@@ -819,8 +977,11 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
-                    legend: { position: "bottom" }
+                    legend: {
+                        position: "bottom"
+                    }
                 }
             }
         });
@@ -843,8 +1004,11 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
-                    legend: { display: false }
+                    legend: {
+                        display: false
+                    }
                 },
                 scales: {
                     y: {
@@ -900,29 +1064,98 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
-                    legend: { position: "bottom" }
+                    legend: {
+                        position: "bottom"
+                    }
                 },
                 scales: {
-                    y: { beginAtZero: true }
+                    y: {
+                        beginAtZero: true
+                    }
                 }
             }
         });
     }
 });
 
-function printAttendanceReport() {
-    window.print();
+
+function copyChartToPrint(chartInstance, imageElementId) {
+    const imageElement = document.getElementById(imageElementId);
+
+    if (!imageElement) {
+        return;
+    }
+
+    if (chartInstance && typeof chartInstance.toBase64Image === "function") {
+        imageElement.src = chartInstance.toBase64Image();
+        imageElement.style.display = "block";
+    } else {
+        imageElement.style.display = "none";
+    }
 }
+
+
+function prepareAttendancePrintCharts() {
+    copyChartToPrint(
+        attendanceStatusChartInstance,
+        "printAttendanceStatusChart"
+    );
+
+    copyChartToPrint(
+        staffHoursChartInstance,
+        "printStaffHoursChart"
+    );
+
+    copyChartToPrint(
+        dailyAttendanceChartInstance,
+        "printDailyAttendanceChart"
+    );
+}
+
+
+function printAttendanceReport() {
+    prepareAttendancePrintCharts();
+
+    /*
+     * Allow the browser to finish applying the printable layout
+     * and loading the generated chart images before printing.
+     */
+    requestAnimationFrame(function () {
+        window.print();
+    });
+}
+
+
+/*
+ * Also prepare the chart images if the user opens the browser's
+ * print dialog using Ctrl + P instead of the report button.
+ */
+window.addEventListener("beforeprint", function () {
+    prepareAttendancePrintCharts();
+});
 </script>
 
 <style>
+.print-chart-image {
+    display: block;
+    width: 100%;
+    max-height: 230px;
+    object-fit: contain;
+}
+
+.print-chart-wide {
+    max-height: 260px;
+}
+
 @page {
     size: A4 landscape;
     margin: 12mm;
 }
 
 @media print {
+
     html,
     body {
         background: #fff !important;
@@ -1002,6 +1235,17 @@ function printAttendanceReport() {
 
     #attendanceExportSection .border-top {
         border-top: 1px solid #777 !important;
+    }
+
+    #attendancePrintableCharts {
+        display: block !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    #attendancePrintableCharts img {
+        display: block !important;
+        max-width: 100% !important;
     }
 
     a {
