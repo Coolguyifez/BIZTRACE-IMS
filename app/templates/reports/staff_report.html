@@ -442,7 +442,7 @@
                                 {{ record.shift.name if record.shift else "—" }}
                             </td>
 
-                            <td class="text-primary">
+                            <td class="text-success">
                                 {% if record.clock_in_at %}
                                     {{ record.attendance_date.strftime("%d/%m/%Y") if record.attendance_date else "" }}
                                     {{ record.clock_in_at|attendance_company_time }}
@@ -451,7 +451,7 @@
                                 {% endif %}
                             </td>
 
-                            <td class="text-success">
+                            <td class="text-danger">
                                 {% if record.clock_out_at %}
                                     {{ record.clock_out_at|attendance_company_time }}
                                 {% else %}
@@ -461,7 +461,7 @@
 
                             <td>
                                 {% if record.total_minutes is not none %}
-                                    <span class="text-danger">
+                                    <span class="text-primary">
                                         {{ record.total_minutes // 60 }}h
                                         {{ record.total_minutes % 60 }}m
                                     </span>
