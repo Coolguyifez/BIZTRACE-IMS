@@ -98,6 +98,8 @@ Attendance History
 
                         <tr>
 
+                            <!-- DATE -->
+
                             <td class="ps-4">
 
                                 <div class="fw-semibold text-dark">
@@ -107,100 +109,138 @@ Attendance History
                             </td>
 
 
+                            <!-- BRANCH -->
+
                             <td>
 
                                 {% if record.branch %}
+
                                     <span class="badge text-bg-light border">
                                         {{ record.branch.name }}
                                     </span>
+
                                 {% else %}
+
                                     <span class="text-muted">—</span>
+
                                 {% endif %}
 
                             </td>
 
+
+                            <!-- CLOCK IN -->
 
                             <td>
 
                                 {% if record.clock_in_at %}
+
                                     <span class="fw-semibold text-success">
-                                        {{ record.clock_in_at.strftime('%I:%M %p') }}
+                                        {{ record.clock_in_at|attendance_company_time }}
                                     </span>
+
                                 {% else %}
+
                                     <span class="text-muted">—</span>
+
                                 {% endif %}
 
                             </td>
 
+
+                            <!-- CLOCK OUT -->
 
                             <td>
 
                                 {% if record.clock_out_at %}
+
                                     <span class="fw-semibold text-danger">
-                                        {{ record.clock_out_at.strftime('%I:%M %p') }}
+                                        {{ record.clock_out_at|attendance_company_time }}
                                     </span>
+
                                 {% else %}
+
                                     <span class="text-muted">
                                         Not clocked out
                                     </span>
+
                                 {% endif %}
 
                             </td>
 
+
+                            <!-- WORKING TIME -->
 
                             <td>
 
                                 {% if record.total_minutes is not none %}
+
                                     <strong class="text-primary">
                                         {{ record.total_minutes // 60 }}h
                                         {{ record.total_minutes % 60 }}m
                                     </strong>
+
                                 {% else %}
+
                                     <span class="text-muted">—</span>
+
                                 {% endif %}
 
                             </td>
 
+
+                            <!-- VERIFICATION -->
 
                             <td>
 
                                 {% if record.verification_method %}
+
                                     <span class="badge text-bg-light border">
                                         {{ record.verification_method|replace('_', ' ')|title }}
                                     </span>
+
                                 {% else %}
+
                                     <span class="text-muted">—</span>
+
                                 {% endif %}
 
                             </td>
 
 
+                            <!-- STATUS -->
+
                             <td>
 
                                 {% if record.status == "present" %}
+
                                     <span class="badge text-bg-success">
                                         Present
                                     </span>
 
                                 {% elif record.status == "late" %}
+
                                     <span class="badge text-bg-warning">
                                         Late
                                     </span>
 
                                 {% elif record.status == "absent" %}
+
                                     <span class="badge text-bg-danger">
                                         Absent
                                     </span>
 
                                 {% elif record.status == "incomplete" %}
+
                                     <span class="badge text-bg-secondary">
                                         Incomplete
                                     </span>
 
                                 {% else %}
+
                                     <span class="badge text-bg-light border">
                                         {{ record.status|replace('_', ' ')|title }}
                                     </span>
+
                                 {% endif %}
 
                             </td>
@@ -263,11 +303,13 @@ Attendance History
                                         >
 
                                             {% if csrf_token is defined %}
+
                                                 <input
                                                     type="hidden"
                                                     name="csrf_token"
                                                     value="{{ csrf_token() }}"
                                                 >
+
                                             {% endif %}
 
 
