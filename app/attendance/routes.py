@@ -121,6 +121,52 @@ def parse_attendance_datetime(value, company):
     return parsed
 
 
+@attendance_bp.app_template_filter("attendance_company_time")
+def attendance_company_time_filter(value):
+    """
+    Display attendance timestamps in the company's configured timezone.
+
+    PostgreSQL:
+        timezone-aware timestamps are converted to company timezone.
+
+    SQLite:
+        Existing naive attendance timestamps are treated as company-local,
+        preserving the existing local-development storage behaviour.
+    """
+
+    if not value:
+        return ""
+
+    company = getattr(g, "current_company", None)
+
+    if company is None:
+        return value.strftime("%I:%M %p")
+
+    try:
+        local_value = make_datetime_aware(value, company)
+
+        if local_value is None:
+            return ""
+
+        settings = get_company_settings(company)
+
+        time_format = (
+            getattr(settings, "time_format", None)
+            or "12h"
+        )
+
+        if time_format == "24h":
+            return local_value.strftime("%H:%M")
+
+        return local_value.strftime("%I:%M %p")
+
+    except Exception:
+        current_app.logger.exception(
+            "Unable to format attendance timestamp."
+        )
+        return value.strftime("%I:%M %p")
+
+
 # ============================================================
 # ATTENDANCE SETTINGS AND PROFILE HELPERS
 # ============================================================
