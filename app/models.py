@@ -1497,6 +1497,13 @@ class Product(db.Model):
         nullable=True
     )
 
+    storefront_discount_percentage = db.Column(
+        db.Numeric(5, 2),
+        default=Decimal("0.00"),
+        server_default="0.00",
+        nullable=False
+    )
+
     description = db.Column(
         db.Text,
         nullable=True
@@ -2443,6 +2450,13 @@ class Sale(db.Model):
         nullable=False
     )
 
+    # VAT is stored separately from legacy tax.
+    vat_amount = db.Column(
+        db.Numeric(14, 2),
+        default=Decimal("0.00"),
+        nullable=False
+    )
+
     total = db.Column(
         db.Numeric(14, 2),
         default=0,
@@ -3244,6 +3258,13 @@ class OnlineOrder(db.Model):
         default=0
     )
 
+    # Separate VAT amount.
+    vat_amount = db.Column(
+        db.Numeric(14, 2),
+        default=Decimal("0.00"),
+        nullable=False,
+    )
+
     delivery_fee = db.Column(
         db.Numeric(14, 2),
         nullable=False,
@@ -3552,6 +3573,12 @@ class OnlineOrderItem(db.Model):
         nullable=False
     )
 
+    discount = db.Column(
+        db.Numeric(14, 2),
+        nullable=False,
+        default=0
+    )
+
     total = db.Column(
         db.Numeric(14, 2),
         nullable=False
@@ -3797,6 +3824,10 @@ class StorefrontPayment(db.Model):
         db.Text,
         nullable=True
     )
+
+    bank_name = db.Column(db.String(150), nullable=True)
+    account_name = db.Column(db.String(150), nullable=True)
+    account_number = db.Column(db.String(50), nullable=True)
 
     # --------------------------------------------------------
     # TIMESTAMPS
@@ -4735,6 +4766,21 @@ class CompanySetting(db.Model):
         db.ForeignKey("companies.id"),
         nullable=False,
         unique=True
+    )
+    # ============================================================
+    # VAT SETTINGS
+    # ============================================================
+
+    vat_enabled = db.Column(
+        db.Boolean,
+        default=False,
+        nullable=False
+    )
+
+    vat_percentage = db.Column(
+        db.Numeric(5, 2),
+        default=Decimal("0.00"),
+        nullable=False
     )
 
     # ============================================================
