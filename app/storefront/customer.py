@@ -9,6 +9,9 @@ from flask import (
     abort,
     current_app,
 )
+
+from .helpers import money
+from decimal import Decimal
 from app.storefront.admin import send_customer_order_push
 from app.utils.company_settings import format_currency
 from app.notifications.service import notify_success
@@ -90,6 +93,7 @@ def customer_order(token):
     )
 
 
+
 # ============================================================
 # ACCEPT DELIVERY QUOTATION
 # ============================================================
@@ -100,20 +104,127 @@ def customer_order(token):
 )
 def accept_delivery_quote(token):
 
-    order = get_customer_order(token)
+    try:
 
-    # --------------------------------------------------------
-    # PREVENT ACCEPTANCE AFTER ORDER COMPLETION
-    # --------------------------------------------------------
+        # ----------------------------------------------------
+        # LOCK ORDER FOR CONCURRENT ACCEPTANCE PROTECTION
+        # ----------------------------------------------------
 
-    if order.order_status in (
-        "Cancelled",
-        "Delivered",
-        "Returned",
-    ) or order.dispatched_at is not None:
+        order = (
+            OnlineOrder.query
+            .filter_by(
+                customer_access_token=token
+            )
+            .with_for_update()
+            .first()
+        )
+
+        if not order:
+            abort(404)
+
+        # ----------------------------------------------------
+        # PREVENT ACCEPTANCE AFTER ORDER COMPLETION
+        # ----------------------------------------------------
+
+        if (
+            order.order_status in (
+                "Cancelled",
+                "Delivered",
+                "Returned",
+            )
+            or order.dispatched_at is not None
+        ):
+
+            flash(
+                "This order can no longer accept a delivery quotation.",
+                "warning",
+            )
+
+            return redirect(
+                url_for(
+                    "storefront.customer_order",
+                    token=token
+                )
+            )
+
+        # ----------------------------------------------------
+        # REQUIRE A PENDING DELIVERY QUOTATION
+        # ----------------------------------------------------
+
+        if order.delivery_fee_status != "Quoted":
+
+            flash(
+                "There is no pending delivery quotation to accept.",
+                "warning",
+            )
+
+            return redirect(
+                url_for(
+                    "storefront.customer_order",
+                    token=token
+                )
+            )
+
+        # ----------------------------------------------------
+        # VALIDATE DELIVERY FEE
+        # ----------------------------------------------------
+
+        delivery_fee = money(
+            order.delivery_fee or 0
+        )
+
+        if delivery_fee < Decimal("0.00"):
+
+            raise ValueError(
+                "The delivery quotation contains an invalid fee."
+            )
+
+        # ----------------------------------------------------
+        # CAPTURE PREVIOUS STATUS
+        # ----------------------------------------------------
+
+        old_status = order.delivery_fee_status
+
+        # ----------------------------------------------------
+        # ACCEPT DELIVERY FEE
+        # ----------------------------------------------------
+
+        order.delivery_fee_status = "Accepted"
+
+        order.delivery_fee_accepted_at = datetime.now(
+            timezone.utc
+        )
+
+        # Do not modify order.total here.
+        # The quotation route already included the delivery fee.
+
+        # ----------------------------------------------------
+        # RECORD STATUS HISTORY
+        # ----------------------------------------------------
+
+        history = OnlineOrderStatusHistory(
+            order_id=order.id,
+            status_type="Delivery Fee",
+            old_status=old_status,
+            new_status="Accepted",
+            notes=(
+                "Customer accepted the delivery fee quotation. "
+                f"Accepted delivery fee: "
+                f"{delivery_fee} {order.currency}."
+            ),
+            updated_by=None,
+        )
+
+        db.session.add(history)
+
+        db.session.commit()
+
+    except ValueError as exc:
+
+        db.session.rollback()
 
         flash(
-            "This order can no longer accept a delivery quotation.",
+            str(exc),
             "warning",
         )
 
@@ -124,15 +235,18 @@ def accept_delivery_quote(token):
             )
         )
 
-    # --------------------------------------------------------
-    # REQUIRE A PENDING DELIVERY QUOTATION
-    # --------------------------------------------------------
+    except Exception:
 
-    if order.delivery_fee_status != "Quoted":
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to accept delivery quotation for token %s.",
+            token,
+        )
 
         flash(
-            "There is no pending delivery quotation to accept.",
-            "warning",
+            "We could not accept the delivery quotation. Please try again.",
+            "danger",
         )
 
         return redirect(
@@ -141,41 +255,13 @@ def accept_delivery_quote(token):
                 token=token
             )
         )
-
-    # --------------------------------------------------------
-    # ACCEPT DELIVERY FEE
-    # --------------------------------------------------------
-
-    old_status = order.delivery_fee_status
-
-    order.delivery_fee_status = "Accepted"
-
-    order.delivery_fee_accepted_at = datetime.now(
-        timezone.utc
-    )
-
-    # --------------------------------------------------------
-    # RECORD STATUS HISTORY
-    # --------------------------------------------------------
-
-    history = OnlineOrderStatusHistory(
-        order_id=order.id,
-        status_type="Delivery Fee",
-        old_status=old_status,
-        new_status="Accepted",
-        notes="Customer accepted the delivery fee quotation.",
-        updated_by=None,
-    )
-
-    db.session.add(history)
-
-    db.session.commit()
 
     # ========================================================
     # STAFF NOTIFICATION
     # ========================================================
 
     try:
+
         notify_success(
             company_id=order.company_id,
             branch_id=order.branch_id,
@@ -195,6 +281,7 @@ def accept_delivery_quote(token):
         )
 
     except Exception:
+
         current_app.logger.exception(
             "Failed to create delivery acceptance notification "
             "for order %s.",
@@ -205,19 +292,29 @@ def accept_delivery_quote(token):
     # CUSTOMER BROWSER PUSH NOTIFICATION
     # ========================================================
 
-    send_customer_order_push(
-        order=order,
-        title="Delivery Fee Accepted",
-        message=(
-            f"Your delivery fee quotation for order "
-            f"{order.order_number} has been accepted. "
-            f"Your confirmed delivery fee is "
-            f"{format_currency(order.delivery_fee, company=order.company_id)}. "
-            "You can now proceed with the required payment "
-            "if payment is still outstanding."
-        ),
-        category="storefront_delivery",
-    )
+    try:
+
+        send_customer_order_push(
+            order=order,
+            title="Delivery Fee Accepted",
+            message=(
+                f"Your delivery fee quotation for order "
+                f"{order.order_number} has been accepted. "
+                f"Your confirmed delivery fee is "
+                f"{format_currency(delivery_fee, company=order.company_id)}. "
+                "You can now proceed with the required payment "
+                "if payment is still outstanding."
+            ),
+            category="storefront_delivery",
+        )
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Failed to send delivery acceptance push notification "
+            "for order %s.",
+            order.id,
+        )
 
     # --------------------------------------------------------
     # SUCCESS MESSAGE

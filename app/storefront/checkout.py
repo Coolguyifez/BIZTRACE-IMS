@@ -245,6 +245,125 @@ def hash_customer_push_token(token):
     ).hexdigest()
 
 
+# ============================================================
+# STOREFRONT PRODUCT DISCOUNT AND VAT HELPERS
+# ============================================================
+
+def get_storefront_product_pricing(product, original_price, quantity):
+    """
+    Calculate product discount using the original branch selling price.
+
+    The original product/branch selling price is never modified.
+    Discount is recalculated from the database.
+    """
+
+    original_price = money(original_price)
+    quantity = quantity_value(quantity)
+
+    try:
+        percentage = Decimal(
+            str(
+                getattr(
+                    product,
+                    "storefront_discount_percentage",
+                    0
+                ) or 0
+            )
+        )
+    except (TypeError, ValueError, ArithmeticError):
+        percentage = Decimal("0")
+
+    if (
+        not percentage.is_finite()
+        or percentage < 0
+        or percentage > 100
+    ):
+        percentage = Decimal("0")
+
+    discount_per_unit = money(
+        original_price
+        * percentage
+        / Decimal("100")
+    )
+
+    discounted_unit_price = money(
+        original_price - discount_per_unit
+    )
+
+    original_total = money(
+        original_price * quantity
+    )
+
+    discounted_total = money(
+        discounted_unit_price * quantity
+    )
+
+    # Calculate the actual line discount from the final
+    # rounded totals to keep the figures consistent.
+    line_discount = money(
+        original_total - discounted_total
+    )
+
+    return {
+        "discount_percentage": percentage,
+        "original_unit_price": original_price,
+        "discount_per_unit": discount_per_unit,
+        "unit_price": discounted_unit_price,
+        "original_total": original_total,
+        "discount": line_discount,
+        "total": discounted_total,
+    }
+
+
+def get_storefront_vat_details(company_settings, taxable_amount):
+    """
+    Calculate VAT from the discounted goods subtotal.
+
+    VAT is stored separately from the existing tax/charges field.
+    """
+
+    taxable_amount = money(taxable_amount)
+
+    vat_enabled = bool(
+        company_settings
+        and company_settings.vat_enabled
+    )
+
+    try:
+        vat_percentage = Decimal(
+            str(
+                company_settings.vat_percentage
+                if company_settings
+                and company_settings.vat_percentage is not None
+                else "0"
+            )
+        )
+    except (TypeError, ValueError, ArithmeticError):
+        vat_percentage = Decimal("0")
+
+    if (
+        not vat_percentage.is_finite()
+        or vat_percentage < 0
+    ):
+        vat_percentage = Decimal("0")
+
+    if not vat_enabled:
+        vat_percentage = Decimal("0")
+
+    vat_amount = money(
+        taxable_amount
+        * vat_percentage
+        / Decimal("100")
+    )
+
+    return {
+        "vat_enabled": vat_enabled,
+        "vat_percentage": vat_percentage,
+        "vat_amount": vat_amount,
+    }
+
+
+
 
 
 # ============================================================
@@ -365,12 +484,15 @@ def checkout(slug):
             url_for("storefront.view_cart", slug=slug)
         )
 
+
     # ========================================================
     # BUILD CHECKOUT ORDER SUMMARY
     # ========================================================
 
     checkout_items = []
-    subtotal = Decimal("0.00")
+
+    original_subtotal = Decimal("0.00")
+    discount_total = Decimal("0.00")
 
     for key, item in cart.get("items", {}).items():
 
@@ -415,11 +537,17 @@ def checkout(slug):
                 item_id,
             )
 
-            price = money(
+            original_price = money(
                 get_product_branch_price(
                     stock,
                     product,
                 )
+            )
+
+            pricing = get_storefront_product_pricing(
+                product,
+                original_price,
+                quantity,
             )
 
             available = get_product_available_quantity(
@@ -448,6 +576,10 @@ def checkout(slug):
                 or ""
             )
 
+            line_discount = pricing["discount"]
+
+            line_total = pricing["total"]
+
         # ----------------------------------------------------
         # SERVICE
         # ----------------------------------------------------
@@ -459,11 +591,29 @@ def checkout(slug):
                 item_id,
             )
 
-            price = money(service.price)
+            original_price = money(service.price)
+
+            original_total = money(
+                original_price * quantity
+            )
+
+            pricing = {
+                "discount_percentage": Decimal("0"),
+                "original_unit_price": original_price,
+                "discount_per_unit": Decimal("0.00"),
+                "unit_price": original_price,
+                "original_total": original_total,
+                "discount": Decimal("0.00"),
+                "total": original_total,
+            }
 
             item_name = service.name
 
             item_code = service.service_code or ""
+
+            line_discount = Decimal("0.00")
+
+            line_total = original_total
 
         else:
             flash(
@@ -475,11 +625,8 @@ def checkout(slug):
                 url_for("storefront.view_cart", slug=slug)
             )
 
-        line_total = money(
-            price * quantity
-        )
-
-        subtotal += line_total
+        original_subtotal += pricing["original_total"]
+        discount_total += line_discount
 
         checkout_items.append({
             "key": key,
@@ -488,13 +635,25 @@ def checkout(slug):
             "name": item_name,
             "code": item_code,
             "quantity": quantity,
-            "unit_price": price,
+
+            "original_unit_price": pricing["original_unit_price"],
+            "discount_percentage": pricing["discount_percentage"],
+            "discount_per_unit": pricing["discount_per_unit"],
+            "discount": line_discount,
+
+            "unit_price": pricing["unit_price"],
+            "original_total": pricing["original_total"],
             "total": line_total,
         })
 
-    subtotal = money(subtotal)
+    original_subtotal = money(original_subtotal)
+    discount_total = money(discount_total)
 
-    if not checkout_items or subtotal <= 0:
+    discounted_subtotal = money(
+        original_subtotal - discount_total
+    )
+
+    if not checkout_items or discounted_subtotal <= 0:
         flash(
             "Your cart does not contain valid items.",
             "warning",
@@ -503,6 +662,26 @@ def checkout(slug):
         return redirect(
             url_for("storefront.view_cart", slug=slug)
         )
+
+    # ========================================================
+    # COMPANY VAT SETTINGS
+    # ========================================================
+
+    company_settings = CompanySetting.query.filter_by(
+        company_id=storefront.company_id
+    ).first()
+
+    vat_details = get_storefront_vat_details(
+        company_settings,
+        discounted_subtotal,
+    )
+
+    vat_amount = vat_details["vat_amount"]
+
+    checkout_total = money(
+        discounted_subtotal + vat_amount
+    )
+
 
     # ========================================================
     # PAYMENT CONFIGURATION
@@ -520,6 +699,7 @@ def checkout(slug):
 
     logo_url = get_storefront_logo_url(storefront)
 
+
     return render_template(
         "storefront/checkout.html",
         storefront=storefront,
@@ -527,10 +707,22 @@ def checkout(slug):
         branch=branch,
         cart=cart,
         checkout_items=checkout_items,
-        subtotal=subtotal,
+
+        subtotal=original_subtotal,
+        original_subtotal=original_subtotal,
+        discount_total=discount_total,
+        discounted_subtotal=discounted_subtotal,
+
+        vat_enabled=vat_details["vat_enabled"],
+        vat_percentage=vat_details["vat_percentage"],
+        vat_amount=vat_amount,
+
+        checkout_total=checkout_total,
+
         payment_config=payment_config,
         payment_options=payment_options,
     )
+
 
 # ============================================================
 # CREATE ORDER AND RESERVE STOCK
@@ -547,7 +739,6 @@ def create_checkout_order(slug):
     if not storefront:
         return "Storefront not found.", 404
 
-
     # ========================================================
     # VERIFY CUSTOMER PUSH NOTIFICATION SUBSCRIPTION
     # ========================================================
@@ -561,12 +752,8 @@ def create_checkout_order(slug):
             "Please enable browser notifications before submitting your order.",
             "warning",
         )
-
         return redirect(
-            url_for(
-                "storefront.view_cart",
-                slug=slug,
-            )
+            url_for("storefront.view_cart", slug=slug)
         )
 
     customer_push_token_hash = hash_customer_push_token(
@@ -589,25 +776,20 @@ def create_checkout_order(slug):
             "Your browser notification subscription could not be verified. Please enable notifications again.",
             "warning",
         )
-
         return redirect(
-            url_for(
-                "storefront.view_cart",
-                slug=slug,
-            )
+            url_for("storefront.view_cart", slug=slug)
         )
 
+    # ========================================================
+    # BRANCH
+    # ========================================================
 
     branch_id = session.get(
         f"storefront_branch_{storefront.id}"
     )
 
     if not branch_id:
-        flash(
-            "Please select a branch first.",
-            "warning",
-        )
-
+        flash("Please select a branch first.", "warning")
         return redirect(
             url_for("storefront.home", slug=slug)
         )
@@ -622,10 +804,13 @@ def create_checkout_order(slug):
             "The selected branch is unavailable.",
             "warning",
         )
-
         return redirect(
             url_for("storefront.home", slug=slug)
         )
+
+    # ========================================================
+    # CART
+    # ========================================================
 
     cart = get_cart(storefront)
 
@@ -637,7 +822,6 @@ def create_checkout_order(slug):
             "Your shopping cart is empty.",
             "warning",
         )
-
         return redirect(
             url_for("storefront.view_cart", slug=slug)
         )
@@ -683,7 +867,6 @@ def create_checkout_order(slug):
             "Name, phone number and delivery address are required.",
             "warning",
         )
-
         return redirect(
             url_for("storefront.checkout", slug=slug)
         )
@@ -713,13 +896,9 @@ def create_checkout_order(slug):
             "Please select a valid payment preference.",
             "warning",
         )
-
         return redirect(
             url_for("storefront.checkout", slug=slug)
         )
-
-    # Reload payment settings on POST.
-    # Never trust the methods displayed by the browser.
 
     payment_config, payment_options = (
         get_storefront_payment_options(
@@ -735,10 +914,8 @@ def create_checkout_order(slug):
 
     else:
 
-        selected_payment_method = (
-            get_selected_payment_method(
-                payment_method_input
-            )
+        selected_payment_method = get_selected_payment_method(
+            payment_method_input
         )
 
         if not selected_payment_method:
@@ -746,7 +923,6 @@ def create_checkout_order(slug):
                 "Please select a valid payment method.",
                 "warning",
             )
-
             return redirect(
                 url_for("storefront.checkout", slug=slug)
             )
@@ -771,7 +947,6 @@ def create_checkout_order(slug):
                 "Please select another method.",
                 "warning",
             )
-
             return redirect(
                 url_for("storefront.checkout", slug=slug)
             )
@@ -782,7 +957,14 @@ def create_checkout_order(slug):
 
     try:
 
-        with db.session.begin_nested():
+        # IMPORTANT:
+        # Do not use begin_nested() here.
+        # SQLite was failing while releasing the savepoint.
+        #
+        # no_autoflush prevents unnecessary automatic flushes.
+        # Explicit flushes below are still allowed.
+
+        with db.session.no_autoflush:
 
             # ------------------------------------------------
             # COMPANY CURRENCY
@@ -794,7 +976,8 @@ def create_checkout_order(slug):
 
             currency = (
                 company_settings.currency_code
-                if company_settings and company_settings.currency_code
+                if company_settings
+                and company_settings.currency_code
                 else "NGN"
             )
 
@@ -826,15 +1009,15 @@ def create_checkout_order(slug):
             )
 
             # ------------------------------------------------
-            # VALIDATE CART ITEMS
+            # VALIDATE CART ITEMS AND CALCULATE FINANCIALS
             # ------------------------------------------------
 
-            subtotal = Decimal("0.00")
+            original_subtotal = Decimal("0.00")
+            discount_total = Decimal("0.00")
 
             order_lines = []
 
             reservation_totals = {}
-
             reservation_stocks = {}
 
             for key, item in cart.get("items", {}).items():
@@ -885,18 +1068,21 @@ def create_checkout_order(slug):
                             f"{product.name} is unavailable at this branch."
                         )
 
-                    price = money(
+                    original_price = money(
                         get_product_branch_price(
                             stock,
                             product,
                         )
                     )
 
-                    line_total = money(
-                        price * quantity
+                    pricing = get_storefront_product_pricing(
+                        product,
+                        original_price,
+                        quantity,
                     )
 
-                    subtotal += line_total
+                    original_subtotal += pricing["original_total"]
+                    discount_total += pricing["discount"]
 
                     order_lines.append({
                         "item_type": "product",
@@ -909,8 +1095,9 @@ def create_checkout_order(slug):
                             or ""
                         ),
                         "quantity": quantity,
-                        "unit_price": price,
-                        "total": line_total,
+                        "unit_price": pricing["original_unit_price"],
+                        "discount": pricing["discount"],
+                        "total": pricing["total"],
                     })
 
                     reservation_totals[product.id] = (
@@ -940,18 +1127,17 @@ def create_checkout_order(slug):
                         price * quantity
                     )
 
-                    subtotal += line_total
+                    original_subtotal += line_total
 
                     order_lines.append({
                         "item_type": "service",
                         "product_id": None,
                         "service_id": service.id,
                         "item_name": service.name,
-                        "item_code": (
-                            service.service_code or ""
-                        ),
+                        "item_code": service.service_code or "",
                         "quantity": quantity,
                         "unit_price": price,
+                        "discount": Decimal("0.00"),
                         "total": line_total,
                     })
 
@@ -965,7 +1151,12 @@ def create_checkout_order(slug):
                     "Your cart contains no valid items."
                 )
 
-            subtotal = money(subtotal)
+            original_subtotal = money(original_subtotal)
+            discount_total = money(discount_total)
+
+            discounted_subtotal = money(
+                original_subtotal - discount_total
+            )
 
             # ------------------------------------------------
             # CHECK AGGREGATED PRODUCT AVAILABILITY
@@ -995,19 +1186,26 @@ def create_checkout_order(slug):
                     )
 
             # ------------------------------------------------
-            # INITIAL ORDER FINANCIALS
+            # VAT CALCULATION
             # ------------------------------------------------
 
-            discount = Decimal("0.00")
+            vat_details = get_storefront_vat_details(
+                company_settings,
+                discounted_subtotal,
+            )
 
+            vat_amount = vat_details["vat_amount"]
+
+            # Keep legacy tax field for compatibility.
             tax = Decimal("0.00")
 
-            # Delivery fee will be quoted by the company.
-
+            # Delivery fee will be quoted later.
             delivery_fee = Decimal("0.00")
 
             total = money(
-                subtotal - discount + tax + delivery_fee
+                discounted_subtotal
+                + vat_amount
+                + delivery_fee
             )
 
             if total <= 0:
@@ -1040,9 +1238,10 @@ def create_checkout_order(slug):
                 delivery_country=country or None,
                 delivery_instructions=delivery_notes or None,
 
-                subtotal=subtotal,
-                discount=discount,
+                subtotal=original_subtotal,
+                discount=discount_total,
                 tax=tax,
+                vat_amount=vat_amount,
                 delivery_fee=delivery_fee,
                 total=total,
                 currency=currency,
@@ -1068,8 +1267,8 @@ def create_checkout_order(slug):
 
             db.session.add(order)
 
+            # Flush the order to obtain its database ID.
             db.session.flush()
-
 
             # ------------------------------------------------
             # LINK CUSTOMER PUSH SUBSCRIPTION TO ORDER
@@ -1086,7 +1285,6 @@ def create_checkout_order(slug):
                 customer_order_subscription
             )
 
-
             # ------------------------------------------------
             # CREATE ORDER ITEM SNAPSHOTS
             # ------------------------------------------------
@@ -1102,6 +1300,7 @@ def create_checkout_order(slug):
                     item_code=line["item_code"],
                     quantity=line["quantity"],
                     unit_price=line["unit_price"],
+                    discount=line["discount"],
                     total=line["total"],
                 )
 
@@ -1179,8 +1378,11 @@ def create_checkout_order(slug):
                 )
             )
 
+            # Explicitly flush all pending order records.
+            db.session.flush()
+
         # ====================================================
-        # COMMIT ORDER
+        # COMMIT ORDER ONCE
         # ====================================================
 
         db.session.commit()
@@ -1190,6 +1392,7 @@ def create_checkout_order(slug):
         # ====================================================
 
         try:
+
             notify_success(
                 company_id=storefront.company_id,
                 branch_id=branch.id,
@@ -1209,13 +1412,16 @@ def create_checkout_order(slug):
             )
 
         except Exception:
+
             current_app.logger.exception(
                 "Failed to create storefront new order notification "
                 "for order %s.",
                 order.id,
             )
 
-        # Remember the submitted order in this browser session.
+        # ====================================================
+        # REMEMBER ORDER IN CUSTOMER SESSION
+        # ====================================================
 
         orders_session_key = (
             f"storefront_customer_orders_{storefront.id}"
@@ -1234,7 +1440,9 @@ def create_checkout_order(slug):
 
         session[orders_session_key] = customer_order_ids
 
-        # Clear the submitted cart.
+        # ====================================================
+        # CLEAR SUBMITTED CART
+        # ====================================================
 
         session.pop(
             get_cart_key(storefront),

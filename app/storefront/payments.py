@@ -52,6 +52,8 @@ from app.storefront.admin import (
     create_normal_payment_record,
 )
 
+from .helpers import money, to_decimal
+
 from app.utils.document_numbers import generate_company_invoice_number
 
 
@@ -698,19 +700,44 @@ def get_order_outstanding_balance(order):
     return get_outstanding_balance(order)
 
 
-def get_outstanding_delivery_fee(order):
-    delivery_fee = money_value(order.delivery_fee or 0)
+def get_order_outstanding_balance(order):
+    """
+    Return outstanding goods balance only.
+    """
 
-    delivery_paid = get_successful_payment_total(
-        order,
-        PAYMENT_PURPOSE_DELIVERY_FEE,
+    total = money(order.total or 0)
+    delivery_fee = money(order.delivery_fee or 0)
+    paid = money(order.amount_paid or 0)
+
+    goods_total = max(
+        total - delivery_fee,
+        Decimal("0.00"),
+    )
+
+    return max(
+        goods_total - paid,
+        Decimal("0.00"),
+    )
+
+
+def get_outstanding_delivery_fee(order):
+    """
+    Return outstanding delivery-fee balance.
+    """
+
+    delivery_fee = money(order.delivery_fee or 0)
+
+    delivery_paid = money(
+        get_successful_payment_total(
+            order,
+            PAYMENT_PURPOSE_DELIVERY_FEE,
+        ) or 0
     )
 
     return max(
         delivery_fee - delivery_paid,
         Decimal("0.00"),
     )
-
 
 def get_combined_pay_now_amount(order):
     return money_value(

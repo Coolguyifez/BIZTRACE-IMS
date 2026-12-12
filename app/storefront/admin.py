@@ -4,7 +4,7 @@ from app.utils.company_settings import (
 )
 from app.notifications.service import notify_success
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 import uuid
 import json
@@ -460,10 +460,7 @@ def add_order_history(
 
 def get_order_outstanding_balance(order):
     """
-    Return the outstanding GOODS balance only.
-
-    Delivery fees are tracked separately and must not
-    increase the normal BizTrace Sale balance.
+    Return outstanding goods balance only.
     """
 
     total = money(order.total or 0)
@@ -472,28 +469,27 @@ def get_order_outstanding_balance(order):
 
     goods_total = max(
         total - delivery_fee,
-        Decimal("0.00")
+        Decimal("0.00"),
     )
 
     return max(
         goods_total - paid,
-        Decimal("0.00")
+        Decimal("0.00"),
     )
 
 def update_order_payment_totals(order):
     """
-    Recalculate the goods amount paid using successful
-    order_balance StorefrontPayment records only.
+    Recalculate successful goods payments only.
 
-    Delivery-fee payments are excluded from the Sale balance.
-    Pending and rejected submissions are not counted.
+    OnlineOrder.amount_paid remains a goods-payment figure.
+    Delivery-fee payments are tracked separately.
     """
 
     successful_payments = (
         db.session.query(
             func.coalesce(
                 func.sum(StorefrontPayment.amount),
-                0
+                0,
             )
         )
         .filter(
@@ -510,14 +506,16 @@ def update_order_payment_totals(order):
 
     goods_total = max(
         order_total - delivery_fee,
-        Decimal("0.00")
+        Decimal("0.00"),
     )
 
     paid = money(successful_payments or 0)
 
+    paid = min(paid, goods_total)
+
     balance = max(
         goods_total - paid,
-        Decimal("0.00")
+        Decimal("0.00"),
     )
 
     if paid >= goods_total:
@@ -540,38 +538,179 @@ def update_order_payment_totals(order):
 
 
 
-
 def get_or_create_storefront_sale(order, company):
     """
     Create or retrieve the normal BizTrace Sale for a storefront order.
 
-    Partial payments are supported.
+    Financial treatment:
+    - Sale.tax stores the delivery fee (displayed as Charges).
+    - Sale.vat_amount stores VAT separately.
+    - Sale.total includes goods, delivery fee and VAT.
+    - Sale.paid_amount includes successful goods and delivery payments.
+    - Sale.balance is the remaining balance on the complete Sale.
+
+    OnlineOrder.amount_paid continues to track goods payments only.
 
     This function does not:
     - Deduct inventory.
     - Consume stock reservations.
     - Require full payment.
     - Change dispatch or delivery status.
+    - Commit the database transaction.
     """
 
     now = datetime.now(timezone.utc)
 
     # --------------------------------------------------------
-    # CALCULATE GOODS FINANCIALS
+    # VALIDATE ORDER
+    # --------------------------------------------------------
+
+    if not order:
+        raise ValueError("A valid storefront order is required.")
+
+    if not company or order.company_id != company.id:
+        raise ValueError(
+            "The storefront order does not belong to this company."
+        )
+
+    if not order.branch_id:
+        raise ValueError(
+            "The storefront order must have an assigned branch."
+        )
+
+    # --------------------------------------------------------
+    # CALCULATE SALE FINANCIALS
     # --------------------------------------------------------
 
     subtotal = money(order.subtotal or 0)
     discount = money(order.discount or 0)
-    tax = money(order.tax or 0)
     delivery_fee = money(order.delivery_fee or 0)
+    vat_amount = money(order.vat_amount or 0)
 
-    goods_total = max(
-        money(order.total or 0) - delivery_fee,
-        Decimal("0.00"),
+    if subtotal < Decimal("0.00"):
+        raise ValueError("The order subtotal cannot be negative.")
+
+    if discount < Decimal("0.00"):
+        raise ValueError("The order discount cannot be negative.")
+
+    if discount > subtotal:
+        raise ValueError(
+            "The order discount cannot exceed the subtotal."
+        )
+
+    if delivery_fee < Decimal("0.00"):
+        raise ValueError("The delivery fee cannot be negative.")
+
+    if vat_amount < Decimal("0.00"):
+        raise ValueError("The VAT amount cannot be negative.")
+
+    # The order total must already contain:
+    # discounted subtotal + VAT + delivery fee.
+    # Do not add delivery fee or VAT again.
+
+    sale_total = money(order.total or 0)
+
+    if sale_total < Decimal("0.00"):
+        raise ValueError(
+            "The storefront order total cannot be negative."
+        )
+
+    expected_sale_total = money(
+        max(
+            subtotal - discount,
+            Decimal("0.00")
+        )
+        + vat_amount
+        + delivery_fee
     )
 
-    paid_amount = money(order.amount_paid or 0)
-    balance = get_order_outstanding_balance(order)
+    if sale_total != expected_sale_total:
+        raise ValueError(
+            "The storefront order total is inconsistent. "
+            "Expected the discounted subtotal plus VAT and "
+            "delivery fee. Please correct the order financials "
+            "before creating the Sale."
+        )
+
+    # --------------------------------------------------------
+    # CALCULATE SUCCESSFUL GOODS PAYMENTS
+    # --------------------------------------------------------
+
+    goods_paid_result = (
+        db.session.query(
+            func.coalesce(
+                func.sum(StorefrontPayment.amount),
+                0,
+            )
+        )
+        .filter(
+            StorefrontPayment.company_id == order.company_id,
+            StorefrontPayment.order_id == order.id,
+            StorefrontPayment.payment_purpose == "order_balance",
+            StorefrontPayment.status == "Success",
+        )
+        .scalar()
+    )
+
+    goods_paid = money(goods_paid_result or 0)
+
+    # --------------------------------------------------------
+    # CALCULATE SUCCESSFUL DELIVERY-FEE PAYMENTS
+    # --------------------------------------------------------
+
+    delivery_paid_result = (
+        db.session.query(
+            func.coalesce(
+                func.sum(StorefrontPayment.amount),
+                0,
+            )
+        )
+        .filter(
+            StorefrontPayment.company_id == order.company_id,
+            StorefrontPayment.order_id == order.id,
+            StorefrontPayment.payment_purpose == "delivery_fee",
+            StorefrontPayment.status == "Success",
+        )
+        .scalar()
+    )
+
+    delivery_paid = money(delivery_paid_result or 0)
+
+    # --------------------------------------------------------
+    # CALCULATE TOTAL SALE PAYMENTS
+    # --------------------------------------------------------
+
+    paid_amount = money(
+        goods_paid + delivery_paid
+    )
+
+    if goods_paid < Decimal("0.00"):
+        raise ValueError(
+            "Successful goods payments cannot be negative."
+        )
+
+    if delivery_paid < Decimal("0.00"):
+        raise ValueError(
+            "Successful delivery payments cannot be negative."
+        )
+
+    if paid_amount > sale_total:
+        raise ValueError(
+            "Successful storefront payments exceed the Sale total. "
+            "Please reconcile the payment records before "
+            "synchronizing the Sale."
+        )
+
+    balance = money(
+        sale_total - paid_amount
+    )
+
+    if paid_amount >= sale_total:
+        sale_payment_status = "Paid"
+    elif paid_amount > Decimal("0.00"):
+        sale_payment_status = "Partially Paid"
+    else:
+        sale_payment_status = "Unpaid"
 
     # --------------------------------------------------------
     # LOAD ORDER ITEMS
@@ -579,8 +718,12 @@ def get_or_create_storefront_sale(order, company):
 
     order_items = (
         OnlineOrderItem.query
-        .filter_by(order_id=order.id)
-        .order_by(OnlineOrderItem.id.asc())
+        .filter_by(
+            order_id=order.id,
+        )
+        .order_by(
+            OnlineOrderItem.id.asc()
+        )
         .all()
     )
 
@@ -603,6 +746,7 @@ def get_or_create_storefront_sale(order, company):
     branch_stock_costs = {}
 
     if product_ids:
+
         branch_stocks = (
             BranchStock.query
             .filter(
@@ -652,11 +796,14 @@ def get_or_create_storefront_sale(order, company):
 
     else:
 
-        sale_notes = f"Storefront order: {order.order_number}"
+        sale_notes = (
+            f"Storefront order: {order.order_number}"
+        )
 
         if delivery_fee > Decimal("0.00"):
             sale_notes += (
-                f"\nDelivery fee: {delivery_fee:,.2f} "
+                f"\nDelivery fee recorded under Charges: "
+                f"{delivery_fee:,.2f} "
                 f"{order.currency or 'NGN'}"
             )
 
@@ -678,14 +825,21 @@ def get_or_create_storefront_sale(order, company):
 
             subtotal=subtotal,
             discount=discount,
-            tax=tax,
-            total=goods_total,
+
+            # Delivery fee is the Sale Charges amount.
+            tax=delivery_fee,
+
+            # VAT remains separate.
+            vat_amount=vat_amount,
+
+            # Already includes delivery fee and VAT.
+            total=sale_total,
 
             paid_amount=paid_amount,
             balance=balance,
 
             status="Completed",
-            payment_status=order.payment_status,
+            payment_status=sale_payment_status,
 
             notes=sale_notes,
             created_by=current_user.id,
@@ -702,8 +856,12 @@ def get_or_create_storefront_sale(order, company):
 
     existing_sale_items = (
         SaleItem.query
-        .filter_by(sale_id=sale.id)
-        .order_by(SaleItem.id.asc())
+        .filter_by(
+            sale_id=sale.id,
+        )
+        .order_by(
+            SaleItem.id.asc()
+        )
         .with_for_update()
         .all()
     )
@@ -719,7 +877,9 @@ def get_or_create_storefront_sale(order, company):
 
         if item.item_type == "product" and item.product_id:
 
-            unit_cost = branch_stock_costs.get(item.product_id)
+            unit_cost = branch_stock_costs.get(
+                item.product_id
+            )
 
             if unit_cost is None:
                 current_app.logger.warning(
@@ -730,8 +890,13 @@ def get_or_create_storefront_sale(order, company):
                     order.branch_id,
                 )
 
+        item_discount = money(item.discount or 0)
+        item_unit_price = money(item.unit_price or 0)
+        item_total = money(item.total or 0)
+        item_quantity = item.quantity
+
         # ----------------------------------------------------
-        # FIND AN EXISTING MATCHING SALE ITEM
+        # FIND EXISTING MATCHING SALE ITEM
         # ----------------------------------------------------
 
         matching_sale_item = next(
@@ -744,9 +909,9 @@ def get_or_create_storefront_sale(order, company):
                     and sale_item.service_id == item.service_id
                     and sale_item.item_name == item.item_name
                     and sale_item.item_code == item.item_code
-                    and sale_item.quantity == item.quantity
-                    and sale_item.unit_price == item.unit_price
-                    and sale_item.total == item.total
+                    and sale_item.quantity == item_quantity
+                    and money(sale_item.unit_price or 0)
+                    == item_unit_price
                 )
             ),
             None,
@@ -754,10 +919,19 @@ def get_or_create_storefront_sale(order, company):
 
         if matching_sale_item:
 
-            unmatched_sale_items.remove(matching_sale_item)
+            unmatched_sale_items.remove(
+                matching_sale_item
+            )
 
-            # Repair or refresh the existing purchase cost.
+            # Refresh the existing SaleItem snapshot.
+            matching_sale_item.unit_price = item_unit_price
             matching_sale_item.unit_cost = unit_cost
+            matching_sale_item.discount = item_discount
+
+            # Storefront item tax is not the delivery charge.
+            matching_sale_item.tax = Decimal("0.00")
+
+            matching_sale_item.total = item_total
 
         else:
 
@@ -772,14 +946,14 @@ def get_or_create_storefront_sale(order, company):
                 item_name=item.item_name,
                 item_code=item.item_code,
 
-                quantity=item.quantity,
-                unit_price=item.unit_price,
+                quantity=item_quantity,
+                unit_price=item_unit_price,
                 unit_cost=unit_cost,
 
-                discount=Decimal("0.00"),
+                discount=item_discount,
                 tax=Decimal("0.00"),
 
-                total=item.total,
+                total=item_total,
             )
 
             db.session.add(sale_item)
@@ -790,16 +964,24 @@ def get_or_create_storefront_sale(order, company):
 
     sale.subtotal = subtotal
     sale.discount = discount
-    sale.tax = tax
-    sale.total = goods_total
 
+    # Delivery fee is recorded once as Charges.
+    sale.tax = delivery_fee
+
+    # VAT remains separate.
+    sale.vat_amount = vat_amount
+
+    # Do not add delivery fee or VAT again.
+    sale.total = sale_total
+
+    # Both successful payment purposes contribute to the Sale.
     sale.paid_amount = paid_amount
     sale.balance = balance
 
-    sale.payment_status = order.payment_status
+    sale.payment_status = sale_payment_status
 
     # --------------------------------------------------------
-    # SYNCHRONIZE ALL SUCCESSFUL GOODS PAYMENTS
+    # SYNCHRONIZE SUCCESSFUL STOREFRONT PAYMENTS
     # --------------------------------------------------------
 
     sync_storefront_sale_payments(
@@ -810,26 +992,56 @@ def get_or_create_storefront_sale(order, company):
     return sale
 
 
+
 def sync_storefront_sale_payments(order, sale):
+    """
+    Synchronize every successful goods and delivery-fee
+    payment belonging to a storefront order.
+
+    Existing Payment records are updated instead of duplicated.
+
+    This function does not commit the transaction.
+    """
+
+    if not order or not sale:
+        raise ValueError(
+            "An order and Sale are required for payment synchronization."
+        )
 
     successful_payments = (
         StorefrontPayment.query
-        .filter_by(
-            company_id=order.company_id,
-            order_id=order.id,
-            payment_purpose="order_balance",
-            status="Success",
+        .filter(
+            StorefrontPayment.company_id == order.company_id,
+            StorefrontPayment.order_id == order.id,
+            StorefrontPayment.payment_purpose.in_([
+                "order_balance",
+                "delivery_fee",
+            ]),
+            StorefrontPayment.status == "Success",
         )
-        .order_by(StorefrontPayment.id.asc())
+        .order_by(
+            StorefrontPayment.id.asc()
+        )
         .all()
     )
 
+    synchronized_payments = []
+
     for storefront_payment in successful_payments:
-        create_normal_payment_record(
-            storefront_payment,
-            order,
-            sale,
+
+        normal_payment = create_normal_payment_record(
+            storefront_payment=storefront_payment,
+            order=order,
+            sale=sale,
         )
+
+        if normal_payment:
+            synchronized_payments.append(
+                normal_payment
+            )
+
+    return synchronized_payments
+
 
 def create_normal_payment_record(
     storefront_payment,
@@ -837,10 +1049,15 @@ def create_normal_payment_record(
     sale,
 ):
     """
-    Synchronize a successful goods payment with the normal
+    Synchronize successful storefront payments into the normal
     BizTrace Payment table.
 
-    Delivery-fee payments must never become normal Sale payments.
+    Both goods payments and delivery-fee payments are linked
+    to the same Sale.
+
+    Supported purposes:
+        - order_balance
+        - delivery_fee
 
     This function does not commit the transaction.
     """
@@ -886,10 +1103,14 @@ def create_normal_payment_record(
     # PAYMENT PURPOSE
     # --------------------------------------------------------
 
-    if storefront_payment.payment_purpose == "delivery_fee":
-        return None
+    payment_purpose = (
+        storefront_payment.payment_purpose or ""
+    ).strip().lower()
 
-    if storefront_payment.payment_purpose != "order_balance":
+    if payment_purpose not in (
+        "order_balance",
+        "delivery_fee",
+    ):
         raise ValueError(
             "Unsupported storefront payment purpose."
         )
@@ -919,6 +1140,38 @@ def create_normal_payment_record(
         raise ValueError(
             "The storefront payment reference is missing."
         )
+
+    # --------------------------------------------------------
+    # PAYMENT DETAILS
+    # --------------------------------------------------------
+
+    payment_method = (
+        storefront_payment.payment_method or "Other"
+    )
+
+    bank_name = (
+        storefront_payment.bank_name or None
+    )
+
+    account_name = (
+        storefront_payment.account_name or None
+    )
+
+    account_number = (
+        storefront_payment.account_number or None
+    )
+
+    payment_notes = (
+        f"Storefront order {order.order_number}. "
+        f"Payment purpose: {payment_purpose.replace('_', ' ')}. "
+        f"Customer reference: "
+        f"{storefront_payment.customer_reference or 'N/A'}"
+    )
+
+    payment_date = (
+        storefront_payment.paid_at
+        or utc_now()
+    )
 
     # --------------------------------------------------------
     # FIND EXISTING NORMAL PAYMENT
@@ -953,29 +1206,43 @@ def create_normal_payment_record(
                 "to a Purchase."
             )
 
+        # ----------------------------------------------------
+        # UPDATE EXISTING PAYMENT
+        # ----------------------------------------------------
+
         existing_payment.sale_id = sale.id
         existing_payment.amount = amount
+        existing_payment.method = payment_method
 
-        existing_payment.method = (
-            storefront_payment.payment_method or "Other"
+        # Preserve existing bank details when the source
+        # storefront payment does not contain them.
+        existing_payment.bank_name = (
+            bank_name
+            or existing_payment.bank_name
+        )
+
+        existing_payment.account_name = (
+            account_name
+            or existing_payment.account_name
+        )
+
+        existing_payment.account_number = (
+            account_number
+            or existing_payment.account_number
         )
 
         existing_payment.payment_date = (
-            storefront_payment.paid_at
+            payment_date
             or existing_payment.payment_date
             or utc_now()
         )
 
-        existing_payment.notes = (
-            f"Storefront order {order.order_number}. "
-            f"Customer reference: "
-            f"{storefront_payment.customer_reference or 'N/A'}"
-        )
+        existing_payment.notes = payment_notes
 
         return existing_payment
 
     # --------------------------------------------------------
-    # CREATE NORMAL BIZTRACE PAYMENT
+    # GET CREATOR
     # --------------------------------------------------------
 
     try:
@@ -984,8 +1251,13 @@ def create_normal_payment_record(
             if current_user.is_authenticated
             else None
         )
+
     except (AttributeError, RuntimeError):
         creator_id = None
+
+    # --------------------------------------------------------
+    # CREATE NORMAL BIZTRACE PAYMENT
+    # --------------------------------------------------------
 
     payment = Payment(
         company_id=order.company_id,
@@ -994,26 +1266,17 @@ def create_normal_payment_record(
 
         amount=amount,
 
-        method=(
-            storefront_payment.payment_method or "Other"
-        ),
+        method=payment_method,
 
-        bank_name=None,
-        account_name=None,
-        account_number=None,
+        bank_name=bank_name,
+        account_name=account_name,
+        account_number=account_number,
 
         reference=reference,
 
-        payment_date=(
-            storefront_payment.paid_at
-            or utc_now()
-        ),
+        payment_date=payment_date,
 
-        notes=(
-            f"Storefront order {order.order_number}. "
-            f"Customer reference: "
-            f"{storefront_payment.customer_reference or 'N/A'}"
-        ),
+        notes=payment_notes,
 
         created_by=creator_id,
     )
@@ -1021,7 +1284,6 @@ def create_normal_payment_record(
     db.session.add(payment)
 
     return payment
-
 
 def get_manual_payment_pair(order, storefront_payment):
     """
@@ -2728,6 +2990,7 @@ def deliver_order(order_id):
     )
 
 
+
 # ============================================================
 # DELIVERY FEE QUOTATION
 # ============================================================
@@ -2747,6 +3010,10 @@ def quote_delivery(order_id):
 
     require_order_branch_access(company, order)
 
+    # --------------------------------------------------------
+    # VALIDATE ORDER STATUS
+    # --------------------------------------------------------
+
     if order.order_status in (
         "Cancelled",
         "Delivered",
@@ -2764,12 +3031,20 @@ def quote_delivery(order_id):
             )
         )
 
-    delivery_fee = money(
-        request.form.get("delivery_fee", "0")
-    )
+    # --------------------------------------------------------
+    # VALIDATE DELIVERY FEE
+    # --------------------------------------------------------
 
-    if delivery_fee < Decimal("0.00"):
-        flash("Delivery fee cannot be negative.", "danger")
+    try:
+        delivery_fee = money(
+            request.form.get("delivery_fee", "0")
+        )
+
+    except (TypeError, ValueError, ArithmeticError):
+        flash(
+            "Please enter a valid delivery fee.",
+            "danger"
+        )
 
         return redirect(
             url_for(
@@ -2778,20 +3053,100 @@ def quote_delivery(order_id):
             )
         )
 
+    if delivery_fee < Decimal("0.00"):
+        flash(
+            "Delivery fee cannot be negative.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "storefront_admin.order_detail",
+                order_id=order.id
+            )
+        )
+
+    # --------------------------------------------------------
+    # CAPTURE PREVIOUS VALUES
+    # --------------------------------------------------------
+
     old_status = order.delivery_fee_status
 
-    old_total = money(order.total)
-    old_fee = money(order.delivery_fee)
+    old_fee = money(
+        order.delivery_fee or 0
+    )
+
+    # --------------------------------------------------------
+    # RECALCULATE ORDER TOTAL
+    # --------------------------------------------------------
+
+    subtotal = money(
+        order.subtotal or 0
+    )
+
+    discount = money(
+        order.discount or 0
+    )
+
+    vat_amount = money(
+        order.vat_amount or 0
+    )
+
+    discounted_subtotal = money(
+        max(
+            subtotal - discount,
+            Decimal("0.00")
+        )
+    )
+
+    # Delivery fee is the only additional delivery charge.
+    # Do not include order.tax separately.
+    new_total = money(
+        discounted_subtotal
+        + vat_amount
+        + delivery_fee
+    )
+
+    if new_total <= Decimal("0.00"):
+        flash(
+            "The calculated order total is invalid.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "storefront_admin.order_detail",
+                order_id=order.id
+            )
+        )
+
+    # --------------------------------------------------------
+    # UPDATE ORDER FINANCIALS
+    # --------------------------------------------------------
 
     order.delivery_fee = delivery_fee
 
-    order.total = (
-        old_total - old_fee + delivery_fee
-    )
+    # Retain the field for backward compatibility.
+    # It must not create another storefront charge.
+    order.tax = Decimal("0.00")
+
+    order.total = new_total
+
+    # --------------------------------------------------------
+    # UPDATE DELIVERY QUOTATION STATUS
+    # --------------------------------------------------------
 
     order.delivery_fee_status = "Quoted"
-    order.delivery_fee_quoted_at = datetime.now(timezone.utc)
+
+    order.delivery_fee_quoted_at = datetime.now(
+        timezone.utc
+    )
+
     order.delivery_fee_accepted_at = None
+
+    # --------------------------------------------------------
+    # RECORD ORDER HISTORY
+    # --------------------------------------------------------
 
     add_order_history(
         order=order,
@@ -2801,28 +3156,65 @@ def quote_delivery(order_id):
         notes=(
             f"Delivery fee quoted: "
             f"{delivery_fee} {order.currency}. "
+            f"Previous delivery fee: "
+            f"{old_fee} {order.currency}. "
+            f"Updated order total: "
+            f"{new_total} {order.currency}. "
             "Customer acceptance is required."
         )
     )
 
-    db.session.commit()
+    # --------------------------------------------------------
+    # COMMIT
+    # --------------------------------------------------------
 
-    # ----------------------------------------------------
-    # NOTIFY CUSTOMER THAT DELIVERY FEE HAS BEEN QUOTED
-    # ----------------------------------------------------
+    try:
+        db.session.commit()
 
-    send_customer_order_push(
-        order=order,
-        title="Delivery Fee Available",
-        message=(
-            f"The delivery fee for order {order.order_number} "
-            f"has been quoted at "
-            f"{format_currency(delivery_fee, company=company.id)}. "
-            "Please review your order and accept the delivery fee "
-            "to continue."
-        ),
-        category="storefront_delivery",
-    )
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to save delivery quotation for order %s.",
+            order.id
+        )
+
+        flash(
+            "The delivery quotation could not be saved. Please try again.",
+            "danger"
+        )
+
+        return redirect(
+            url_for(
+                "storefront_admin.order_detail",
+                order_id=order.id
+            )
+        )
+
+    # --------------------------------------------------------
+    # NOTIFY CUSTOMER
+    # --------------------------------------------------------
+
+    try:
+        send_customer_order_push(
+            order=order,
+            title="Delivery Fee Available",
+            message=(
+                f"The delivery fee for order "
+                f"{order.order_number} has been quoted at "
+                f"{format_currency(delivery_fee, company=company.id)}. "
+                "Please review your order and accept the delivery fee "
+                "to continue."
+            ),
+            category="storefront_delivery",
+        )
+
+    except Exception:
+        current_app.logger.exception(
+            "Failed to send delivery quotation notification "
+            "for order %s.",
+            order.id
+        )
 
     flash(
         "Delivery fee quotation saved. "
@@ -3278,6 +3670,7 @@ def storefront_payment_evidence(order_id, payment_id):
         )
 
 
+
 # ============================================================
 # VERIFY CUSTOMER PAYMENT
 # ============================================================
@@ -3325,6 +3718,10 @@ def verify_storefront_payment(order_id, payment_id):
         abort(404)
 
     try:
+        # ----------------------------------------------------
+        # VALIDATE PAYMENT
+        # ----------------------------------------------------
+
         if storefront_payment.status == "Success":
             raise ValueError(
                 "This payment has already been verified."
@@ -3351,10 +3748,19 @@ def verify_storefront_payment(order_id, payment_id):
                 "This order does not have an assigned branch."
             )
 
+        # ----------------------------------------------------
+        # GET PAYMENT ALLOCATIONS
+        # ----------------------------------------------------
+
         payments_to_verify = get_manual_payment_pair(
             order,
             storefront_payment,
         )
+
+        if not payments_to_verify:
+            raise ValueError(
+                "No valid payment allocation was found."
+            )
 
         now = datetime.now(timezone.utc)
 
@@ -3362,7 +3768,42 @@ def verify_storefront_payment(order_id, payment_id):
             request.form.get("verification_notes") or ""
         ).strip()
 
-        # Validate every allocation before changing any record.
+        # ----------------------------------------------------
+        # RECEIVING BANK DETAILS
+        # ----------------------------------------------------
+
+        receiving_bank_name = (
+            request.form.get("bank_name") or ""
+        ).strip()
+
+        receiving_account_name = (
+            request.form.get("account_name") or ""
+        ).strip()
+
+        receiving_account_number = (
+            request.form.get("account_number") or ""
+        ).strip()
+
+        # ----------------------------------------------------
+        # VALIDATE BANK DETAILS BEFORE CHANGING PAYMENT STATUS
+        # ----------------------------------------------------
+
+        is_bank_transfer = any(
+            (payment.payment_method or "").strip().lower()
+            in ("bank transfer", "bank_transfer")
+            for payment in payments_to_verify
+        )
+
+        if is_bank_transfer and not receiving_bank_name:
+            raise ValueError(
+                "Enter the receiving bank name before "
+                "verifying a bank transfer."
+            )
+
+        # ----------------------------------------------------
+        # VALIDATE EVERY PAYMENT ALLOCATION
+        # ----------------------------------------------------
+
         for payment in payments_to_verify:
 
             payment_amount = money(payment.amount or 0)
@@ -3408,9 +3849,12 @@ def verify_storefront_payment(order_id, payment_id):
 
             elif payment_purpose == "delivery_fee":
 
+                delivery_fee = money(
+                    order.delivery_fee or 0
+                )
+
                 if (
-                    money(order.delivery_fee or 0)
-                    > Decimal("0.00")
+                    delivery_fee > Decimal("0.00")
                     and order.delivery_fee_status != "Accepted"
                 ):
                     raise ValueError(
@@ -3436,8 +3880,7 @@ def verify_storefront_payment(order_id, payment_id):
                 )
 
                 outstanding = max(
-                    money(order.delivery_fee or 0)
-                    - money(current_paid or 0),
+                    delivery_fee - money(current_paid or 0),
                     Decimal("0.00"),
                 )
 
@@ -3454,47 +3897,91 @@ def verify_storefront_payment(order_id, payment_id):
                     "Review the payment amount before verifying it."
                 )
 
+        # ----------------------------------------------------
+        # REMEMBER OLD PAYMENT STATUS
+        # ----------------------------------------------------
+
         old_payment_status = order.payment_status
 
-        # Verify all linked records together.
+        # ----------------------------------------------------
+        # VERIFY ALL PAYMENT ALLOCATIONS
+        # ----------------------------------------------------
+
         for payment in payments_to_verify:
+
             payment.status = "Success"
             payment.review_status = "Verified"
             payment.verified_by = current_user.id
             payment.verified_at = now
             payment.paid_at = now
+
             payment.verification_notes = (
                 verification_notes or None
             )
 
-        # Only order_balance payments affect normal order accounting.
+            # ------------------------------------------------
+            # SAVE RECEIVING BANK DETAILS ON EVERY BANK
+            # TRANSFER ALLOCATION.
+            #
+            # This is important for combined Pay Now payments,
+            # which may contain goods and delivery allocations.
+            # ------------------------------------------------
+
+            if (
+                (payment.payment_method or "").strip().lower()
+                in ("bank transfer", "bank_transfer")
+            ):
+                payment.bank_name = receiving_bank_name
+
+                payment.account_name = (
+                    receiving_account_name or None
+                )
+
+                payment.account_number = (
+                    receiving_account_number or None
+                )
+
+        # ----------------------------------------------------
+        # UPDATE NORMAL ORDER PAYMENT TOTALS
+        #
+        # This existing function continues to maintain the
+        # OnlineOrder goods-payment accounting.
+        # ----------------------------------------------------
+
         paid, balance, new_payment_status = (
             update_order_payment_totals(order)
         )
 
-        # Only the goods allocation is synchronized with Sale/Payment.
-        goods_payment = next(
-            (
-                payment
-                for payment in payments_to_verify
-                if (
-                    payment.payment_purpose or "order_balance"
-                ) == "order_balance"
-            ),
-            None,
+        # ----------------------------------------------------
+        # CREATE OR UPDATE NORMAL SALE
+        # ----------------------------------------------------
+
+        sale = get_or_create_storefront_sale(
+            order=order,
+            company=company,
         )
 
-        if goods_payment:
-            sale = get_or_create_storefront_sale(
-                order=order,
-                company=company,
-            )
+        # ----------------------------------------------------
+        # SYNCHRONIZE EVERY VERIFIED ALLOCATION
+        #
+        # Both order_balance and delivery_fee allocations
+        # must be synchronized.
+        #
+        # create_normal_payment_record must support both
+        # payment purposes for this to work.
+        # ----------------------------------------------------
+
+        for payment in payments_to_verify:
 
             create_normal_payment_record(
-                storefront_payment=goods_payment,
+                storefront_payment=payment,
                 order=order,
                 sale=sale,
             )
+
+        # ----------------------------------------------------
+        # VERIFIED AMOUNT
+        # ----------------------------------------------------
 
         verified_total = sum(
             (
@@ -3506,11 +3993,16 @@ def verify_storefront_payment(order_id, payment_id):
 
         verified_purposes = ", ".join(
             sorted({
-                (payment.payment_purpose or "order_balance")
-                .replace("_", " ")
+                (
+                    payment.payment_purpose or "order_balance"
+                ).replace("_", " ")
                 for payment in payments_to_verify
             })
         )
+
+        # ----------------------------------------------------
+        # ORDER HISTORY
+        # ----------------------------------------------------
 
         add_order_history(
             order=order,
@@ -3530,6 +4022,10 @@ def verify_storefront_payment(order_id, payment_id):
             ),
         )
 
+        # ----------------------------------------------------
+        # COMMIT ALL PAYMENT AND SALE CHANGES
+        # ----------------------------------------------------
+
         db.session.commit()
 
         # ----------------------------------------------------
@@ -3537,11 +4033,14 @@ def verify_storefront_payment(order_id, payment_id):
         # ----------------------------------------------------
 
         verified_payment_purposes = {
-            (payment.payment_purpose or "order_balance")
+            (
+                payment.payment_purpose or "order_balance"
+            )
             for payment in payments_to_verify
         }
 
         if "order_balance" in verified_payment_purposes:
+
             send_customer_order_push(
                 order=order,
                 title="Goods Payment Verified",
@@ -3554,6 +4053,7 @@ def verify_storefront_payment(order_id, payment_id):
             )
 
         if "delivery_fee" in verified_payment_purposes:
+
             send_customer_order_push(
                 order=order,
                 title="Delivery Fee Payment Verified",
@@ -3565,17 +4065,28 @@ def verify_storefront_payment(order_id, payment_id):
                 category="storefront_payment",
             )
 
+        # ----------------------------------------------------
+        # SUCCESS MESSAGE
+        # ----------------------------------------------------
+
         flash(
             f"Payment verified successfully. "
             f"Total amount verified: {verified_total:,.2f}. "
             f"Outstanding goods balance: {balance:,.2f}.",
             "success",
         )
+
     except ValueError as error:
+
         db.session.rollback()
-        flash(str(error), "warning")
+
+        flash(
+            str(error),
+            "warning",
+        )
 
     except Exception:
+
         db.session.rollback()
 
         current_app.logger.exception(
@@ -3596,6 +4107,7 @@ def verify_storefront_payment(order_id, payment_id):
             order_id=order_id,
         )
     )
+
 
 # ============================================================
 # REJECT CUSTOMER PAYMENT
@@ -3771,17 +4283,124 @@ def catalogue():
     if item_type not in ("products", "services"):
         item_type = "products"
 
+    # ========================================================
+    # POST ACTIONS
+    # ========================================================
+
     if request.method == "POST":
 
         action = (
             request.form.get("action") or ""
         ).strip().lower()
 
-        selected_ids = request.form.getlist(
-            "selected_items"
-        )
+        # ====================================================
+        # UPDATE INDIVIDUAL PRODUCT STOREFRONT DISCOUNT
+        # ====================================================
+
+        if action == "update_discount":
+
+            if item_type != "products":
+                flash(
+                    "Discounts can only be applied to products.",
+                    "warning"
+                )
+
+                return redirect(
+                    url_for(
+                        "storefront_admin.catalogue",
+                        type="products"
+                    )
+                )
+
+            try:
+                product_id = int(
+                    request.form.get(
+                        "product_id",
+                        ""
+                    )
+                )
+
+                raw_discount = (
+                    request.form.get(
+                        "discount_percentage",
+                        "0"
+                    ) or "0"
+                ).strip()
+
+                discount_percentage = Decimal(
+                    raw_discount
+                )
+
+                if not discount_percentage.is_finite():
+                    raise ValueError
+
+                if not (
+                    Decimal("0")
+                    <= discount_percentage
+                    <= Decimal("100")
+                ):
+                    raise ValueError
+
+            except (
+                TypeError,
+                ValueError,
+                InvalidOperation
+            ):
+
+                flash(
+                    "Enter a valid discount percentage between 0 and 100.",
+                    "danger"
+                )
+
+                return redirect(
+                    url_for(
+                        "storefront_admin.catalogue",
+                        type="products"
+                    )
+                )
+
+            product = Product.query.filter(
+                Product.id == product_id,
+                Product.company_id == company.id,
+                Product.classification.in_([
+                    "standard",
+                    "finished_good"
+                ])
+            ).first()
+
+            if not product:
+
+                flash(
+                    "Product not found.",
+                    "danger"
+                )
+
+            else:
+
+                product.storefront_discount_percentage = (
+                    discount_percentage
+                )
+
+                db.session.commit()
+
+                flash(
+                    f"Storefront discount updated for {product.name}.",
+                    "success"
+                )
+
+            return redirect(
+                url_for(
+                    "storefront_admin.catalogue",
+                    type="products"
+                )
+            )
+
+        # ====================================================
+        # BULK PUBLISH / HIDE
+        # ====================================================
 
         if action not in ("publish", "hide"):
+
             flash(
                 "Invalid catalogue action.",
                 "danger"
@@ -3794,7 +4413,12 @@ def catalogue():
                 )
             )
 
+        selected_ids = request.form.getlist(
+            "selected_items"
+        )
+
         if not selected_ids:
+
             flash(
                 "Select at least one item.",
                 "warning"
@@ -3808,12 +4432,14 @@ def catalogue():
             )
 
         try:
+
             selected_ids = list({
                 int(item_id)
                 for item_id in selected_ids
             })
 
         except (TypeError, ValueError):
+
             flash(
                 "Invalid catalogue item selection.",
                 "danger"
@@ -3828,6 +4454,10 @@ def catalogue():
 
         visibility = action == "publish"
 
+        # ====================================================
+        # PRODUCTS
+        # ====================================================
+
         if item_type == "products":
 
             items = Product.query.filter(
@@ -3840,7 +4470,12 @@ def catalogue():
             ).all()
 
             for item in items:
+
                 item.show_in_storefront = visibility
+
+        # ====================================================
+        # SERVICES
+        # ====================================================
 
         else:
 
@@ -3850,9 +4485,15 @@ def catalogue():
             ).all()
 
             for item in items:
+
                 item.show_in_storefront = visibility
 
+        # ====================================================
+        # SAVE BULK ACTION
+        # ====================================================
+
         if not items:
+
             flash(
                 "No matching catalogue items were found.",
                 "warning"
@@ -3879,22 +4520,36 @@ def catalogue():
             )
         )
 
+    # ========================================================
+    # GET: SEARCH AND FILTERS
+    # ========================================================
+
     search = (
         request.args.get("search") or ""
     ).strip()
 
-    raw_category_id = request.args.get("category_id", "")
+    raw_category_id = request.args.get(
+        "category_id",
+        ""
+    )
 
     category_id = None
 
     if raw_category_id == "uncategorized":
+
         category_id = "uncategorized"
 
     elif raw_category_id:
+
         try:
             category_id = int(raw_category_id)
+
         except (TypeError, ValueError):
             category_id = None
+
+    # ========================================================
+    # CATEGORIES
+    # ========================================================
 
     categories = Category.query.filter_by(
         company_id=company.id
@@ -3904,6 +4559,10 @@ def catalogue():
 
     products = []
     services = []
+
+    # ========================================================
+    # PRODUCT CATALOGUE
+    # ========================================================
 
     if item_type == "products":
 
@@ -3916,6 +4575,7 @@ def catalogue():
         )
 
         if search:
+
             search_term = f"%{search}%"
 
             query = query.filter(
@@ -3928,11 +4588,13 @@ def catalogue():
             )
 
         if category_id == "uncategorized":
+
             query = query.filter(
                 Product.category_id.is_(None)
             )
 
         elif category_id:
+
             query = query.filter(
                 Product.category_id == category_id
             )
@@ -3945,6 +4607,10 @@ def catalogue():
             Product.name.asc()
         ).all()
 
+    # ========================================================
+    # SERVICE CATALOGUE
+    # ========================================================
+
     else:
 
         query = Service.query.filter(
@@ -3952,6 +4618,7 @@ def catalogue():
         )
 
         if search:
+
             search_term = f"%{search}%"
 
             query = query.filter(
@@ -3965,6 +4632,10 @@ def catalogue():
         services = query.order_by(
             Service.name.asc()
         ).all()
+
+    # ========================================================
+    # CATALOGUE COUNTS
+    # ========================================================
 
     total_products = Product.query.filter(
         Product.company_id == company.id,
@@ -3992,6 +4663,10 @@ def catalogue():
         show_in_storefront=True
     ).count()
 
+    # ========================================================
+    # RENDER
+    # ========================================================
+
     return render_template(
         "storefront/manage/catalogue.html",
         company=company,
@@ -4006,5 +4681,3 @@ def catalogue():
         total_services=total_services,
         published_services=published_services,
     )
-
-

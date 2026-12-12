@@ -73,6 +73,52 @@ def cart_item_key(item_type, item_id):
     return f"{item_type}:{item_id}"
 
 
+def get_product_discount_details(product, original_price):
+    """
+    Calculate a product's storefront discount.
+
+    The original selling price is never modified.
+    The discount is retrieved from the database, not the browser.
+    """
+
+    original_price = money(original_price)
+
+    try:
+        percentage = Decimal(
+            str(
+                getattr(
+                    product,
+                    "storefront_discount_percentage",
+                    0
+                ) or 0
+            )
+        )
+    except (InvalidOperation, TypeError, ValueError):
+        percentage = Decimal("0")
+
+    if (
+        not percentage.is_finite()
+        or percentage < 0
+        or percentage > 100
+    ):
+        percentage = Decimal("0")
+
+    discount_per_unit = money(
+        original_price * percentage / Decimal("100")
+    )
+
+    discounted_price = money(
+        original_price - discount_per_unit
+    )
+
+    return {
+        "discount_percentage": percentage,
+        "original_unit_price": original_price,
+        "discount_amount": discount_per_unit,
+        "unit_price": discounted_price,
+    }
+
+
 # ============================================================
 # VIEW CART
 # ============================================================
@@ -98,27 +144,37 @@ def view_cart(slug):
         save_cart(storefront, cart)
 
     items = []
+
     subtotal = Decimal("0.00")
+    original_subtotal = Decimal("0.00")
+    discount_total = Decimal("0.00")
 
     for key, item in cart.get("items", {}).items():
+
         item_type = item.get("item_type")
         item_id = item.get("item_id")
 
         try:
-            quantity = parse_quantity(item.get("quantity"))
+            quantity = parse_quantity(
+                item.get("quantity")
+            )
         except ValueError:
             continue
 
         image_url = None
 
         if item_type == "product":
+
             product, stock = get_storefront_product(
                 storefront,
                 branch,
                 int(item_id)
             )
 
-            price = get_product_branch_price(stock, product)
+            original_price = money(
+                get_product_branch_price(stock, product)
+            )
+
             available = get_product_available_quantity(stock)
 
             if quantity > available:
@@ -128,10 +184,41 @@ def view_cart(slug):
                 continue
 
             item_name = product.name
+
             item_code = (
                 stock.branch_sku
                 or product.sku
                 or ""
+            )
+
+            # Calculate the current product discount.
+            discount_details = get_product_discount_details(
+                product,
+                original_price
+            )
+
+            discount_percentage = discount_details[
+                "discount_percentage"
+            ]
+
+            discount_per_unit = discount_details[
+                "discount_amount"
+            ]
+
+            unit_price = discount_details["unit_price"]
+
+            # Calculate line amounts using the discounted
+            # unit price.
+            original_line_total = money(
+                original_price * quantity
+            )
+
+            line_discount = money(
+                (original_price - unit_price) * quantity
+            )
+
+            line_total = money(
+                unit_price * quantity
             )
 
             # Get the company's product images.
@@ -150,6 +237,7 @@ def view_cart(slug):
             # Use the primary image, falling back to the next
             # available image if its URL cannot be generated.
             for product_image in product_images:
+
                 image_url = get_storefront_image_url(
                     product_image.image_path
                 )
@@ -158,19 +246,33 @@ def view_cart(slug):
                     break
 
         elif item_type == "service":
+
             service = get_storefront_service(
                 storefront,
                 int(item_id)
             )
 
-            price = money(service.price)
+            original_price = money(service.price)
+            unit_price = original_price
+
+            discount_percentage = Decimal("0.00")
+            discount_per_unit = Decimal("0.00")
+            line_discount = Decimal("0.00")
+
             item_name = service.name
             item_code = service.service_code or ""
+
+            original_line_total = money(
+                original_price * quantity
+            )
+
+            line_total = original_line_total
 
         else:
             continue
 
-        line_total = money(price * quantity)
+        original_subtotal += original_line_total
+        discount_total += line_discount
         subtotal += line_total
 
         items.append({
@@ -180,12 +282,28 @@ def view_cart(slug):
             "name": item_name,
             "code": item_code,
             "quantity": quantity,
-            "unit_price": price,
+
+            # Discounted price used for the cart.
+            "unit_price": unit_price,
+
+            # Original price before discount.
+            "original_unit_price": original_price,
+
+            # Discount information.
+            "discount_percentage": discount_percentage,
+            "discount_amount": discount_per_unit,
+            "line_discount": line_discount,
+
+            # Line totals.
+            "original_total": original_line_total,
             "total": line_total,
+
             "image_url": image_url,
         })
 
     subtotal = money(subtotal)
+    original_subtotal = money(original_subtotal)
+    discount_total = money(discount_total)
 
     # --------------------------------------------------------
     # STOREFRONT BRANDING
@@ -204,9 +322,16 @@ def view_cart(slug):
         logo_url=logo_url,
         branch=branch,
         items=items,
-        subtotal=subtotal,
-    )
 
+        # Discounted goods subtotal.
+        subtotal=subtotal,
+
+        # Original goods subtotal before discounts.
+        original_subtotal=original_subtotal,
+
+        # Total product discounts.
+        discount_total=discount_total,
+    )
 # ============================================================
 # ADD PRODUCT TO CART
 # ============================================================
