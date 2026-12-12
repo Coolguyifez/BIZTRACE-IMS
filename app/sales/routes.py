@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from collections import defaultdict
 from urllib.parse import quote
 
@@ -179,6 +179,54 @@ def parse_decimal(value, default=Decimal("0.00")):
 
 def decimal_value(value):
     return Decimal(str(value or 0))
+
+# ============================================================
+# VAT HELPERS
+# ============================================================
+
+def calculate_sale_vat(subtotal, discount, settings):
+    """
+    Calculate VAT using the company's VAT settings.
+
+    VAT is calculated on:
+        Subtotal - Discount
+
+    Existing Sale.tax is preserved and remains the
+    existing charges amount.
+
+    VAT is stored separately in Sale.vat_amount.
+
+    When VAT is disabled, VAT is always zero.
+    """
+
+    subtotal = decimal_value(subtotal)
+    discount = decimal_value(discount)
+
+    if not settings or not settings.vat_enabled:
+        return Decimal("0.00")
+
+    percentage = decimal_value(
+        settings.vat_percentage
+    )
+
+    if percentage < 0 or percentage > 100:
+        raise ValueError(
+            "The configured VAT percentage must be between 0 and 100."
+        )
+
+    taxable_amount = max(
+        subtotal - discount,
+        Decimal("0.00"),
+    )
+
+    vat_amount = (
+        taxable_amount * percentage / Decimal("100")
+    )
+
+    return vat_amount.quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP,
+    )
 
 
 # ============================================================
@@ -1208,7 +1256,6 @@ def new_sale():
                         form, None, products, services, customers, settings
                     )
 
-                # Product must be assigned to this branch.
                 stock = get_branch_stock(
                     branch.id,
                     product.id,
@@ -1325,7 +1372,7 @@ def new_sale():
 
         if tax < 0:
 
-            flash("Tax cannot be negative.", "warning")
+            flash("Charges cannot be negative.", "warning")
 
             return render_sale_form(
                 form, None, products, services, customers, settings
@@ -1342,7 +1389,38 @@ def new_sale():
                 form, None, products, services, customers, settings
             )
 
-        total = subtotal - discount + tax
+        # ----------------------------------------------------
+        # VAT
+        # ----------------------------------------------------
+
+        try:
+
+            vat_amount = calculate_sale_vat(
+                subtotal=subtotal,
+                discount=discount,
+                settings=settings,
+            )
+
+        except ValueError as error:
+
+            flash(str(error), "danger")
+
+            return render_sale_form(
+                form, None, products, services, customers, settings
+            )
+
+        # ----------------------------------------------------
+        # TOTAL
+        #
+        # Subtotal - Discount + Charges + VAT
+        # ----------------------------------------------------
+
+        total = (
+            subtotal
+            - discount
+            + tax
+            + vat_amount
+        )
 
         # ====================================================
         # PAYMENTS
@@ -1492,7 +1570,13 @@ def new_sale():
             sale_date=form.sale_date.data,
             subtotal=subtotal,
             discount=discount,
+
+            # Existing charges field is preserved.
             tax=tax,
+
+            # Separate VAT amount.
+            vat_amount=vat_amount,
+
             total=total,
             paid_amount=total_paid,
             balance=balance,
@@ -1659,7 +1743,6 @@ def new_sale():
         settings,
     )
 
-
 # ============================================================
 # PUBLIC COMPANY PAGE
 # ============================================================
@@ -1735,6 +1818,7 @@ def view_sale(sale_id):
         sale=sale,
         company=company_record,
         company_url=company_url,
+        company_settings=get_current_company_settings(),
         qr_image_url=qr_image_url,
         settings=settings,
     )
@@ -2139,7 +2223,6 @@ def edit_sale(sale_id):
         tax = decimal_value(form.tax.data)
 
         if discount < 0:
-
             flash("Discount cannot be negative.", "warning")
 
             return render_sale_form(
@@ -2147,15 +2230,13 @@ def edit_sale(sale_id):
             )
 
         if tax < 0:
-
-            flash("Tax cannot be negative.", "warning")
+            flash("Charges cannot be negative.", "warning")
 
             return render_sale_form(
                 form, sale, products, services, customers, settings
             )
 
         if discount > subtotal:
-
             flash(
                 "Discount cannot be greater than the subtotal.",
                 "warning",
@@ -2165,8 +2246,38 @@ def edit_sale(sale_id):
                 form, sale, products, services, customers, settings
             )
 
-        total = subtotal - discount + tax
+        # ----------------------------------------------------
+        # VAT
+        # ----------------------------------------------------
 
+        try:
+
+            vat_amount = calculate_sale_vat(
+                subtotal=subtotal,
+                discount=discount,
+                settings=settings,
+            )
+
+        except ValueError as error:
+
+            flash(str(error), "danger")
+
+            return render_sale_form(
+                form, sale, products, services, customers, settings
+            )
+
+        # ----------------------------------------------------
+        # TOTAL
+        #
+        # Subtotal - Discount + Charges + VAT
+        # ----------------------------------------------------
+
+        total = (
+                subtotal
+                - discount
+                + tax
+                + vat_amount
+        )
         # ====================================================
         # PAYMENTS
         # ====================================================
@@ -2348,9 +2459,16 @@ def edit_sale(sale_id):
 
         sale.customer_id = customer_id
         sale.sale_date = form.sale_date.data
+
         sale.subtotal = subtotal
         sale.discount = discount
+
+        # Preserve the existing charges field.
         sale.tax = tax
+
+        # Save VAT separately.
+        sale.vat_amount = vat_amount
+
         sale.total = total
         sale.paid_amount = total_paid
         sale.balance = balance
@@ -2361,7 +2479,6 @@ def edit_sale(sale_id):
             if form.notes.data
             else None
         )
-
         # ====================================================
         # RESTORE ORIGINAL BRANCH STOCK
         # ====================================================
