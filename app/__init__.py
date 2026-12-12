@@ -14,6 +14,9 @@ from flask import (
     jsonify,
 )
 
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+
 from .attendance.tasks import (
     process_attendance_monitoring,
 )
@@ -145,6 +148,46 @@ def create_app(config_class=Config):
     # ============================================================
 
     db.init_app(app)
+
+    # ============================================================
+    # SQLITE DATABASE CONCURRENCY CONFIGURATION
+    # ============================================================
+
+    database_uri = app.config.get(
+        "SQLALCHEMY_DATABASE_URI",
+        ""
+    )
+
+    if database_uri.startswith("sqlite"):
+
+        @event.listens_for(Engine, "connect")
+        def configure_sqlite_connection(
+                dbapi_connection,
+                connection_record,
+        ):
+
+            if (
+                    dbapi_connection.__class__.__module__
+                    != "sqlite3"
+            ):
+                return
+
+            cursor = dbapi_connection.cursor()
+
+            try:
+                # Wait up to 30 seconds for database locks.
+                cursor.execute(
+                    "PRAGMA busy_timeout=30000"
+                )
+
+                # Reduce synchronization overhead.
+                cursor.execute(
+                    "PRAGMA synchronous=NORMAL"
+                )
+
+            finally:
+                cursor.close()
+
     migrate.init_app(app, db)
     login_manager.init_app(app)
     mail.init_app(app)
