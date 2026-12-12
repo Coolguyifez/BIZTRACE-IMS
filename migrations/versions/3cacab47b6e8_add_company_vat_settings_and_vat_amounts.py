@@ -31,7 +31,7 @@ def upgrade():
                 "vat_enabled",
                 sa.Boolean(),
                 nullable=False,
-                server_default=sa.text("0")
+                server_default=sa.false()
             )
         )
 
@@ -81,17 +81,29 @@ def upgrade():
 
 def downgrade():
 
+    # =========================================================
+    # SALES
+    # =========================================================
+
     with op.batch_alter_table(
         "sales"
     ) as batch_op:
 
         batch_op.drop_column("vat_amount")
 
+    # =========================================================
+    # ONLINE ORDERS
+    # =========================================================
+
     with op.batch_alter_table(
         "online_orders"
     ) as batch_op:
 
         batch_op.drop_column("vat_amount")
+
+    # =========================================================
+    # COMPANY SETTINGS
+    # =========================================================
 
     with op.batch_alter_table(
         "company_settings"
