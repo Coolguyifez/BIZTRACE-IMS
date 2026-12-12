@@ -991,7 +991,8 @@
                                 <th>Customer</th>
                                 <th>Subtotal</th>
                                 <th>Discount</th>
-                                <th>Tax</th>
+                                <th>Charges</th>
+                                <th>VAT</th>
                                 <th>Total</th>
                                 <th>Paid</th>
                                 <th>Balance</th>
@@ -1005,31 +1006,63 @@
                             {% for row in export_rows %}
 
                                 <tr>
+
                                     <td>
                                         {{ row.date.strftime("%d %b %Y") }}
                                     </td>
 
-                                    <td>{{ row.invoice_number }}</td>
-                                    <td>{{ row.customer }}</td>
+                                    <td>
+                                        {{ row.invoice_number }}
+                                    </td>
 
-                                    <td>{{ format_currency(row.subtotal) }}</td>
-                                    <td>{{ format_currency(row.discount) }}</td>
-                                    <td>{{ format_currency(row.tax) }}</td>
+                                    <td>
+                                        {{ row.customer }}
+                                    </td>
+
+                                    <td>
+                                        {{ format_currency(row.subtotal) }}
+                                    </td>
+
+                                    <td>
+                                        {{ format_currency(row.discount) }}
+                                    </td>
+
+                                    <!-- Delivery fee stored in Sale.tax -->
+                                    <td>
+                                        {{ format_currency(row.tax) }}
+                                    </td>
+
+                                    <!-- VAT stored separately in Sale.vat_amount -->
+                                    <td>
+                                        {{ format_currency(row.vat_amount|default(0, true)) }}
+                                    </td>
 
                                     <td class="fw-semibold">
                                         {{ format_currency(row.total) }}
                                     </td>
 
-                                    <td>{{ format_currency(row.paid) }}</td>
-                                    <td>{{ format_currency(row.balance) }}</td>
-                                    <td>{{ row.payment_status }}</td>
-                                    <td>{{ row.remark }}</td>
+                                    <td>
+                                        {{ format_currency(row.paid) }}
+                                    </td>
+
+                                    <td>
+                                        {{ format_currency(row.balance) }}
+                                    </td>
+
+                                    <td>
+                                        {{ row.payment_status }}
+                                    </td>
+
+                                    <td>
+                                        {{ row.remark }}
+                                    </td>
+
                                 </tr>
 
                             {% else %}
 
                                 <tr>
-                                    <td colspan="11" class="text-center py-4">
+                                    <td colspan="12" class="text-center py-4">
                                         No sales transactions found
                                         for the selected period.
                                     </td>
@@ -1042,9 +1075,10 @@
                         {% if export_rows %}
 
                             <tfoot>
+
                                 <tr class="fw-bold">
 
-                                    <td colspan="6" class="text-end">
+                                    <td colspan="7" class="text-end">
                                         Total
                                     </td>
 
@@ -1063,6 +1097,7 @@
                                     <td colspan="2"></td>
 
                                 </tr>
+
                             </tfoot>
 
                         {% endif %}
@@ -1072,7 +1107,6 @@
                 </div>
 
             </div>
-
 
             <!-- EXPORT NOTE -->
 
