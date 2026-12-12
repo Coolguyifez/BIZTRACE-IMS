@@ -15,7 +15,8 @@
             <h1 class="page-title">Storefront Catalogue</h1>
             <p class="page-subtitle">
                 Choose exactly which products and services customers can see
-                in your public storefront.
+                in your public storefront. You can also configure individual
+                product discounts.
             </p>
         </div>
 
@@ -216,10 +217,14 @@
                     <p class="text-muted small mb-0">
                         Select items and choose whether they should appear
                         in your public storefront.
+
+                        {% if item_type == 'products' %}
+                            Configure a discount for each product separately.
+                        {% endif %}
                     </p>
                 </div>
 
-                <span class="badge bg-secondary  border rounded-pill px-3 py-2">
+                <span class="badge bg-secondary border rounded-pill px-3 py-2">
                     {% if item_type == 'products' %}
                         {{ products|length }} products
                     {% else %}
@@ -231,6 +236,7 @@
 
         </div>
 
+        <!-- BULK PUBLISH / HIDE FORM -->
         <form method="POST"
               action="{{ url_for('storefront_admin.catalogue') }}">
 
@@ -301,6 +307,7 @@
                             {% if item_type == 'products' %}
                                 <th>Category</th>
                                 <th>SKU / Barcode</th>
+                                <th>Storefront Discount</th>
                             {% else %}
                                 <th>Service Code</th>
                             {% endif %}
@@ -318,6 +325,7 @@
 
                                 <tr>
 
+                                    <!-- SELECTION -->
                                     <td>
                                         <input class="form-check-input item-checkbox"
                                                type="checkbox"
@@ -325,6 +333,7 @@
                                                value="{{ product.id }}">
                                     </td>
 
+                                    <!-- PRODUCT -->
                                     <td>
                                         <div class="fw-semibold text-dark">
                                             {{ product.name }}
@@ -337,9 +346,10 @@
                                         {% endif %}
                                     </td>
 
+                                    <!-- CATEGORY -->
                                     <td>
                                         {% if product.category %}
-                                            <span class="badge bg-secondary  border">
+                                            <span class="badge bg-secondary border">
                                                 {{ product.category.name }}
                                             </span>
                                         {% else %}
@@ -349,18 +359,75 @@
                                         {% endif %}
                                     </td>
 
+                                    <!-- SKU / BARCODE -->
                                     <td>
                                         <code class="small">
                                             {{ product.sku or '—' }}
                                         </code>
 
                                         {% if product.barcode %}
-                                            <small class="text-muted">
+                                            <small class="text-muted d-block">
                                                 {{ product.barcode }}
                                             </small>
                                         {% endif %}
                                     </td>
 
+                                    <!-- INDIVIDUAL PRODUCT DISCOUNT -->
+                                    <td style="min-width:230px;">
+
+                                        <form method="POST"
+                                              action="{{ url_for('storefront_admin.catalogue', type='products') }}"
+                                              class="product-discount-form">
+
+                                            <input type="hidden"
+                                                   name="csrf_token"
+                                                   value="{{ csrf_token() }}">
+
+                                            <input type="hidden"
+                                                   name="type"
+                                                   value="products">
+
+                                            <input type="hidden"
+                                                   name="action"
+                                                   value="update_discount">
+
+                                            <input type="hidden"
+                                                   name="product_id"
+                                                   value="{{ product.id }}">
+
+                                            <div class="input-group input-group-sm">
+
+                                                <input type="number"
+                                                       class="form-control"
+                                                       name="discount_percentage"
+                                                       min="0"
+                                                       max="100"
+                                                       step="0.01"
+                                                       value="{{ '%.2f'|format(product.storefront_discount_percentage or 0) }}"
+                                                       aria-label="Discount percentage for {{ product.name }}"
+                                                       required>
+
+                                                <span class="input-group-text">
+                                                    %
+                                                </span>
+
+                                                <button type="submit"
+                                                        class="btn btn-outline-primary"
+                                                        title="Save product discount">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </button>
+
+                                            </div>
+
+                                            <small class="text-muted d-block mt-1">
+                                                0% means no discount.
+                                            </small>
+
+                                        </form>
+
+                                    </td>
+
+                                    <!-- PRODUCT STATUS -->
                                     <td>
                                         {% if product.is_active %}
                                             <span class="badge bg-success-subtle text-success">
@@ -373,6 +440,7 @@
                                         {% endif %}
                                     </td>
 
+                                    <!-- VISIBILITY -->
                                     <td>
                                         {% if product.show_in_storefront %}
                                             <span class="badge bg-success-subtle text-success">
@@ -392,7 +460,7 @@
                             {% else %}
 
                                 <tr>
-                                    <td colspan="6" class="text-center py-5">
+                                    <td colspan="7" class="text-center py-5">
 
                                         <i class="bi bi-box-seam fs-1 text-muted"></i>
 
@@ -415,6 +483,7 @@
 
                                 <tr>
 
+                                    <!-- SELECTION -->
                                     <td>
                                         <input class="form-check-input item-checkbox"
                                                type="checkbox"
@@ -422,6 +491,7 @@
                                                value="{{ service.id }}">
                                     </td>
 
+                                    <!-- SERVICE -->
                                     <td>
                                         <div class="fw-semibold">
                                             {{ service.name }}
@@ -434,10 +504,12 @@
                                         {% endif %}
                                     </td>
 
+                                    <!-- SERVICE CODE -->
                                     <td>
                                         {{ service.service_code or '—' }}
                                     </td>
 
+                                    <!-- STATUS -->
                                     <td>
                                         {% if service.is_active %}
                                             <span class="badge bg-success-subtle text-success">
@@ -450,6 +522,7 @@
                                         {% endif %}
                                     </td>
 
+                                    <!-- VISIBILITY -->
                                     <td>
                                         {% if service.show_in_storefront %}
                                             <span class="badge bg-success-subtle text-success">
@@ -498,9 +571,15 @@
 
                 <div class="small text-muted">
                     <i class="bi bi-info-circle me-1"></i>
+
                     Publishing an item makes it eligible to appear in your
                     public storefront. Hiding it does not deactivate it or
                     affect inventory, sales or other business operations.
+
+                    {% if item_type == 'products' %}
+                        Product discounts are configured independently and
+                        do not change the original product selling price.
+                    {% endif %}
                 </div>
 
             </div>
@@ -520,11 +599,15 @@
 document.addEventListener("DOMContentLoaded", function () {
 
     const selectAll = document.getElementById("select_all");
-    const itemCheckboxes = document.querySelectorAll(".item-checkbox");
+
+    const itemCheckboxes = document.querySelectorAll(
+        ".item-checkbox"
+    );
 
     if (!selectAll) return;
 
     function updateSelectAllState() {
+
         const checkedItems = document.querySelectorAll(
             ".item-checkbox:checked"
         ).length;
@@ -539,15 +622,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     selectAll.addEventListener("change", function () {
+
         itemCheckboxes.forEach(function (checkbox) {
+
             checkbox.checked = selectAll.checked;
+
         });
 
         updateSelectAllState();
+
     });
 
     itemCheckboxes.forEach(function (checkbox) {
-        checkbox.addEventListener("change", updateSelectAllState);
+
+        checkbox.addEventListener(
+            "change",
+            updateSelectAllState
+        );
+
     });
 
 });

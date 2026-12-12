@@ -1,13 +1,14 @@
- {% extends "base.html" %}
+
+{% extends "base.html" %}
 
 {% block title %}Order Details{% endblock %}
 {% block page_title %}Order Details{% endblock %}
 
 {% block content %}
 
+
 {# =========================================================
    FINANCIAL CALCULATIONS
-   Goods payments and delivery payments are tracked separately.
 ========================================================= #}
 
 {% set goods_total = [
@@ -35,6 +36,7 @@
             {% set payment_summary.delivery_paid =
                 payment_summary.delivery_paid + (payment.amount or 0) %}
         {% endif %}
+
     {% elif payment.status == 'Pending' %}
         {% set payment_summary.pending_count =
             payment_summary.pending_count + 1 %}
@@ -45,6 +47,7 @@
     (order.delivery_fee or 0) - payment_summary.delivery_paid,
     0
 ] | max %}
+
 
 <div class="container-fluid px-0">
 
@@ -79,17 +82,11 @@
 
                 <div class="d-flex flex-wrap gap-2">
                     {% if order.payment_status == 'Paid' %}
-                        <span class="badge rounded-pill text-bg-success px-3 py-2">
-                            Payment Paid
-                        </span>
+                        <span class="badge rounded-pill text-bg-success px-3 py-2">Payment Paid</span>
                     {% elif order.payment_status in ['Failed', 'Refund Required', 'Payment Review'] %}
-                        <span class="badge rounded-pill text-bg-danger px-3 py-2">
-                            {{ order.payment_status }}
-                        </span>
+                        <span class="badge rounded-pill text-bg-danger px-3 py-2">{{ order.payment_status }}</span>
                     {% elif order.payment_status == 'Partially Paid' %}
-                        <span class="badge rounded-pill text-bg-info px-3 py-2">
-                            Partially Paid
-                        </span>
+                        <span class="badge rounded-pill text-bg-info px-3 py-2">Partially Paid</span>
                     {% else %}
                         <span class="badge rounded-pill text-bg-warning px-3 py-2">
                             {{ order.payment_status or 'Pending Payment' }}
@@ -97,9 +94,7 @@
                     {% endif %}
 
                     {% if order.delivery_status == 'Delivered' %}
-                        <span class="badge rounded-pill text-bg-success px-3 py-2">
-                            Delivered
-                        </span>
+                        <span class="badge rounded-pill text-bg-success px-3 py-2">Delivered</span>
                     {% else %}
                         <span class="badge rounded-pill text-bg-info px-3 py-2">
                             {{ order.delivery_status or 'Pending Delivery' }}
@@ -118,9 +113,7 @@
 
                 <div class="col-6 col-lg-3">
                     <small class="text-muted d-block">Order Date</small>
-                    <strong>
-                        {{ format_company_datetime(order.created_at) if order.created_at else '—' }}
-                    </strong>
+                    <strong>{{ format_company_datetime(order.created_at) if order.created_at else '—' }}</strong>
                 </div>
 
                 <div class="col-6 col-lg-3">
@@ -130,10 +123,7 @@
 
                 <div class="col-6 col-lg-3">
                     <small class="text-muted d-block">Currency</small>
-                    <strong>
-                        {{ currency_code }}
-                        ({{ get_currency_symbol(order.company) }})
-                    </strong>
+                    <strong>{{ currency_code }} ({{ get_currency_symbol(order.company) }})</strong>
                 </div>
             </div>
 
@@ -173,9 +163,7 @@
                 <hr>
                 <div>
                     <small class="text-muted d-block">Dispatched At</small>
-                    <strong>
-                        {{ format_company_datetime(order.dispatched_at) if order.dispatched_at else '—' }}
-                    </strong>
+                    <strong>{{ format_company_datetime(order.dispatched_at) }}</strong>
                 </div>
             {% endif %}
 
@@ -189,18 +177,14 @@
 
             <!-- ORDER ITEMS -->
             <div class="card border-0 shadow-sm mb-4">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-1">Order Items</h5>
-                    <small class="text-muted">
-                        Products and services requested by the customer.
-                    </small>
+                    <small class="text-muted">Products and services requested by the customer.</small>
                 </div>
 
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-
-                        <thead class="table">
+                        <thead>
                             <tr>
                                 <th class="ps-4">Item</th>
                                 <th>Type</th>
@@ -219,23 +203,17 @@
                                             <small class="text-muted">{{ item.item_code }}</small>
                                         {% endif %}
                                     </td>
-
                                     <td>
                                         <span class="badge rounded-pill bg-secondary border text-dark">
                                             {{ item.item_type }}
                                         </span>
                                     </td>
-
-                                    <td class="text-dark">{{ item.quantity }}</td>
-
+                                    <td>{{ item.quantity }}</td>
                                     <td class="text-success">
-                                        {{ currency_code }}
-                                        {{(item.unit_price or 0) }}
+                                        {{ currency_code }} {{ item.unit_price or 0 }}
                                     </td>
-
                                     <td class="text-end pe-4 fw-semibold text-success">
-                                        {{ currency_code }}
-                                        {{(item.total or 0) }}
+                                        {{ currency_code }} {{ item.total or 0 }}
                                     </td>
                                 </tr>
                             {% else %}
@@ -246,111 +224,115 @@
                                 </tr>
                             {% endfor %}
                         </tbody>
-
                     </table>
                 </div>
 
+                
                 <div class="card-body p-4">
                     <div class="row justify-content-end">
                         <div class="col-12 col-md-7 col-lg-6">
 
+                            <!-- SUBTOTAL -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Subtotal</span>
                                 <span>
-                                    {{ currency_code }}
-                                    {{(order.subtotal or 0) }}
+                                    {{ currency_code }} {{ order.subtotal or 0 }}
                                 </span>
                             </div>
 
+                            <!-- DISCOUNT -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Discount</span>
                                 <span>
-                                    {{ currency_code }}
-                                    {{(order.discount or 0) }}
+                                    {{ currency_code }} {{ order.discount or 0 }}
                                 </span>
                             </div>
 
-                            <div class="d-flex justify-content-between mb-2">
-                                <span class="text-muted">Tax</span>
-                                <span>
-                                    {{ currency_code }}
-                                    {{(order.tax or 0) }}
-                                </span>
-                            </div>
+                            <!-- VAT: ONLY SHOW WHEN APPLICABLE -->
+                            {% if (order.vat_amount or 0) > 0 %}
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span class="text-muted">VAT</span>
+                                    <span>
+                                        {{ currency_code }} {{ order.vat_amount }}
+                                    </span>
+                                </div>
+                            {% endif %}
 
+                            <hr>
+
+                            <!-- GOODS AND SERVICES TOTAL -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Goods and Services Total</span>
                                 <strong>
-                                    {{ currency_code }}
-                                    {{(goods_total) }}
+                                    {{ currency_code }} {{ goods_total }}
                                 </strong>
                             </div>
 
+                            <!-- DELIVERY FEE -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Delivery Fee</span>
                                 <span>
-                                    {{ currency_code }}
-                                    {{(order.delivery_fee or 0) }}
+                                    {{ currency_code }} {{ order.delivery_fee or 0 }}
                                 </span>
                             </div>
 
                             <hr>
 
+                            <!-- ORDER TOTAL -->
                             <div class="d-flex justify-content-between fw-bold fs-5">
                                 <span>Order Total</span>
                                 <span>
-                                    {{ currency_code }}
-                                    {{(order.total or 0) }}
+                                    {{ currency_code }} {{ order.total or 0 }}
                                 </span>
                             </div>
 
                             <hr>
 
+                            <!-- GOODS PAYMENT -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Goods Amount Paid</span>
                                 <strong class="text-success">
-                                    {{ currency_code }}
-                                    {{(order.amount_paid or 0) }}
+                                    {{ currency_code }} {{ order.amount_paid or 0 }}
                                 </strong>
                             </div>
 
                             <div class="d-flex justify-content-between mb-3">
                                 <span class="text-muted">Outstanding Goods Balance</span>
                                 <strong>
-                                    {{ currency_code }}
-                                    {{(goods_balance) }}
+                                    {{ currency_code }} {{ goods_balance }}
                                 </strong>
                             </div>
 
+                            <!-- DELIVERY PAYMENT -->
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="text-muted">Delivery Fee Paid</span>
                                 <strong class="text-success">
-                                    {{ currency_code }}
-                                    {{(payment_summary.delivery_paid) }}
+                                    {{ currency_code }} {{ payment_summary.delivery_paid }}
                                 </strong>
                             </div>
 
                             <div class="d-flex justify-content-between">
                                 <span class="text-muted">Outstanding Delivery Fee</span>
                                 <strong>
-                                    {{ currency_code }}
-                                    {{(delivery_balance) }}
+                                    {{ currency_code }} {{ delivery_balance }}
                                 </strong>
                             </div>
 
                             <hr>
 
+                            <!-- TOTAL OUTSTANDING -->
                             <div class="d-flex justify-content-between fw-bold">
                                 <span>Total Outstanding</span>
                                 <span>
                                     {{ currency_code }}
-                                    {{(goods_balance + delivery_balance) }}
+                                    {{ goods_balance + delivery_balance }}
                                 </span>
                             </div>
 
                         </div>
                     </div>
                 </div>
+
             </div>
 
             <!-- CUSTOMER PAYMENT RECORDS -->
@@ -379,6 +361,9 @@
 
                             {% for payment in payments %}
 
+                                {% set method_name = (payment.payment_method or payment.provider or '')|lower %}
+                                {% set is_bank_transfer = method_name in ['bank transfer', 'bank_transfer'] %}
+
                                 <div class="border rounded-3 p-3">
 
                                     <!-- PAYMENT HEADER -->
@@ -395,13 +380,9 @@
 
                                             <div class="mt-2">
                                                 {% if payment.payment_purpose == 'delivery_fee' %}
-                                                    <span class="badge rounded-pill text-bg-info">
-                                                        Delivery Fee Payment
-                                                    </span>
+                                                    <span class="badge rounded-pill text-bg-info">Delivery Fee Payment</span>
                                                 {% elif payment.payment_purpose == 'order_balance' %}
-                                                    <span class="badge rounded-pill text-bg-primary">
-                                                        Goods Payment
-                                                    </span>
+                                                    <span class="badge rounded-pill text-bg-primary">Goods Payment</span>
                                                 {% else %}
                                                     <span class="badge rounded-pill text-bg-secondary">
                                                         {{ payment.payment_purpose or 'Payment' }}
@@ -411,38 +392,25 @@
                                         </div>
 
                                         <div class="text-end">
-
                                             <div class="fw-bold fs-5">
-                                                {{ currency_code }}
-                                                {{(payment.amount or 0) }}
+                                                {{ currency_code }} {{ payment.amount or 0 }}
                                             </div>
 
                                             {% if payment.review_status == 'Verified' %}
-                                                <span class="badge rounded-pill text-bg-success">
-                                                    Verified
-                                                </span>
+                                                <span class="badge rounded-pill text-bg-success">Verified</span>
                                             {% elif payment.review_status == 'Rejected' %}
-                                                <span class="badge rounded-pill text-bg-danger">
-                                                    Rejected
-                                                </span>
+                                                <span class="badge rounded-pill text-bg-danger">Rejected</span>
                                             {% elif payment.review_status == 'Pending' %}
-                                                <span class="badge rounded-pill text-bg-warning">
-                                                    Awaiting Review
-                                                </span>
+                                                <span class="badge rounded-pill text-bg-warning">Awaiting Review</span>
                                             {% elif payment.status == 'Success' %}
-                                                <span class="badge rounded-pill text-bg-success">
-                                                    Successful
-                                                </span>
+                                                <span class="badge rounded-pill text-bg-success">Successful</span>
                                             {% elif payment.status == 'Failed' %}
-                                                <span class="badge rounded-pill text-bg-danger">
-                                                    Failed
-                                                </span>
+                                                <span class="badge rounded-pill text-bg-danger">Failed</span>
                                             {% else %}
                                                 <span class="badge rounded-pill text-bg-secondary">
                                                     {{ payment.status or 'Pending' }}
                                                 </span>
                                             {% endif %}
-
                                         </div>
 
                                     </div>
@@ -454,30 +422,22 @@
 
                                         <div class="col-12 col-md-6">
                                             <small class="text-muted d-block">Payment Reference</small>
-                                            <strong class="text-break">
-                                                {{ payment.reference or '—' }}
-                                            </strong>
+                                            <strong class="text-break">{{ payment.reference or '—' }}</strong>
                                         </div>
 
                                         <div class="col-12 col-md-6">
                                             <small class="text-muted d-block">Gateway Transaction ID</small>
-                                            <strong class="text-break">
-                                                {{ payment.gateway_transaction_id or '—' }}
-                                            </strong>
+                                            <strong class="text-break">{{ payment.gateway_transaction_id or '—' }}</strong>
                                         </div>
 
                                         <div class="col-12 col-md-6">
                                             <small class="text-muted d-block">Customer Reference</small>
-                                            <strong class="text-break">
-                                                {{ payment.customer_reference or '—' }}
-                                            </strong>
+                                            <strong class="text-break">{{ payment.customer_reference or '—' }}</strong>
                                         </div>
 
                                         <div class="col-12 col-md-6">
                                             <small class="text-muted d-block">Payment Method</small>
-                                            <strong>
-                                                {{ payment.payment_method or payment.provider or '—' }}
-                                            </strong>
+                                            <strong>{{ payment.payment_method or payment.provider or '—' }}</strong>
                                         </div>
 
                                         <div class="col-12 col-md-6">
@@ -494,7 +454,7 @@
                                             <div class="col-12 col-md-6">
                                                 <small class="text-muted d-block">Evidence Submitted</small>
                                                 <strong>
-                                                    {{ format_company_datetime(payment.evidence_submitted_at) if payment.evidence_submitted_at else '—' }}
+                                                    {{ format_company_datetime(payment.evidence_submitted_at) }}
                                                 </strong>
                                             </div>
                                         {% endif %}
@@ -502,27 +462,48 @@
                                         {% if payment.paid_at %}
                                             <div class="col-12 col-md-6">
                                                 <small class="text-muted d-block">Payment Date</small>
-                                                <strong>
-                                                    {{ format_company_datetime(payment.paid_at) if payment.paid_at else '—' }}
-                                                </strong>
+                                                <strong>{{ format_company_datetime(payment.paid_at) }}</strong>
                                             </div>
                                         {% endif %}
 
                                     </div>
 
+                                    <!-- RECEIVING BANK DETAILS -->
+                                    {% if payment.bank_name or payment.account_name or payment.account_number %}
+                                        <div class="alert alert-light border mt-3 mb-0">
+                                            <div class="fw-semibold mb-2">
+                                                <i class="bi bi-bank me-2"></i>
+                                                Receiving Bank Details
+                                            </div>
+
+                                            <div class="row g-3">
+                                                <div class="col-12 col-md-4">
+                                                    <small class="text-muted d-block">Bank Name</small>
+                                                    <strong>{{ payment.bank_name or '—' }}</strong>
+                                                </div>
+
+                                                <div class="col-12 col-md-4">
+                                                    <small class="text-muted d-block">Account Name</small>
+                                                    <strong>{{ payment.account_name or '—' }}</strong>
+                                                </div>
+
+                                                <div class="col-12 col-md-4">
+                                                    <small class="text-muted d-block">Account Number</small>
+                                                    <strong>{{ payment.account_number or '—' }}</strong>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+
                                     <!-- EVIDENCE -->
                                     {% if payment.evidence_storage_path %}
-
                                         <div class="alert alert-light border mt-3 mb-3">
-
                                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-
                                                 <div>
                                                     <div class="fw-semibold">
                                                         <i class="bi bi-file-earmark-image me-2"></i>
                                                         Payment Evidence
                                                     </div>
-
                                                     <small class="text-muted">
                                                         Customer uploaded payment evidence.
                                                     </small>
@@ -536,44 +517,29 @@
                                                    target="_blank"
                                                    rel="noopener noreferrer"
                                                    class="btn btn-outline-primary btn-sm rounded-pill px-3">
-
                                                     <i class="bi bi-eye me-1"></i>
                                                     View Evidence
-
                                                 </a>
-
                                             </div>
-
                                         </div>
-
                                     {% endif %}
 
                                     <!-- VERIFICATION NOTES -->
                                     {% if payment.verification_notes %}
-
                                         <div class="mb-3">
-                                            <small class="text-muted d-block">
-                                                Review Notes
-                                            </small>
-
-                                            <div class="small">
-                                                {{ payment.verification_notes }}
-                                            </div>
+                                            <small class="text-muted d-block">Review Notes</small>
+                                            <div class="small">{{ payment.verification_notes }}</div>
                                         </div>
-
                                     {% endif %}
 
                                     {% if payment.verified_at %}
-
                                         <div class="small text-muted mb-3">
                                             Reviewed:
-                                            {{ format_company_datetime(payment.verified_at) if payment.verified_at else '—' }}
-
+                                            {{ format_company_datetime(payment.verified_at) }}
                                             {% if payment.verified_by_user %}
                                                 by {{ payment.verified_by_user.username or payment.verified_by_user.email }}
                                             {% endif %}
                                         </div>
-
                                     {% endif %}
 
                                     <!-- REVIEW ACTIONS -->
@@ -609,6 +575,41 @@
                                                            name="csrf_token"
                                                            value="{{ csrf_token() }}">
 
+                                                    {% if is_bank_transfer %}
+                                                        <div class="alert alert-info small py-2">
+                                                            <i class="bi bi-bank me-1"></i>
+                                                            Enter the bank account that received this transfer.
+                                                        </div>
+
+                                                        <label class="form-label small fw-semibold">
+                                                            Receiving Bank Name
+                                                        </label>
+                                                        <input type="text"
+                                                               name="bank_name"
+                                                               class="form-control form-control-sm mb-2"
+                                                               placeholder="e.g. Access Bank"
+                                                               maxlength="150"
+                                                               required>
+
+                                                        <label class="form-label small fw-semibold">
+                                                            Receiving Account Name
+                                                        </label>
+                                                        <input type="text"
+                                                               name="account_name"
+                                                               class="form-control form-control-sm mb-2"
+                                                               placeholder="Account holder name"
+                                                               maxlength="150">
+
+                                                        <label class="form-label small fw-semibold">
+                                                            Receiving Account Number
+                                                        </label>
+                                                        <input type="text"
+                                                               name="account_number"
+                                                               class="form-control form-control-sm mb-3"
+                                                               placeholder="Account number"
+                                                               maxlength="50">
+                                                    {% endif %}
+
                                                     <label class="form-label small fw-semibold">
                                                         Verification Notes
                                                     </label>
@@ -620,10 +621,8 @@
 
                                                     <button type="submit"
                                                             class="btn btn-success rounded-pill w-100">
-
                                                         <i class="bi bi-check-circle me-2"></i>
                                                         Verify Payment
-
                                                     </button>
 
                                                 </form>
@@ -657,10 +656,8 @@
 
                                                     <button type="submit"
                                                             class="btn btn-outline-danger rounded-pill w-100">
-
                                                         <i class="bi bi-x-circle me-2"></i>
                                                         Reject Payment
-
                                                     </button>
 
                                                 </form>
@@ -691,16 +688,12 @@
 
             <!-- DELIVERY INFORMATION -->
             <div class="card border-0 shadow-sm mb-4">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-1">Delivery Information</h5>
-                    <small class="text-muted">
-                        Customer delivery destination and instructions.
-                    </small>
+                    <small class="text-muted">Customer delivery destination and instructions.</small>
                 </div>
 
                 <div class="card-body px-4 pb-4">
-
                     <div class="mb-3">
                         <small class="text-muted d-block">Delivery Address</small>
                         <div class="fw-medium">{{ order.delivery_address or '—' }}</div>
@@ -711,12 +704,10 @@
                             <small class="text-muted d-block">City</small>
                             {{ order.delivery_city or '—' }}
                         </div>
-
                         <div class="col-md-4">
                             <small class="text-muted d-block">State</small>
                             {{ order.delivery_state or '—' }}
                         </div>
-
                         <div class="col-md-4">
                             <small class="text-muted d-block">Country</small>
                             {{ order.delivery_country or '—' }}
@@ -735,49 +726,36 @@
                             <strong>{{ order.tracking_number }}</strong>
                         </div>
                     {% endif %}
-
                 </div>
             </div>
 
             <!-- ORDER HISTORY -->
             <div class="card border-0 shadow-sm">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-1">Order History</h5>
-                    <small class="text-muted">
-                        Recorded changes and activities.
-                    </small>
+                    <small class="text-muted">Recorded changes and activities.</small>
                 </div>
 
                 <div class="card-body p-4">
-
                     {% if history %}
-
                         <div class="d-flex flex-column gap-4">
-
                             {% for entry in history %}
-
                                 <div class="d-flex gap-3">
-
                                     <div class="text-primary pt-1">
                                         <i class="bi bi-clock-history fs-5"></i>
                                     </div>
 
                                     <div class="flex-grow-1">
-
                                         <div class="d-flex justify-content-between flex-wrap gap-2">
-
                                             <strong>
                                                 {{ entry.status_type }}
                                                 {% if entry.new_status %}
                                                     — {{ entry.new_status }}
                                                 {% endif %}
                                             </strong>
-
                                             <small class="text-muted">
                                                 {{ format_company_datetime(entry.created_at) if entry.created_at else '—' }}
                                             </small>
-
                                         </div>
 
                                         {% if entry.old_status %}
@@ -787,27 +765,17 @@
                                         {% endif %}
 
                                         {% if entry.notes %}
-                                            <p class="text-muted small mb-0 mt-1">
-                                                {{ entry.notes }}
-                                            </p>
+                                            <p class="text-muted small mb-0 mt-1">{{ entry.notes }}</p>
                                         {% endif %}
-
                                     </div>
-
                                 </div>
-
                             {% endfor %}
-
                         </div>
-
                     {% else %}
-
                         <div class="text-muted text-center py-3">
                             No order history available.
                         </div>
-
                     {% endif %}
-
                 </div>
             </div>
 
@@ -818,13 +786,11 @@
 
             <!-- CUSTOMER -->
             <div class="card border-0 shadow-sm mb-4">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-0">Customer</h5>
                 </div>
 
                 <div class="card-body px-4 pb-4">
-
                     <h6 class="fw-semibold">{{ order.customer_name }}</h6>
 
                     <div class="text-muted small mb-2">
@@ -838,43 +804,29 @@
                             {{ order.customer_email }}
                         </div>
                     {% endif %}
-
                 </div>
             </div>
 
             <!-- DELIVERY QUOTATION -->
             {% if current_user.has_permission('manage_storefront_delivery') %}
-
                 <div class="card border-0 shadow-sm mb-4">
-
                     <div class="card-header bg-transparent border-0 p-4">
                         <h5 class="fw-semibold mb-1">Delivery Quotation</h5>
-                        <small class="text-muted">
-                            Set the delivery charge for this order.
-                        </small>
+                        <small class="text-muted">Set the delivery charge for this order.</small>
                     </div>
 
                     <div class="card-body px-4 pb-4">
-
                         <div class="mb-3">
                             <small class="text-muted d-block">Quotation Status</small>
 
                             {% if order.delivery_fee_status == 'Accepted' %}
-                                <span class="badge rounded-pill text-bg-success">
-                                    Accepted by Customer
-                                </span>
+                                <span class="badge rounded-pill text-bg-success">Accepted by Customer</span>
                             {% elif order.delivery_fee_status == 'Quoted' %}
-                                <span class="badge rounded-pill text-bg-warning">
-                                    Awaiting Customer Acceptance
-                                </span>
+                                <span class="badge rounded-pill text-bg-warning">Awaiting Customer Acceptance</span>
                             {% elif order.delivery_fee_status == 'Not Required' %}
-                                <span class="badge rounded-pill text-bg-secondary">
-                                    Not Required
-                                </span>
+                                <span class="badge rounded-pill text-bg-secondary">Not Required</span>
                             {% else %}
-                                <span class="badge rounded-pill text-bg-secondary">
-                                    Pending Quote
-                                </span>
+                                <span class="badge rounded-pill text-bg-secondary">Pending Quote</span>
                             {% endif %}
                         </div>
 
@@ -893,9 +845,7 @@
                             <form method="POST"
                                   action="{{ url_for('storefront_admin.quote_delivery', order_id=order.id) }}">
 
-                                <input type="hidden"
-                                       name="csrf_token"
-                                       value="{{ csrf_token() }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                 <label for="delivery_fee" class="form-label small fw-semibold">
                                     Delivery Fee ({{ currency_code }})
@@ -910,20 +860,15 @@
                                        value="{{ order.delivery_fee or 0 }}"
                                        required>
 
-                                <button type="submit"
-                                        class="btn btn-primary rounded-pill w-100">
+                                <button type="submit" class="btn btn-primary rounded-pill w-100">
                                     <i class="bi bi-send me-2"></i>
                                     Save Delivery Quotation
                                 </button>
-
                             </form>
-
                         {% else %}
-
                             <p class="text-muted small mb-0">
                                 Delivery quotation can no longer be changed because payment activity has started or the order is no longer eligible.
                             </p>
-
                         {% endif %}
 
                         {% if order.delivery_fee_status == 'Quoted' %}
@@ -935,15 +880,12 @@
                                 The customer has accepted the delivery fee.
                             </div>
                         {% endif %}
-
                     </div>
                 </div>
-
             {% endif %}
 
             <!-- ORDER ACTIONS -->
             <div class="card border-0 shadow-sm mb-4">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-0">Order Actions</h5>
                 </div>
@@ -952,100 +894,65 @@
 
                     {% if current_user.has_permission('manage_storefront_orders') %}
 
-                        <!-- CONFIRM ORDER -->
                         {% if order.order_status in ['Awaiting Confirmation', 'Pending Confirmation'] %}
-
                             <form method="POST"
                                   action="{{ url_for('storefront_admin.confirm_order', order_id=order.id) }}"
                                   class="mb-3">
-
-                                <input type="hidden"
-                                       name="csrf_token"
-                                       value="{{ csrf_token() }}">
-
-                                <button type="submit"
-                                        class="btn btn-success rounded-pill w-100">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-success rounded-pill w-100">
                                     <i class="bi bi-check-circle me-2"></i>
                                     Confirm Order
                                 </button>
-
                             </form>
-
                         {% endif %}
 
-                        <!-- DISPATCH ORDER -->
                         {% if order.order_status in ['Confirmed', 'Processing'] and not order.dispatched_at %}
-
                             <form method="POST"
                                   action="{{ url_for('storefront_admin.dispatch_order', order_id=order.id) }}"
                                   class="mb-3"
                                   onsubmit="return confirm('Are you sure you want to dispatch this order? Reserved stock will be deducted from this branch.');">
-
-                                <input type="hidden"
-                                       name="csrf_token"
-                                       value="{{ csrf_token() }}">
-
-                                <button type="submit"
-                                        class="btn btn-primary rounded-pill w-100">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-primary rounded-pill w-100">
                                     <i class="bi bi-truck me-2"></i>
                                     Dispatch Order
                                 </button>
-
                             </form>
 
                             <div class="alert alert-info border-0 small">
                                 <i class="bi bi-info-circle me-2"></i>
                                 Dispatching deducts reserved stock and changes the delivery status to In Transit.
                             </div>
-
                         {% endif %}
 
-                        <!-- MARK AS DELIVERED -->
                         {% if order.order_status == 'Dispatched'
                               and order.delivery_status == 'In Transit'
                               and order.dispatched_at %}
-
                             <form method="POST"
                                   action="{{ url_for('storefront_admin.deliver_order', order_id=order.id) }}"
                                   class="mb-3"
                                   onsubmit="return confirm('Confirm that this order has been delivered to the customer?');">
-
-                                <input type="hidden"
-                                       name="csrf_token"
-                                       value="{{ csrf_token() }}">
-
-                                <button type="submit"
-                                        class="btn btn-success rounded-pill w-100">
-
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-success rounded-pill w-100">
                                     <i class="bi bi-check-circle me-2"></i>
                                     Mark as Delivered
-
                                 </button>
-
                             </form>
 
                             <div class="alert alert-info border-0 small">
                                 <i class="bi bi-truck me-2"></i>
                                 This order has been dispatched and is currently in transit. Confirm delivery only after the customer has received the order.
                             </div>
-
                         {% endif %}
 
-                        <!-- CANCEL ORDER -->
                         {% if order.order_status not in ['Cancelled', 'Delivered', 'Returned'] and not order.dispatched_at %}
-
                             <hr>
 
                             <form method="POST"
                                   action="{{ url_for('storefront_admin.cancel_order', order_id=order.id) }}"
                                   onsubmit="return confirm('Are you sure you want to cancel this order?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                                <input type="hidden"
-                                       name="csrf_token"
-                                       value="{{ csrf_token() }}">
-
-                                <label for="cancellation_reason"
-                                       class="form-label small fw-semibold">
+                                <label for="cancellation_reason" class="form-label small fw-semibold">
                                     Cancellation Reason
                                 </label>
 
@@ -1056,42 +963,31 @@
                                           placeholder="Enter reason for cancellation..."
                                           required></textarea>
 
-                                <button type="submit"
-                                        class="btn btn-outline-danger rounded-pill w-100">
+                                <button type="submit" class="btn btn-outline-danger rounded-pill w-100">
                                     <i class="bi bi-x-circle me-2"></i>
                                     Cancel Order
                                 </button>
-
                             </form>
 
                         {% elif order.dispatched_at and order.delivery_status != 'Delivered' %}
-
                             <div class="alert alert-warning border-0 small mb-0">
                                 <i class="bi bi-info-circle me-2"></i>
                                 This order has been dispatched. Cancellation requires staff intervention.
                             </div>
 
                         {% elif order.delivery_status == 'Delivered' or order.order_status == 'Delivered' %}
-
                             <div class="alert alert-success border-0 small mb-0">
                                 <i class="bi bi-check-circle me-2"></i>
                                 This order has been successfully marked as delivered.
                             </div>
-
                         {% else %}
-
-                            <div class="text-muted small">
-                                No further order actions are available.
-                            </div>
-
+                            <div class="text-muted small">No further order actions are available.</div>
                         {% endif %}
 
                     {% else %}
-
                         <p class="text-muted small mb-0">
                             You do not have permission to manage this order.
                         </p>
-
                     {% endif %}
 
                 </div>
@@ -1099,81 +995,55 @@
 
             <!-- STOCK RESERVATIONS -->
             <div class="card border-0 shadow-sm">
-
                 <div class="card-header bg-transparent border-0 p-4">
                     <h5 class="fw-semibold mb-1">Stock Reservations</h5>
-                    <small class="text-muted">
-                        Reserved inventory for this order.
-                    </small>
+                    <small class="text-muted">Reserved inventory for this order.</small>
                 </div>
 
                 <div class="card-body px-4 pb-4">
-
                     {% if reservations %}
-
                         {% for reservation in reservations %}
-
                             <div class="border-bottom py-3">
-
                                 <div class="d-flex justify-content-between gap-2">
-
                                     <strong>
                                         {{ reservation.product.name if reservation.product else 'Product #' ~ reservation.product_id }}
                                     </strong>
 
                                     {% if reservation.status == 'Active' %}
-                                        <span class="badge rounded-pill text-bg-warning">
-                                            Active
-                                        </span>
+                                        <span class="badge rounded-pill text-bg-warning">Active</span>
                                     {% elif reservation.status == 'Consumed' %}
-                                        <span class="badge rounded-pill text-bg-success">
-                                            Consumed
-                                        </span>
+                                        <span class="badge rounded-pill text-bg-success">Consumed</span>
                                     {% else %}
                                         <span class="badge rounded-pill text-bg-secondary">
                                             {{ reservation.status }}
                                         </span>
                                     {% endif %}
-
                                 </div>
 
-                                <small class="text-muted">
-                                    Quantity: {{ reservation.quantity }}
-                                </small>
+                                <small class="text-muted">Quantity: {{ reservation.quantity }}</small>
 
                                 {% if reservation.expires_at %}
                                     <br>
                                     <small class="text-muted">
-                                        Expires:
-                                        {{ format_company_datetime(reservation.expires_at) if reservation.expires_at else '—' }}
+                                        Expires: {{ format_company_datetime(reservation.expires_at) }}
                                     </small>
                                 {% endif %}
 
                                 {% if reservation.consumed_at %}
                                     <br>
                                     <small class="text-success">
-                                        Consumed:
-                                        {{ format_company_datetime(reservation.consumed_at) if reservation.consumed_at else '—' }}
+                                        Consumed: {{ format_company_datetime(reservation.consumed_at) }}
                                     </small>
                                 {% endif %}
-
                             </div>
-
                         {% endfor %}
-
                     {% else %}
-
-                        <p class="text-muted small mb-0">
-                            No stock reservations found for this order.
-                        </p>
-
+                        <p class="text-muted small mb-0">No stock reservations found for this order.</p>
                     {% endif %}
-
                 </div>
             </div>
 
         </div>
-
     </div>
 
 </div>
