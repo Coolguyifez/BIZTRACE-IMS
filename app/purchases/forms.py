@@ -79,7 +79,7 @@ class PurchaseForm(FlaskForm):
     )
 
     tax = DecimalField(
-        "Tax",
+        "VAT",
         places=2,
         default=0,
         validators=[
