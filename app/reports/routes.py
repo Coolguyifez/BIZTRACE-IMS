@@ -896,6 +896,7 @@ def report_dashboard():
     )
 
 
+
 # =========================================================
 # SALES REPORT
 # =========================================================
@@ -954,13 +955,8 @@ def sales_report():
         ""
     ).strip()
 
-    start_date = parse_date(
-        start_date_string
-    )
-
-    end_date = parse_date(
-        end_date_string
-    )
+    start_date = parse_date(start_date_string)
+    end_date = parse_date(end_date_string)
 
     # =====================================================
     # DEFAULT DATE RANGE
@@ -969,37 +965,21 @@ def sales_report():
 
     if not start_date and not end_date:
 
-        start_date = today.replace(
-            day=1
-        )
-
+        start_date = today.replace(day=1)
         end_date = today
 
-        start_date_string = (
-            start_date.isoformat()
-        )
-
-        end_date_string = (
-            end_date.isoformat()
-        )
+        start_date_string = start_date.isoformat()
+        end_date_string = end_date.isoformat()
 
     elif start_date and not end_date:
 
         end_date = today
-
-        end_date_string = (
-            end_date.isoformat()
-        )
+        end_date_string = end_date.isoformat()
 
     elif end_date and not start_date:
 
-        start_date = end_date.replace(
-            day=1
-        )
-
-        start_date_string = (
-            start_date.isoformat()
-        )
+        start_date = end_date.replace(day=1)
+        start_date_string = start_date.isoformat()
 
     # =====================================================
     # PREVENT REVERSED DATE RANGE
@@ -1012,13 +992,8 @@ def sales_report():
             start_date
         )
 
-        start_date_string = (
-            start_date.isoformat()
-        )
-
-        end_date_string = (
-            end_date.isoformat()
-        )
+        start_date_string = start_date.isoformat()
+        end_date_string = end_date.isoformat()
 
     # =====================================================
     # REPORT DATE/TIME RANGE
@@ -1039,16 +1014,12 @@ def sales_report():
         tzinfo=company_timezone
     )
 
-    start_datetime = (
-        local_start_datetime.astimezone(
-            timezone.utc
-        )
+    start_datetime = local_start_datetime.astimezone(
+        timezone.utc
     )
 
-    end_datetime = (
-        local_end_datetime.astimezone(
-            timezone.utc
-        )
+    end_datetime = local_end_datetime.astimezone(
+        timezone.utc
     )
 
     # =====================================================
@@ -1057,9 +1028,7 @@ def sales_report():
 
     sales_query = Sale.query.filter(
         Sale.company_id == company_id,
-
         Sale.sale_date >= start_datetime,
-
         Sale.sale_date < end_datetime
     )
 
@@ -1075,9 +1044,7 @@ def sales_report():
 
     sales = (
         sales_query
-        .order_by(
-            Sale.sale_date.asc()
-        )
+        .order_by(Sale.sale_date.asc())
         .all()
     )
 
@@ -1088,9 +1055,7 @@ def sales_report():
     total_sales = money(
         sales_query.with_entities(
             func.coalesce(
-                func.sum(
-                    Sale.total
-                ),
+                func.sum(Sale.total),
                 0
             )
         ).scalar()
@@ -1099,9 +1064,7 @@ def sales_report():
     total_paid = money(
         sales_query.with_entities(
             func.coalesce(
-                func.sum(
-                    Sale.paid_amount
-                ),
+                func.sum(Sale.paid_amount),
                 0
             )
         ).scalar()
@@ -1110,17 +1073,13 @@ def sales_report():
     total_balance = money(
         sales_query.with_entities(
             func.coalesce(
-                func.sum(
-                    Sale.balance
-                ),
+                func.sum(Sale.balance),
                 0
             )
         ).scalar()
     )
 
-    total_transactions = (
-        sales_query.count()
-    )
+    total_transactions = sales_query.count()
 
     average_sale = (
         total_sales / total_transactions
@@ -1164,39 +1123,29 @@ def sales_report():
     # =====================================================
 
     product_lines_query = (
-        db.session.query(
-            SaleItem
-        )
+        db.session.query(SaleItem)
         .join(
             Sale,
             Sale.id == SaleItem.sale_id
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "product"
         )
     )
 
     service_lines_query = (
-        db.session.query(
-            SaleItem
-        )
+        db.session.query(SaleItem)
         .join(
             Sale,
             Sale.id == SaleItem.sale_id
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "service"
         )
     )
@@ -1222,16 +1171,12 @@ def sales_report():
     product_sales_summary = (
         product_lines_query.with_entities(
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
             ).label("total"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
             ).label("quantity")
         )
@@ -1253,16 +1198,12 @@ def sales_report():
     service_sales_summary = (
         service_lines_query.with_entities(
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
             ).label("total"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
             ).label("quantity")
         )
@@ -1279,18 +1220,13 @@ def sales_report():
 
     # =====================================================
     # SERVICE TRANSACTIONS
-    #
-    # Count distinct sales containing at least one
-    # service line.
     # =====================================================
 
     service_transactions = (
         service_lines_query
         .with_entities(
             func.count(
-                func.distinct(
-                    SaleItem.sale_id
-                )
+                func.distinct(SaleItem.sale_id)
             )
         )
         .scalar()
@@ -1299,18 +1235,13 @@ def sales_report():
 
     # =====================================================
     # PRODUCT TRANSACTIONS
-    #
-    # Count distinct sales containing at least one
-    # product line.
     # =====================================================
 
     product_transactions = (
         product_lines_query
         .with_entities(
             func.count(
-                func.distinct(
-                    SaleItem.sale_id
-                )
+                func.distinct(SaleItem.sale_id)
             )
         )
         .scalar()
@@ -1318,28 +1249,8 @@ def sales_report():
     )
 
     # =====================================================
-    # PAYMENT STATUS CHART
-    # =====================================================
-
-    payment_status_chart = [
-        {
-            "status": "Paid",
-            "total": paid_count
-        },
-        {
-            "status": "Partially Paid",
-            "total": partial_count
-        },
-        {
-            "status": "Unpaid",
-            "total": unpaid_count
-        }
-    ]
-
-    # =====================================================
     # DAILY SALES
-    #
-    # Group by company-local calendar date.
+    # Group by company-local calendar date
     # =====================================================
 
     daily_sales_totals = {}
@@ -1382,46 +1293,30 @@ def sales_report():
     daily_sales = [
         {
             "date": sale_day.isoformat(),
-
             "total": float(total)
         }
-
-        for sale_day, total
-        in sorted(
+        for sale_day, total in sorted(
             daily_sales_totals.items()
         )
     ]
 
     # =====================================================
     # TOP PRODUCTS BY SALES VALUE
-    #
-    # Services are excluded.
-    # Raw materials are excluded.
     # =====================================================
 
     top_product_rows = (
         db.session.query(
-            Product.name.label(
-                "product_name"
-            ),
+            Product.name.label("product_name"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
-            ).label(
-                "quantity"
-            ),
+            ).label("quantity"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
-            ).label(
-                "total"
-            )
+            ).label("total")
         )
         .join(
             SaleItem,
@@ -1433,13 +1328,9 @@ def sales_report():
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "product",
-
             Product.classification.in_([
                 "standard",
                 "finished_good"
@@ -1462,9 +1353,7 @@ def sales_report():
             Product.name
         )
         .order_by(
-            func.sum(
-                SaleItem.total
-            ).desc()
+            func.sum(SaleItem.total).desc()
         )
         .limit(10)
         .all()
@@ -1473,16 +1362,9 @@ def sales_report():
     top_products = [
         {
             "name": row.product_name,
-
-            "quantity": float(
-                row.quantity or 0
-            ),
-
-            "total": float(
-                row.total or 0
-            )
+            "quantity": float(row.quantity or 0),
+            "total": float(row.total or 0)
         }
-
         for row in top_product_rows
     ]
 
@@ -1492,27 +1374,17 @@ def sales_report():
 
     top_product_quantity_query = (
         db.session.query(
-            Product.name.label(
-                "product_name"
-            ),
+            Product.name.label("product_name"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
-            ).label(
-                "quantity"
-            ),
+            ).label("quantity"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
-            ).label(
-                "total"
-            )
+            ).label("total")
         )
         .join(
             SaleItem,
@@ -1524,13 +1396,9 @@ def sales_report():
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "product",
-
             Product.classification.in_([
                 "standard",
                 "finished_good"
@@ -1553,9 +1421,7 @@ def sales_report():
             Product.name
         )
         .order_by(
-            func.sum(
-                SaleItem.quantity
-            ).desc()
+            func.sum(SaleItem.quantity).desc()
         )
         .limit(10)
         .all()
@@ -1564,57 +1430,31 @@ def sales_report():
     top_products_by_quantity = [
         {
             "name": row.product_name,
-
-            "quantity": float(
-                row.quantity or 0
-            ),
-
-            "total": float(
-                row.total or 0
-            )
+            "quantity": float(row.quantity or 0),
+            "total": float(row.total or 0)
         }
-
         for row in top_product_quantity_rows
     ]
 
     # =====================================================
     # TOP SERVICES BY SALES VALUE
-    #
-    # Services use:
-    # SaleItem.item_type = "service"
-    # SaleItem.service_id
-    # SaleItem.item_name
-    #
-    # They do not use Product records.
     # =====================================================
 
     top_service_rows_query = (
         db.session.query(
-            SaleItem.service_id.label(
-                "service_id"
-            ),
+            SaleItem.service_id.label("service_id"),
 
-            SaleItem.item_name.label(
-                "service_name"
-            ),
+            SaleItem.item_name.label("service_name"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
-            ).label(
-                "quantity"
-            ),
+            ).label("quantity"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
-            ).label(
-                "total"
-            )
+            ).label("total")
         )
         .join(
             Sale,
@@ -1622,11 +1462,8 @@ def sales_report():
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "service"
         )
     )
@@ -1646,9 +1483,7 @@ def sales_report():
             SaleItem.item_name
         )
         .order_by(
-            func.sum(
-                SaleItem.total
-            ).desc()
+            func.sum(SaleItem.total).desc()
         )
         .limit(10)
         .all()
@@ -1657,21 +1492,10 @@ def sales_report():
     top_services = [
         {
             "id": row.service_id,
-
-            "name": (
-                row.service_name
-                or "Unnamed Service"
-            ),
-
-            "quantity": float(
-                row.quantity or 0
-            ),
-
-            "total": float(
-                row.total or 0
-            )
+            "name": row.service_name or "Unnamed Service",
+            "quantity": float(row.quantity or 0),
+            "total": float(row.total or 0)
         }
-
         for row in top_service_rows
     ]
 
@@ -1681,31 +1505,19 @@ def sales_report():
 
     top_service_quantity_query = (
         db.session.query(
-            SaleItem.service_id.label(
-                "service_id"
-            ),
+            SaleItem.service_id.label("service_id"),
 
-            SaleItem.item_name.label(
-                "service_name"
-            ),
+            SaleItem.item_name.label("service_name"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.quantity
-                ),
+                func.sum(SaleItem.quantity),
                 0
-            ).label(
-                "quantity"
-            ),
+            ).label("quantity"),
 
             func.coalesce(
-                func.sum(
-                    SaleItem.total
-                ),
+                func.sum(SaleItem.total),
                 0
-            ).label(
-                "total"
-            )
+            ).label("total")
         )
         .join(
             Sale,
@@ -1713,11 +1525,8 @@ def sales_report():
         )
         .filter(
             Sale.company_id == company_id,
-
             Sale.sale_date >= start_datetime,
-
             Sale.sale_date < end_datetime,
-
             SaleItem.item_type == "service"
         )
     )
@@ -1737,9 +1546,7 @@ def sales_report():
             SaleItem.item_name
         )
         .order_by(
-            func.sum(
-                SaleItem.quantity
-            ).desc()
+            func.sum(SaleItem.quantity).desc()
         )
         .limit(10)
         .all()
@@ -1748,21 +1555,10 @@ def sales_report():
     top_services_by_quantity = [
         {
             "id": row.service_id,
-
-            "name": (
-                row.service_name
-                or "Unnamed Service"
-            ),
-
-            "quantity": float(
-                row.quantity or 0
-            ),
-
-            "total": float(
-                row.total or 0
-            )
+            "name": row.service_name or "Unnamed Service",
+            "quantity": float(row.quantity or 0),
+            "total": float(row.total or 0)
         }
-
         for row in top_service_quantity_rows
     ]
 
@@ -1773,20 +1569,17 @@ def sales_report():
     sales_type_chart = [
         {
             "type": "Products",
-            "total": float(
-                total_product_sales
-            )
+            "total": float(total_product_sales)
         },
         {
             "type": "Services",
-            "total": float(
-                total_service_sales
-            )
+            "total": float(total_service_sales)
         }
     ]
 
     # =====================================================
     # EXPORT TABLE
+    # Includes Charges and VAT separately
     # =====================================================
 
     export_rows = []
@@ -1800,19 +1593,13 @@ def sales_report():
         customer_name = "Walk-in Customer"
 
         if sale.customer:
-
-            customer_name = (
-                sale.customer.name
-            )
+            customer_name = sale.customer.name
 
         # -------------------------------------------------
         # PAYMENT STATUS
         # -------------------------------------------------
 
-        payment_status = (
-            sale.payment_status
-            or "Unpaid"
-        )
+        payment_status = sale.payment_status or "Unpaid"
 
         # -------------------------------------------------
         # REMARK
@@ -1870,9 +1657,7 @@ def sales_report():
 
         export_rows.append(
             {
-                "invoice_number": (
-                    sale.invoice_number
-                ),
+                "invoice_number": sale.invoice_number,
 
                 "date": local_sale_date,
 
@@ -1886,10 +1671,18 @@ def sales_report():
                     sale.discount
                 ),
 
+                # Sale.tax represents Charges.
+                # For storefront sales, this is the delivery fee.
                 "tax": money(
                     sale.tax
                 ),
 
+                # VAT is a separate amount.
+                "vat_amount": money(
+                    sale.vat_amount or 0
+                ),
+
+                # Total already includes Charges and VAT.
                 "total": money(
                     sale.total
                 ),
@@ -1920,7 +1713,6 @@ def sales_report():
         # -------------------------------------------------
 
         start_date=start_date_string,
-
         end_date=end_date_string,
 
         # -------------------------------------------------
@@ -1928,7 +1720,6 @@ def sales_report():
         # -------------------------------------------------
 
         company_wide=company_wide,
-
         current_branch=current_branch,
 
         # -------------------------------------------------
@@ -1936,7 +1727,6 @@ def sales_report():
         # -------------------------------------------------
 
         company_settings=settings,
-
         company_timezone=company_timezone,
 
         # -------------------------------------------------
@@ -1944,13 +1734,9 @@ def sales_report():
         # -------------------------------------------------
 
         total_sales=total_sales,
-
         total_paid=total_paid,
-
         total_balance=total_balance,
-
         total_transactions=total_transactions,
-
         average_sale=average_sale,
 
         # -------------------------------------------------
@@ -1958,9 +1744,7 @@ def sales_report():
         # -------------------------------------------------
 
         total_product_sales=total_product_sales,
-
         total_product_quantity=total_product_quantity,
-
         product_transactions=product_transactions,
 
         # -------------------------------------------------
@@ -1968,9 +1752,7 @@ def sales_report():
         # -------------------------------------------------
 
         total_service_sales=total_service_sales,
-
         total_service_quantity=total_service_quantity,
-
         service_transactions=service_transactions,
 
         # -------------------------------------------------
@@ -1978,11 +1760,8 @@ def sales_report():
         # -------------------------------------------------
 
         paid_count=paid_count,
-
         partial_count=partial_count,
-
         unpaid_count=unpaid_count,
-
         payment_status_chart=payment_status_chart,
 
         # -------------------------------------------------
@@ -2002,20 +1781,14 @@ def sales_report():
         # -------------------------------------------------
 
         top_products=top_products,
-
-        top_products_by_quantity=(
-            top_products_by_quantity
-        ),
+        top_products_by_quantity=top_products_by_quantity,
 
         # -------------------------------------------------
         # TOP SERVICES
         # -------------------------------------------------
 
         top_services=top_services,
-
-        top_services_by_quantity=(
-            top_services_by_quantity
-        ),
+        top_services_by_quantity=top_services_by_quantity,
 
         # -------------------------------------------------
         # EXPORT DATA
@@ -2023,6 +1796,7 @@ def sales_report():
 
         export_rows=export_rows
     )
+
 
 
 # =========================================================
