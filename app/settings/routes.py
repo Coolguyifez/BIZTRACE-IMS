@@ -6,7 +6,7 @@ from flask import (
     url_for,
     flash,
 )
-
+from decimal import Decimal, InvalidOperation
 from flask_login import (
     login_required,
     current_user,
@@ -338,6 +338,53 @@ def index():
     # ========================================================
 
     if request.method == "POST":
+
+        # ====================================================
+        # VAT SETTINGS
+        # ====================================================
+
+        vat_enabled = (
+            request.form.get("vat_enabled") == "on"
+        )
+
+        try:
+            vat_percentage = Decimal(
+                request.form.get(
+                    "vat_percentage",
+                    "0.00"
+                ).strip() or "0.00"
+            )
+
+        except (InvalidOperation, ValueError, TypeError):
+
+            flash(
+                "Please enter a valid VAT percentage.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("settings.index")
+            )
+
+        # VAT percentage must be between 0 and 100.
+        if not vat_percentage.is_finite() or not (
+            Decimal("0") <= vat_percentage <= Decimal("100")
+        ):
+
+            flash(
+                "VAT percentage must be between 0 and 100.",
+                "danger",
+            )
+
+            return redirect(
+                url_for("settings.index")
+            )
+
+        settings.vat_enabled = vat_enabled
+
+        settings.vat_percentage = vat_percentage.quantize(
+            Decimal("0.01")
+        )
 
         # ====================================================
         # GENERAL / CURRENCY
@@ -707,6 +754,13 @@ def reset():
         settings.reserve_stock = True
         settings.low_stock_notifications = True
         settings.stock_adjustment_requires_note = True
+
+        # ----------------------------------------------------
+        # VAT
+        # ----------------------------------------------------
+
+        settings.vat_enabled = False
+        settings.vat_percentage = Decimal("0.00")
 
         # ----------------------------------------------------
         # SYSTEM
