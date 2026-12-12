@@ -871,6 +871,22 @@ Settings
         color: #4ba3ff;
     }
 
+    html[data-theme="dark"] #vatStatus,
+    html.system-dark #vatStatus {
+        background: #111317 !important;
+        border-color: #343940;
+    }
+
+    html[data-theme="dark"] #vatStatus .text-success,
+    html.system-dark #vatStatus .text-success {
+        color: #55d69e !important;
+    }
+
+    html[data-theme="dark"] #vatStatus .text-secondary,
+    html.system-dark #vatStatus .text-secondary {
+        color: #969ca7 !important;
+    }
+
     html[data-theme="dark"] .settings-section-header,
     html.system-dark .settings-section-header {
         border-color: #292d33;
@@ -1262,6 +1278,15 @@ Settings
             <button
                 type="button"
                 class="settings-nav-item"
+                data-target="vat"
+            >
+                <i class="bi bi-percent"></i>
+                VAT
+            </button>
+
+            <button
+                type="button"
+                class="settings-nav-item"
                 data-target="datetime"
             >
                 <i class="bi bi-calendar3"></i>
@@ -1582,6 +1607,208 @@ Settings
                     </div>
 
                 </section>
+
+                <!-- =========================================
+                    VAT SETTINGS
+                    ========================================= -->
+
+                <section
+                    class="settings-section"
+                    id="vat"
+                >
+
+                    <div class="settings-section-header">
+
+                        <div class="settings-section-icon">
+                            <i class="bi bi-percent"></i>
+                        </div>
+
+                        <div>
+
+                            <h2 class="settings-section-title">
+                                Value Added Tax (VAT)
+                            </h2>
+
+                            <p class="settings-section-description">
+                                Configure the VAT applied to eligible sales and storefront orders.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="settings-section-body">
+
+                        <div class="notification-info">
+
+                            <div class="notification-info-icon">
+                                <i class="bi bi-info-circle"></i>
+                            </div>
+
+                            <div>
+
+                                <p class="notification-info-title">
+                                    VAT is separate from Charges
+                                </p>
+
+                                <p class="notification-info-text">
+                                    VAT is calculated separately from existing charges.
+                                    Disabling VAT does not remove or change your existing
+                                    charges and tax configuration.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="settings-toggle-row">
+
+                            <div class="settings-toggle-content">
+
+                                <p class="settings-toggle-title">
+                                    Enable VAT
+                                </p>
+
+                                <p class="settings-toggle-description">
+                                    Apply the configured VAT percentage to eligible transactions
+                                    created by this company.
+                                </p>
+
+                            </div>
+
+
+                            <label class="settings-switch">
+
+                                <input
+                                    type="checkbox"
+                                    name="vat_enabled"
+                                    id="vatEnabled"
+                                    {% if settings.vat_enabled %}
+                                        checked
+                                    {% endif %}
+                                >
+
+                                <span class="settings-switch-slider"></span>
+
+                            </label>
+
+                        </div>
+
+
+                        <div class="settings-grid mt-4">
+
+                            <div class="settings-field">
+
+                                <label
+                                    for="vatPercentage"
+                                    class="settings-label"
+                                >
+                                    VAT percentage (%)
+                                </label>
+
+                                <input
+                                    type="number"
+                                    name="vat_percentage"
+                                    id="vatPercentage"
+                                    class="settings-input"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    value="{{ '%.2f'|format(settings.vat_percentage or 0) }}"
+                                    placeholder="7.50"
+                                    required
+                                >
+
+                                <div class="settings-help">
+                                    Enter a percentage between 0 and 100.
+                                    For example, enter 7.50 for 7.5% VAT.
+                                </div>
+
+                            </div>
+
+
+                            <div class="settings-field">
+
+                                <label class="settings-label">
+                                    VAT status
+                                </label>
+
+                                <div
+                                    class="settings-input d-flex align-items-center"
+                                    id="vatStatus"
+                                    style="background: #f8fafc;"
+                                >
+                                    {% if settings.vat_enabled %}
+                                        <span class="text-success fw-semibold">
+                                            <i class="bi bi-check-circle me-1"></i>
+                                            VAT enabled
+                                        </span>
+                                    {% else %}
+                                        <span class="text-secondary fw-semibold">
+                                            <i class="bi bi-pause-circle me-1"></i>
+                                            VAT disabled
+                                        </span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="settings-help">
+                                    VAT is only applied when this setting is enabled.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="number-preview mt-4">
+
+                            <div class="number-preview-label">
+                                VAT calculation example
+                            </div>
+
+                            <div class="settings-grid">
+
+                                <div class="number-preview-item">
+
+                                    <div class="number-preview-name">
+                                        Example taxable amount
+                                    </div>
+
+                                    <div class="number-preview-value">
+                                        <span id="vatExampleAmount">1,000.00</span>
+                                    </div>
+
+                                </div>
+
+
+                                <div class="number-preview-item">
+
+                                    <div class="number-preview-name">
+                                        VAT amount
+                                    </div>
+
+                                    <div class="number-preview-value">
+                                        <span id="vatExampleResult">0.00</span>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                            <div class="settings-help mt-3">
+                                This is an illustrative calculation using the configured
+                                percentage. Actual VAT is calculated by the transaction
+                                processing logic.
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
 
 
                 <!-- =========================================
@@ -3083,6 +3310,126 @@ Settings
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+
+
+    /* =====================================================
+        VAT SETTINGS PREVIEW
+        ===================================================== */
+
+    const vatEnabled = document.getElementById(
+        "vatEnabled"
+    );
+
+    const vatPercentage = document.getElementById(
+        "vatPercentage"
+    );
+
+    const vatStatus = document.getElementById(
+        "vatStatus"
+    );
+
+    const vatExampleAmount = document.getElementById(
+        "vatExampleAmount"
+    );
+
+    const vatExampleResult = document.getElementById(
+        "vatExampleResult"
+    );
+
+
+    function updateVatPreview() {
+
+        if (
+            !vatEnabled ||
+            !vatPercentage
+        ) {
+            return;
+        }
+
+        let percentage = parseFloat(
+            vatPercentage.value
+        );
+
+        if (
+            !Number.isFinite(percentage) ||
+            percentage < 0 ||
+            percentage > 100
+        ) {
+            percentage = 0;
+        }
+
+        const enabled = vatEnabled.checked;
+
+        const exampleAmount = 1000;
+
+        const vatAmount = enabled
+            ? exampleAmount * percentage / 100
+            : 0;
+
+        if (vatStatus) {
+
+            if (enabled) {
+
+                vatStatus.innerHTML = `
+                    <span class="text-success fw-semibold">
+                        <i class="bi bi-check-circle me-1"></i>
+                        VAT enabled
+                    </span>
+                `;
+
+            } else {
+
+                vatStatus.innerHTML = `
+                    <span class="text-secondary fw-semibold">
+                        <i class="bi bi-pause-circle me-1"></i>
+                        VAT disabled
+                    </span>
+                `;
+
+            }
+
+        }
+
+        if (vatExampleAmount) {
+            vatExampleAmount.textContent =
+                exampleAmount.toLocaleString(
+                    undefined,
+                    {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }
+                );
+        }
+
+        if (vatExampleResult) {
+            vatExampleResult.textContent =
+                vatAmount.toLocaleString(
+                    undefined,
+                    {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }
+                );
+        }
+
+    }
+
+
+    if (vatEnabled) {
+        vatEnabled.addEventListener(
+            "change",
+            updateVatPreview
+        );
+    }
+
+    if (vatPercentage) {
+        vatPercentage.addEventListener(
+            "input",
+            updateVatPreview
+        );
+    }
+
+    updateVatPreview();
 
     /* =====================================================
        SETTINGS NAVIGATION
