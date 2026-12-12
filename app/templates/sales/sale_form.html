@@ -539,7 +539,7 @@ New Sale
                         <div class="mb-3">
 
                             <label class="form-label small fw-semibold">
-                                Tax
+                                Charge
                             </label>
 
                             {{ form.tax(
@@ -547,6 +547,19 @@ New Sale
                                 id="taxInput"
                             ) }}
 
+                        </div>
+
+                        <div class="summary-row">
+                            <span class="fw-semibold">
+                                VAT
+                                <small id="vatPercentageLabel" class="text-muted">
+                                    ({{ settings.vat_percentage if settings and settings.vat_enabled else 0 }}%)
+                                </small>
+                            </span>
+
+                            <strong id="vatDisplay">
+                                {{ format_currency(0, settings) if settings else "0.00" }}
+                            </strong>
                         </div>
 
 
@@ -2132,6 +2145,7 @@ New Sale
 
 
 
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -2146,7 +2160,11 @@ document.addEventListener("DOMContentLoaded", function () {
         currencyPosition: {{ get_currency_position()|tojson }},
         dateFormat: {{ get_date_format()|tojson }},
         timeFormat: {{ get_time_format()|tojson }},
-        timezone: {{ get_company_timezone_name()|tojson }}
+        timezone: {{ get_company_timezone_name()|tojson }},
+
+        // Existing company VAT settings
+        vatEnabled: {{ (settings.vat_enabled if settings else false)|tojson }},
+        vatPercentage: {{ (settings.vat_percentage if settings else 0)|float|tojson }}
     };
 
     const DECIMALS = Number.isInteger(Number(COMPANY_SETTINGS.decimalPlaces))
@@ -2172,6 +2190,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const taxInput = document.getElementById("taxInput");
 
     const subtotalDisplay = document.getElementById("subtotalDisplay");
+    const vatDisplay = document.getElementById("vatDisplay");
+    const vatPercentageLabel = document.getElementById("vatPercentageLabel");
+
     const totalDisplay = document.getElementById("totalDisplay");
     const balanceDisplay = document.getElementById("balanceDisplay");
 
@@ -2189,6 +2210,14 @@ document.addEventListener("DOMContentLoaded", function () {
     function numberValue(value) {
         const result = Number(value);
         return Number.isFinite(result) ? result : 0;
+    }
+
+    function roundCurrency(value) {
+        const factor = Math.pow(10, DECIMALS);
+
+        return Math.round(
+            (numberValue(value) + Number.EPSILON) * factor
+        ) / factor;
     }
 
     function escapeHtml(value) {
@@ -2220,6 +2249,36 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function cleanNotes(value) {
         return String(value || "").trim();
+    }
+
+    /* =========================================================
+       VAT CALCULATION
+    ========================================================= */
+
+    function getVATAmount(subtotal, discount) {
+
+        if (!COMPANY_SETTINGS.vatEnabled) {
+            return 0;
+        }
+
+        const percentage = Math.max(
+            0,
+            numberValue(COMPANY_SETTINGS.vatPercentage)
+        );
+
+        if (percentage <= 0) {
+            return 0;
+        }
+
+        // VAT is calculated after discount.
+        const taxableAmount = Math.max(
+            0,
+            subtotal - discount
+        );
+
+        return roundCurrency(
+            taxableAmount * percentage / 100
+        );
     }
 
     /* =========================================================
@@ -2388,16 +2447,38 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function getSubtotal() {
         return cart.reduce(function (total, item) {
-            return total + numberValue(item.price) * numberValue(item.quantity);
+            return total + (
+                numberValue(item.price) *
+                numberValue(item.quantity)
+            );
         }, 0);
     }
 
     function getSaleTotal() {
-        const subtotal = getSubtotal();
-        const discount = Math.max(0, numberValue(discountInput?.value));
-        const tax = Math.max(0, numberValue(taxInput?.value));
 
-        return Math.max(0, subtotal - discount + tax);
+        const subtotal = roundCurrency(getSubtotal());
+
+        const discount = Math.max(
+            0,
+            numberValue(discountInput?.value)
+        );
+
+        const charges = Math.max(
+            0,
+            numberValue(taxInput?.value)
+        );
+
+        const vatAmount = getVATAmount(
+            subtotal,
+            discount
+        );
+
+        return roundCurrency(
+            Math.max(
+                0,
+                subtotal - discount + charges + vatAmount
+            )
+        );
     }
 
     /* =========================================================
@@ -2508,16 +2589,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
     /* =========================================================
        CALCULATE TOTALS
+       SUBTOTAL - DISCOUNT + CHARGES + VAT
     ========================================================= */
 
     function calculateTotals() {
-        const subtotal = getSubtotal();
 
-        let discount = Math.max(0, numberValue(discountInput?.value));
-        let tax = Math.max(0, numberValue(taxInput?.value));
+        const subtotal = roundCurrency(getSubtotal());
 
+        let discount = Math.max(
+            0,
+            numberValue(discountInput?.value)
+        );
+
+        let charges = Math.max(
+            0,
+            numberValue(taxInput?.value)
+        );
+
+        // Discount cannot exceed subtotal.
         if (discount > subtotal) {
             discount = subtotal;
+
             if (discountInput) {
                 discountInput.value = discount.toFixed(DECIMALS);
             }
@@ -2530,13 +2622,41 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (taxInput && numberValue(taxInput.value) < 0) {
             taxInput.value = "0.00";
-            tax = 0;
+            charges = 0;
         }
 
-        const total = Math.max(0, subtotal - discount + tax);
+        // Calculate VAT on discounted subtotal.
+        const vatAmount = getVATAmount(
+            subtotal,
+            discount
+        );
 
-        if (subtotalDisplay) subtotalDisplay.textContent = money(subtotal);
-        if (totalDisplay) totalDisplay.textContent = money(total);
+        // Add charges and VAT separately.
+        const total = roundCurrency(
+            Math.max(
+                0,
+                subtotal - discount + charges + vatAmount
+            )
+        );
+
+        if (subtotalDisplay) {
+            subtotalDisplay.textContent = money(subtotal);
+        }
+
+        if (vatDisplay) {
+            vatDisplay.textContent = money(vatAmount);
+        }
+
+        if (vatPercentageLabel) {
+            vatPercentageLabel.textContent =
+                COMPANY_SETTINGS.vatEnabled
+                    ? `(${numberValue(COMPANY_SETTINGS.vatPercentage)}%)`
+                    : "(Disabled)";
+        }
+
+        if (totalDisplay) {
+            totalDisplay.textContent = money(total);
+        }
 
         updatePaymentSummary();
     }
@@ -2771,7 +2891,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function updatePaymentSummary() {
         const total = getSaleTotal();
         const paid = getTotalPaid();
-        const balance = total - paid;
+        const balance = roundCurrency(total - paid);
 
         if (totalPaidDisplay) {
             totalPaidDisplay.textContent = money(paid);
@@ -3076,9 +3196,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     /* =========================================================
        PHYSICAL USB / BLUETOOTH BARCODE SCANNER
-
-       Fix: the first character is now captured.
-       Manual typing in ordinary form fields is ignored.
     ========================================================= */
 
     let physicalScannerBuffer = "";
@@ -3123,12 +3240,6 @@ document.addEventListener("DOMContentLoaded", function () {
             tag === "textarea" ||
             tag === "select" ||
             target?.isContentEditable;
-
-        /*
-         * Do not capture ordinary typing in form inputs.
-         * Choices search is allowed because physical scanners
-         * may send their characters while its search field is focused.
-         */
 
         if (isTypingField && !isChoicesSearch) {
             physicalScannerBuffer = "";
@@ -3934,7 +4045,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     /* =========================================================
-       DISCOUNT AND TAX
+       DISCOUNT AND CHARGES
     ========================================================= */
 
     if (discountInput) {
@@ -3951,6 +4062,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (saleForm) {
         saleForm.addEventListener("submit", function (event) {
+
             if (cart.length === 0) {
                 event.preventDefault();
 
@@ -4025,9 +4137,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     /* =========================================================
        RESTORE CURRENT BRANCH STOCK FOR EXISTING ITEMS
-
-       The product option's data-stock must contain the
-       correct edit-available quantity from the Flask route.
     ========================================================= */
 
     {% if sale %}
@@ -4069,5 +4178,4 @@ document.addEventListener("DOMContentLoaded", function () {
 
 });
 </script>
-
 {% endblock %}

@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}{{ sale.invoice_number }}{% endblock %}
@@ -11,6 +12,7 @@
 {% set active_company = g.current_company if g.current_company is defined else none %}
 {% set sale_branch = sale.branch %}
 {% set company_storefront = active_company.storefront if active_company and active_company.storefront is defined else none %}
+{% set sale_vat_amount = sale.vat_amount if sale.vat_amount is defined and sale.vat_amount is not none else 0 %}
 
 {% set storefront_url = none %}
 {% if company_storefront and company_storefront.slug %}
@@ -295,15 +297,28 @@
                             <span>{{ format_currency(sale.subtotal) }}</span>
                         </div>
 
+                        {% if sale.discount %}
                         <div class="summary-row">
                             <span>Discount</span>
                             <span>{{ format_currency(sale.discount) }}</span>
                         </div>
+                        {% endif %}
 
+                        {% if sale.tax %}
                         <div class="summary-row">
-                            <span>Tax</span>
+                            <span>Charges</span>
                             <span>{{ format_currency(sale.tax) }}</span>
                         </div>
+                        {% endif %}
+
+                        {% if sale_vat_amount > 0 %}
+                        <div class="summary-row">
+                            <span>
+                                VAT ({{ company_settings.vat_percentage or 0 }}%)
+                            </span>
+                            <span>{{ format_currency(sale_vat_amount) }}</span>
+                        </div>
+                        {% endif %}
 
                         <hr>
 
@@ -792,8 +807,17 @@
 
             {% if sale.tax %}
             <div class="receipt-total-row">
-                <span>Tax</span>
+                <span>Charges</span>
                 <span>{{ format_currency(sale.tax) }}</span>
+            </div>
+            {% endif %}
+
+            {% if sale_vat_amount > 0 %}
+            <div class="receipt-total-row">
+                <span>
+                    VAT ({{ company_settings.vat_percentage or 0 }}%)
+                </span>
+                <span>{{ format_currency(sale_vat_amount) }}</span>
             </div>
             {% endif %}
 
