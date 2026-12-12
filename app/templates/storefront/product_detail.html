@@ -193,6 +193,45 @@
     }
 
     /* =========================================================
+    PRODUCT DISCOUNT DISPLAY
+    ========================================================= */
+
+    .product-discount-badge {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        padding: 7px 12px;
+        margin-bottom: 10px;
+        border-radius: 7px;
+        background: #dc3545;
+        color: #fff;
+        font-size: .78rem;
+        font-weight: 800;
+    }
+
+    .product-original-price {
+        color: var(--product-muted);
+        font-size: 1.05rem;
+        font-weight: 600;
+        text-decoration: line-through;
+        margin-bottom: 4px;
+    }
+
+    .product-discounted-price {
+        color: #198754;
+        font-size: 2rem;
+        font-weight: 850;
+        letter-spacing: -.7px;
+        margin-bottom: 18px;
+    }
+
+    @media (max-width: 767px) {
+        .product-discounted-price {
+            font-size: 1.8rem;
+        }
+    }    
+
+    /* =========================================================
        AVAILABILITY
     ========================================================= */
 
@@ -543,9 +582,34 @@
 
 
                 <!-- COMPANY CURRENCY -->
-                <div class="product-price">
-                    {{ format_currency(selling_price, storefront.company_id) }}
-                </div>
+                <!-- PRODUCT PRICE AND DISCOUNT -->
+
+                {% set discount_percentage = product.storefront_discount_percentage or 0 %}
+                {% set discount_amount = (selling_price * discount_percentage / 100)|round(2) %}
+                {% set discounted_price = selling_price - discount_amount %}
+
+                {% if discount_percentage > 0 and discount_amount > 0 %}
+
+                    <div class="product-discount-badge">
+                        <i class="bi bi-tag-fill me-1"></i>
+                        {{ discount_percentage|round(2) }}% OFF
+                    </div>
+
+                    <div class="product-original-price">
+                        {{ format_currency(selling_price, storefront.company_id) }}
+                    </div>
+
+                    <div class="product-discounted-price">
+                        {{ format_currency(discounted_price, storefront.company_id) }}
+                    </div>
+
+                {% else %}
+
+                    <div class="product-price">
+                        {{ format_currency(selling_price, storefront.company_id) }}
+                    </div>
+
+                {% endif %}
 
 
                 <!-- AVAILABILITY -->

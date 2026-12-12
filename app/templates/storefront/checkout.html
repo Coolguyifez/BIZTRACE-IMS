@@ -419,6 +419,84 @@
         color: var(--checkout-text);
     }
 
+        /* =========================================================
+       DISCOUNTED ORDER ITEMS
+    ========================================================= */
+
+    .order-item-pricing {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin-top: 5px;
+    }
+
+    .order-item-original {
+        color: var(--checkout-muted);
+        font-size: 11px;
+        text-decoration: line-through;
+    }
+
+    .order-item-discount {
+        color: #198754;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .order-item-current {
+        color: var(--checkout-text);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .discount-summary-row {
+        color: #198754;
+        font-weight: 650;
+    }
+
+    .checkout-summary-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        color: var(--checkout-text);
+        font-size: 13px;
+    }
+
+    .checkout-summary-row span:last-child {
+        text-align: right;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+    .checkout-summary-total {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-top: 17px;
+        margin-top: 8px;
+        border-top: 1px solid var(--checkout-border);
+        font-size: 17px;
+        font-weight: 800;
+        color: var(--checkout-text);
+    }
+
+    .checkout-summary-total span:last-child {
+        white-space: nowrap;
+    }
+
+    .delivery-fee-notice {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 9px;
+        background: rgba(10, 132, 255, .07);
+        border: 1px solid rgba(10, 132, 255, .18);
+        color: var(--checkout-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
     .order-subtotal {
         display: flex;
         justify-content: space-between;
@@ -1041,7 +1119,7 @@
 
                 <div class="order-item">
 
-                    <div>
+                    <div style="min-width: 0;">
 
                         <div class="order-item-name">
                             {{ item.name }}
@@ -1053,37 +1131,176 @@
                                 {{ item.code }} ·
                             {% endif %}
 
-                            {{ item.quantity }} ×
-                            {{ format_currency(
-                                item.unit_price,
-                                storefront.company_id
-                            ) }}
+                            Quantity: {{ item.quantity }}
 
                         </div>
+
+                        {% if item.discount|default(0)|float > 0 %}
+
+                            <div class="order-item-pricing">
+
+                                <div class="order-item-original">
+                                    Original unit price:
+                                    {{ format_currency(
+                                        item.original_unit_price,
+                                        storefront.company_id
+                                    ) }}
+                                </div>
+
+                                <div class="order-item-discount">
+                                    {{ item.discount_percentage|round(2) }}% OFF
+
+                                    · You save
+                                    {{ format_currency(
+                                        item.discount,
+                                        storefront.company_id
+                                    ) }}
+                                </div>
+
+                                <div class="order-item-current">
+                                    Discounted unit price:
+                                    {{ format_currency(
+                                        item.unit_price,
+                                        storefront.company_id
+                                    ) }}
+                                </div>
+
+                            </div>
+
+                        {% else %}
+
+                            <div class="order-item-meta">
+                                Unit price:
+                                {{ format_currency(
+                                    item.unit_price,
+                                    storefront.company_id
+                                ) }}
+                            </div>
+
+                        {% endif %}
 
                     </div>
 
                     <div class="order-item-price">
-                        {{ format_currency(
-                            item.total,
-                            storefront.company_id
-                        ) }}
+
+                        {% if item.discount|default(0)|float > 0 %}
+
+                            <div>
+                                {{ format_currency(
+                                    item.total,
+                                    storefront.company_id
+                                ) }}
+                            </div>
+
+                            <div class="order-item-original">
+                                {{ format_currency(
+                                    item.original_total,
+                                    storefront.company_id
+                                ) }}
+                            </div>
+
+                        {% else %}
+
+                            {{ format_currency(
+                                item.total,
+                                storefront.company_id
+                            ) }}
+
+                        {% endif %}
+
                     </div>
 
                 </div>
 
             {% endfor %}
 
-            <div class="order-subtotal">
+            <!-- ORIGINAL SUBTOTAL -->
+            <div class="checkout-summary-row">
 
-                <span>Subtotal</span>
+                <span>Original Subtotal</span>
 
                 <span>
                     {{ format_currency(
-                        subtotal,
+                        original_subtotal,
                         storefront.company_id
                     ) }}
                 </span>
+
+            </div>
+
+            <!-- TOTAL DISCOUNT -->
+            {% if discount_total > 0 %}
+
+                <div class="checkout-summary-row discount-summary-row">
+
+                    <span>Product Discounts</span>
+
+                    <span>
+                        −{{ format_currency(
+                            discount_total,
+                            storefront.company_id
+                        ) }}
+                    </span>
+
+                </div>
+
+            {% endif %}
+
+            <!-- DISCOUNTED SUBTOTAL -->
+            <div class="checkout-summary-row">
+
+                <span>Discounted Subtotal</span>
+
+                <span>
+                    {{ format_currency(
+                        discounted_subtotal,
+                        storefront.company_id
+                    ) }}
+                </span>
+
+            </div>
+
+            <!-- VAT -->
+            {% if vat_enabled %}
+
+                <div class="checkout-summary-row">
+
+                    <span>
+                        VAT ({{ vat_percentage|round(2) }}%)
+                    </span>
+
+                    <span>
+                        {{ format_currency(
+                            vat_amount,
+                            storefront.company_id
+                        ) }}
+                    </span>
+
+                </div>
+
+            {% endif %}
+
+            <!-- FINAL GOODS TOTAL -->
+            <div class="checkout-summary-total">
+
+                <span>Total</span>
+
+                <span>
+                    {{ format_currency(
+                        checkout_total,
+                        storefront.company_id
+                    ) }}
+                </span>
+
+            </div>
+
+            <div class="delivery-fee-notice">
+
+                <strong>Delivery fee is not included.</strong>
+
+                The store will confirm your order and provide the delivery
+                fee separately. You will be notified of the confirmed
+                delivery fee before making the applicable payment.
 
             </div>
 
@@ -1114,7 +1331,6 @@
             </div>
 
         </div>
-
     </div>
 </div>
 

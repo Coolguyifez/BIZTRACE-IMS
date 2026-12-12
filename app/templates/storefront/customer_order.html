@@ -721,96 +721,141 @@
 
         <!-- ORDER TOTALS -->
 
-        <div class="ms-auto mt-3" style="max-width: 390px;">
+            {% set original_subtotal = order.subtotal|float %}
+            {% set discount_amount = order.discount|float %}
+            {% set discounted_subtotal = [
+                original_subtotal - discount_amount,
+                0
+            ]|max %}
 
-            <div class="d-flex justify-content-between py-2">
-                <span class="store-muted">Subtotal</span>
-                <span>
-                    {{ format_currency(order.subtotal, order.company_id) }}
-                </span>
-            </div>
+            {% set vat_amount = order.vat_amount|default(0, true)|float %}
+            {% set charges_amount = order.tax|default(0, true)|float %}
 
-            {% if order.discount %}
-            <div class="d-flex justify-content-between py-2">
-                <span class="store-muted">Discount</span>
-                <span>
-                    - {{ format_currency(order.discount, order.company_id) }}
-                </span>
-            </div>
-            {% endif %}
+            <div class="ms-auto mt-3" style="max-width: 390px;">
 
-            {% if order.tax %}
-            <div class="d-flex justify-content-between py-2">
-                <span class="store-muted">Tax</span>
-                <span>
-                    {{ format_currency(order.tax, order.company_id) }}
-                </span>
-            </div>
-            {% endif %}
-
-            <div class="d-flex justify-content-between py-2">
-                <span class="store-muted">Goods total</span>
-                <span>
-                    {{ format_currency(goods_total, order.company_id) }}
-                </span>
-            </div>
-
-            <div class="d-flex justify-content-between py-2">
-                <span class="store-muted">Delivery fee</span>
-                <span>
-                    {{ format_currency(order.delivery_fee, order.company_id) }}
-                </span>
-            </div>
-
-            <div class="d-flex justify-content-between py-3 total-row">
-                <span>Order total</span>
-                <span>
-                    {{ format_currency(order.total, order.company_id) }}
-                </span>
-            </div>
-
-            <div class="balance-card mt-3">
-
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="store-muted">Goods amount paid</span>
-                    <strong>
-                        {{ format_currency(order.amount_paid, order.company_id) }}
-                    </strong>
+                <!-- ORIGINAL SUBTOTAL -->
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Subtotal</span>
+                    <span>
+                        {{ format_currency(original_subtotal, order.company_id) }}
+                    </span>
                 </div>
 
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="store-muted">Goods balance</span>
-                    <strong>
-                        {{ format_currency(goods_outstanding, order.company_id) }}
-                    </strong>
+                <!-- DISCOUNT -->
+                {% if discount_amount > 0 %}
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Discount</span>
+                    <span class="text-success">
+                        - {{ format_currency(discount_amount, order.company_id) }}
+                    </span>
+                </div>
+                {% endif %}
+
+                <!-- DISCOUNTED SUBTOTAL -->
+                {% if discount_amount > 0 %}
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Subtotal after discount</span>
+                    <span>
+                        {{ format_currency(discounted_subtotal, order.company_id) }}
+                    </span>
+                </div>
+                {% endif %}
+
+                <!-- VAT -->
+                {% if vat_amount > 0 %}
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">
+                        VAT
+                        {% if vat_percentage is defined and vat_percentage %}
+                            ({{ vat_percentage }}%)
+                        {% endif %}
+                    </span>
+
+                    <span>
+                        {{ format_currency(vat_amount, order.company_id) }}
+                    </span>
+                </div>
+                {% endif %}
+
+                <!-- OTHER CHARGES -->
+                {% if charges_amount > 0 %}
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Charges</span>
+                    <span>
+                        {{ format_currency(charges_amount, order.company_id) }}
+                    </span>
+                </div>
+                {% endif %}
+
+                <!-- GOODS TOTAL -->
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Goods total</span>
+                    <span>
+                        {{ format_currency(goods_total, order.company_id) }}
+                    </span>
                 </div>
 
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="store-muted">Delivery fee paid</span>
-                    <strong>
-                        {{ format_currency(payment_totals.delivery_paid, order.company_id) }}
-                    </strong>
+                <!-- DELIVERY FEE -->
+                <div class="d-flex justify-content-between py-2">
+                    <span class="store-muted">Delivery fee</span>
+                    <span>
+                        {{ format_currency(order.delivery_fee, order.company_id) }}
+                    </span>
                 </div>
 
-                <div class="d-flex justify-content-between">
-                    <span class="store-muted">Delivery fee outstanding</span>
-                    <strong>
-                        {{ format_currency(delivery_outstanding, order.company_id) }}
-                    </strong>
+                <!-- ORDER TOTAL -->
+                <div class="d-flex justify-content-between py-3 total-row">
+                    <span>Order total</span>
+                    <span>
+                        {{ format_currency(order.total, order.company_id) }}
+                    </span>
+                </div>
+
+                <!-- PAYMENT BREAKDOWN -->
+                <div class="balance-card mt-3">
+
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="store-muted">Goods amount paid</span>
+                        <strong>
+                            {{ format_currency(order.amount_paid, order.company_id) }}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="store-muted">Goods balance</span>
+                        <strong>
+                            {{ format_currency(goods_outstanding, order.company_id) }}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="store-muted">Delivery fee paid</span>
+                        <strong>
+                            {{ format_currency(payment_totals.delivery_paid, order.company_id) }}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <span class="store-muted">Delivery fee outstanding</span>
+                        <strong>
+                            {{ format_currency(delivery_outstanding, order.company_id) }}
+                        </strong>
+                    </div>
+
+                </div>
+
+                <!-- TOTAL OUTSTANDING -->
+                <div class="balance-card mt-3">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-bold">Total outstanding</span>
+                        <strong class="text-primary">
+                            {{ format_currency(total_outstanding, order.company_id) }}
+                        </strong>
+                    </div>
                 </div>
 
             </div>
 
-            <div class="balance-card mt-3">
-                <div class="d-flex justify-content-between">
-                    <span class="fw-bold">Total outstanding</span>
-                    <strong class="text-primary">
-                        {{ format_currency(total_outstanding, order.company_id) }}
-                    </strong>
-                </div>
-            </div>
-
-        </div>
     </section>
 
 
