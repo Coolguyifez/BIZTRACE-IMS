@@ -260,6 +260,183 @@
 
     </div>
 
+    <!-- =====================================================
+        PRODUCT QR CODE AND BARCODE GENERATOR
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-transparent border-0 p-4 pb-2">
+
+            <h5 class="fw-semibold mb-1">
+                <i class="bi bi-upc-scan text-primary me-2"></i>
+                Product QR Code & Barcode
+            </h5>
+
+            <p class="text-muted small mb-0">
+                Generate and download product identification codes
+                for labelling, scanning and inventory management.
+            </p>
+
+        </div>
+
+        <div class="card-body p-4">
+
+            <div class="row g-4">
+
+                <!-- SKU QR CODE -->
+
+                <div class="col-md-6">
+
+                    <div class="border rounded-4 p-3 h-100">
+
+                        <div class="d-flex justify-content-between
+                                    align-items-center mb-3">
+
+                            <div>
+                                <h6 class="fw-semibold mb-1">
+                                    <i class="bi bi-qr-code text-primary me-1"></i>
+                                    SKU QR Code
+                                </h6>
+
+                                <small class="text-muted">
+                                    Scannable QR code for the product SKU
+                                </small>
+                            </div>
+
+                        </div>
+
+                        <div id="productQrContainer"
+                            class="d-flex justify-content-center
+                                    align-items-center bg-light rounded-3 p-3"
+                            style="min-height: 220px;">
+
+                            <div id="productQrCode"></div>
+
+                            <div id="qrUnavailable"
+                                class="text-center text-muted"
+                                style="display:none;">
+
+                                <i class="bi bi-qr-code fs-1 d-block mb-2"></i>
+
+                                No SKU available.
+
+                            </div>
+
+                        </div>
+
+                        <div class="mt-3">
+
+                            <div class="text-muted small mb-1">
+                                Product SKU
+                            </div>
+
+                            <code id="qrSkuValue" class="fw-semibold">
+                                {{ product.display_sku or '—' }}
+                            </code>
+
+                        </div>
+
+                        <button
+                            type="button"
+                            id="downloadQrButton"
+                            class="btn btn-primary rounded-pill w-100 mt-3"
+                        >
+                            <i class="bi bi-download me-2"></i>
+                            Download QR Code
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- BARCODE -->
+
+                <div class="col-md-6">
+
+                    <div class="border rounded-4 p-3 h-100">
+
+                        <div class="d-flex justify-content-between
+                                    align-items-center mb-3">
+
+                            <div>
+                                <h6 class="fw-semibold mb-1">
+                                    <i class="bi bi-upc text-success me-1"></i>
+                                    Product Barcode
+                                </h6>
+
+                                <small class="text-muted">
+                                    Scannable barcode for the barcode number
+                                </small>
+                            </div>
+
+                        </div>
+
+                        <div id="productBarcodeContainer"
+                            class="d-flex justify-content-center
+                                    align-items-center bg-light rounded-3 p-3"
+                            style="min-height: 220px;">
+
+                            <canvas
+                                id="productBarcodeCanvas"
+                                style="max-width:100%; height:auto;"
+                            ></canvas>
+
+                            <div id="barcodeUnavailable"
+                                class="text-center text-muted"
+                                style="display:none;">
+
+                                <i class="bi bi-upc fs-1 d-block mb-2"></i>
+
+                                No barcode number available.
+
+                            </div>
+
+                        </div>
+
+                        <div class="mt-3">
+
+                            <div class="text-muted small mb-1">
+                                Barcode Number
+                            </div>
+
+                            <code id="barcodeNumberValue" class="fw-semibold">
+                                {{ product.display_barcode or '—' }}
+                            </code>
+
+                        </div>
+
+                        <button
+                            type="button"
+                            id="downloadBarcodeButton"
+                            class="btn btn-success rounded-pill w-100 mt-3"
+                        >
+                            <i class="bi bi-download me-2"></i>
+                            Download Barcode
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="alert alert-info border-0 mt-4 mb-0 small">
+
+                <i class="bi bi-info-circle me-2"></i>
+
+                The QR code contains the product SKU. The barcode contains
+                the product barcode number. Downloaded images are in PNG
+                format and can be printed on product labels.
+
+            </div>
+
+        </div>
+
+    </div>
+
+
 
     <!-- =====================================================
          STOCK STATISTICS
@@ -571,7 +748,7 @@
 
                                     <td class="ps-4">
 
-                                        <div class="fw-semibold">
+                                        <div class="fw-semibold text-dark">
                                             {{ stock.branch.name }}
                                         </div>
 
@@ -585,27 +762,39 @@
                                         <code>{{ stock.branch_sku or '—' }}</code>
                                     </td>
 
-                                    <td>
+                                    <td class="text-dark">
                                         {{ "{:,.3f}".format(stock.quantity or 0) }}
+
+                                        <small class="text-muted">
+                                            {{ product.unit }}
+                                        </small>
                                     </td>
 
-                                    <td>
+                                    <td class="text-warning">
                                         {{ "{:,.3f}".format(stock.reserved_quantity or 0) }}
+
+                                        <small class="text-muted">
+                                            {{ product.unit }}
+                                        </small>
                                     </td>
 
                                     <td class="fw-semibold text-success">
                                         {{ "{:,.3f}".format(stock.available_quantity) }}
+
+                                        <small class="text-muted">
+                                            {{ product.unit }}
+                                        </small>
                                     </td>
 
-                                    <td>
+                                    <td class="text-muted">
                                         {{ "{:,.3f}".format(stock.minimum_stock or 0) }}
                                     </td>
 
-                                    <td>
+                                    <td class="text-muted">
                                         {{ format_currency(stock.branch_purchase_price or 0) }}
                                     </td>
 
-                                    <td class="text-end pe-4 fw-semibold">
+                                    <td class="text-end text-info pe-4 fw-semibold">
                                         {{ format_currency(
                                             (stock.quantity or 0) *
                                             (stock.branch_purchase_price or 0)
@@ -784,7 +973,7 @@
 
                                     {% if transaction.branch %}
 
-                                        <span class="fw-semibold small">
+                                        <span class="fw-semibold small badge text-bg-secondary">
                                             {{ transaction.branch.name }}
                                         </span>
 
@@ -1018,5 +1207,337 @@
     </div>
 
 </div>
+<!-- QR CODE LIBRARY -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- BARCODE LIBRARY -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    "use strict";
+
+    // =====================================================
+    // PRODUCT IDENTIFICATION VALUES
+    // =====================================================
+
+    const productSku = {{ (product.display_sku or '') | tojson }};
+
+    const productBarcode = {{ (product.display_barcode or '') | tojson }};
+
+    const productName = {{ product.name | tojson }};
+
+
+    // =====================================================
+    // ELEMENTS
+    // =====================================================
+
+    const qrContainer = document.getElementById("productQrCode");
+
+    const qrUnavailable = document.getElementById("qrUnavailable");
+
+    const barcodeCanvas = document.getElementById(
+        "productBarcodeCanvas"
+    );
+
+    const barcodeUnavailable = document.getElementById(
+        "barcodeUnavailable"
+    );
+
+    const downloadQrButton = document.getElementById(
+        "downloadQrButton"
+    );
+
+    const downloadBarcodeButton = document.getElementById(
+        "downloadBarcodeButton"
+    );
+
+
+    let qrGenerated = false;
+
+    let barcodeGenerated = false;
+
+
+    // =====================================================
+    // DOWNLOAD CANVAS AS PNG
+    // =====================================================
+
+    function downloadCanvas(canvas, filename) {
+
+        if (!canvas || canvas.width === 0 || canvas.height === 0) {
+
+            alert("The image has not been generated.");
+
+            return;
+
+        }
+
+        try {
+
+            const link = document.createElement("a");
+
+            link.href = canvas.toDataURL("image/png");
+
+            link.download = filename;
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            link.remove();
+
+        } catch (error) {
+
+            console.error("Image download failed:", error);
+
+            alert("Unable to download the image. Please try again.");
+
+        }
+
+    }
+
+
+    // =====================================================
+    // GENERATE QR CODE FROM SKU
+    // =====================================================
+
+    function generateProductQR() {
+
+        if (!productSku || !productSku.trim()) {
+
+            qrUnavailable.style.display = "block";
+
+            downloadQrButton.disabled = true;
+
+            return;
+
+        }
+
+        if (typeof QRCode === "undefined") {
+
+            qrUnavailable.style.display = "block";
+
+            qrUnavailable.textContent =
+                "QR code library could not be loaded.";
+
+            downloadQrButton.disabled = true;
+
+            console.error("QRCode library unavailable.");
+
+            return;
+
+        }
+
+        try {
+
+            qrContainer.innerHTML = "";
+
+            new QRCode(qrContainer, {
+
+                text: productSku,
+
+                width: 180,
+
+                height: 180,
+
+                colorDark: "#000000",
+
+                colorLight: "#ffffff",
+
+                correctLevel: QRCode.CorrectLevel.H
+
+            });
+
+            qrGenerated = true;
+
+        } catch (error) {
+
+            console.error("QR generation failed:", error);
+
+            qrUnavailable.style.display = "block";
+
+            downloadQrButton.disabled = true;
+
+        }
+
+    }
+
+
+    // =====================================================
+    // GENERATE BARCODE FROM BARCODE NUMBER
+    // =====================================================
+
+    function generateProductBarcode() {
+
+        if (!productBarcode || !productBarcode.trim()) {
+
+            barcodeUnavailable.style.display = "block";
+
+            barcodeCanvas.style.display = "none";
+
+            downloadBarcodeButton.disabled = true;
+
+            return;
+
+        }
+
+        if (typeof JsBarcode === "undefined") {
+
+            barcodeUnavailable.style.display = "block";
+
+            barcodeUnavailable.textContent =
+                "Barcode library could not be loaded.";
+
+            downloadBarcodeButton.disabled = true;
+
+            console.error("JsBarcode library unavailable.");
+
+            return;
+
+        }
+
+        try {
+
+            JsBarcode(barcodeCanvas, productBarcode, {
+
+                format: "CODE128",
+
+                lineColor: "#000000",
+
+                background: "#ffffff",
+
+                width: 2,
+
+                height: 100,
+
+                displayValue: true,
+
+                fontSize: 16,
+
+                font: "Arial",
+
+                textMargin: 8,
+
+                margin: 15
+
+            });
+
+            barcodeCanvas.style.display = "block";
+
+            barcodeGenerated = true;
+
+        } catch (error) {
+
+            console.error("Barcode generation failed:", error);
+
+            barcodeUnavailable.style.display = "block";
+
+            barcodeCanvas.style.display = "none";
+
+            barcodeUnavailable.textContent =
+                "Invalid barcode value. Please check the barcode number.";
+
+            downloadBarcodeButton.disabled = true;
+
+        }
+
+    }
+
+
+    // =====================================================
+    // DOWNLOAD QR CODE
+    // =====================================================
+
+    downloadQrButton.addEventListener("click", function () {
+
+        if (!qrGenerated) {
+
+            alert("QR code is not available.");
+
+            return;
+
+        }
+
+        const qrCanvas = qrContainer.querySelector("canvas");
+
+        if (qrCanvas) {
+
+            downloadCanvas(
+                qrCanvas,
+                "SKU-QR-" + productSku + ".png"
+            );
+
+            return;
+
+        }
+
+        // Fallback for QR libraries that render an image.
+
+        const qrImage = qrContainer.querySelector("img");
+
+        if (qrImage && qrImage.complete) {
+
+            const canvas = document.createElement("canvas");
+
+            canvas.width = qrImage.naturalWidth;
+
+            canvas.height = qrImage.naturalHeight;
+
+            const context = canvas.getContext("2d");
+
+            context.fillStyle = "#ffffff";
+
+            context.fillRect(0, 0, canvas.width, canvas.height);
+
+            context.drawImage(qrImage, 0, 0);
+
+            downloadCanvas(
+                canvas,
+                "SKU-QR-" + productSku + ".png"
+            );
+
+        } else {
+
+            alert("QR code is still loading. Please try again.");
+
+        }
+
+    });
+
+
+    // =====================================================
+    // DOWNLOAD BARCODE
+    // =====================================================
+
+    downloadBarcodeButton.addEventListener("click", function () {
+
+        if (!barcodeGenerated) {
+
+            alert("Barcode is not available.");
+
+            return;
+
+        }
+
+        downloadCanvas(
+            barcodeCanvas,
+            "BARCODE-" + productBarcode + ".png"
+        );
+
+    });
+
+
+    // =====================================================
+    // INITIALIZE
+    // =====================================================
+
+    generateProductQR();
+
+    generateProductBarcode();
+
+});
+</script>
+
 
 {% endblock %}
