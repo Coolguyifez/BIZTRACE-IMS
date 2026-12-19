@@ -15,31 +15,6 @@
     ],
     "icons": [
         {
-            "src": "/static/icons/3.png",
-            "sizes": "72x72",
-            "type": "image/png"
-        },
-        {
-            "src": "/static/icons/4.png",
-            "sizes": "96x96",
-            "type": "image/png"
-        },
-        {
-            "src": "/static/icons/5.png",
-            "sizes": "128x128",
-            "type": "image/png"
-        },
-        {
-            "src": "/static/icons/6.png",
-            "sizes": "144x144",
-            "type": "image/png"
-        },
-        {
-            "src": "/static/icons/9.png",
-            "sizes": "152x152",
-            "type": "image/png"
-        },
-        {
             "src": "/static/icons/7.png",
             "sizes": "192x192",
             "type": "image/png"
