@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "bizflow-ims-v4";
+const CACHE_NAME = "bizflow-ims-v5";
 
 
 /* ============================================================
